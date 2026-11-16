@@ -40,9 +40,8 @@ ThinkingLevel = Literal["off", "minimal", "low", "medium", "high", "xhigh", "max
 
 _EXT_SUFFIXES = (".ts", ".js", ".mjs")
 _SLUG = re.compile(r"[^a-z0-9]+")
-# Never part of a profile's identity: VCS, caches, editor files.
-_HASH_SKIP_PARTS = {".git", "__pycache__", ".DS_Store", ".idea", ".vscode"}
-_HASH_SKIP_SUFFIXES = (".swp", ".swo", ".pyc", "~")
+# Installed dependencies count towards the profile hash through npm's lockfile only.
+_NPM_LOCKFILE = "node_modules/.package-lock.json"
 
 
 class ProfileError(EvalHarnessError):
@@ -296,16 +295,13 @@ def _expand(path: Path) -> list[Path]:
 
 
 def _hash_path(h: hashlib._Hash, path: Path) -> None:
-    """Hash file names and contents (length-prefixed). node_modules counts via npm's lockfile only."""
-    files = (
-        [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
-    )
+    """Hash file names and contents (length-prefixed), skipping dotfiles, caches and node_modules."""
+    files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
     for file in files:
         rel = file.name if file == path else file.relative_to(path).as_posix()
-        parts = Path(rel).parts
-        if _HASH_SKIP_PARTS.intersection(parts) or rel.endswith(_HASH_SKIP_SUFFIXES):
-            continue
-        if "node_modules" in parts and rel != "node_modules/.package-lock.json":
+        parts = rel.split("/")
+        skipped = "node_modules" in parts or "__pycache__" in parts or any(p.startswith(".") for p in parts)
+        if file != path and skipped and rel != _NPM_LOCKFILE:
             continue
         content = file.read_bytes()
         for chunk in (rel.encode(), content):
