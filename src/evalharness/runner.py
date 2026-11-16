@@ -15,12 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from evalharness import EvalHarnessError
-from evalharness.benchmark import (
-    Benchmark,
-    ChunkContext,
-    PrepareContext,
-    PreparedDataset,
-)
+from evalharness.benchmark import Benchmark, ChunkContext, PreparedDataset
 from evalharness.benchmarks import get_benchmark
 from evalharness.config import RunConfig, load_env_file
 from evalharness.harbor import (
@@ -30,7 +25,7 @@ from evalharness.harbor import (
     run_harbor_job,
     write_job,
 )
-from evalharness.images import DockerImageCache, ImageCache, NoImageCache
+from evalharness.images import DockerImageCache
 from evalharness.pi_runtime import PiRuntimeError, mount, read_manifest, require_runtime
 from evalharness.profile import AgentProfile, load_profile
 from evalharness.results import (
@@ -41,7 +36,6 @@ from evalharness.results import (
     write_chunk_records,
 )
 from evalharness.splits import check_split_matches, load_split, subset
-from evalharness.workspace import Workspace
 
 Log = Callable[[str], None]
 
@@ -68,7 +62,7 @@ class RunPlan:
 
 def plan_run(
     cfg: RunConfig,
-    ws: Workspace,
+    root: Path,
     benchmarks: dict[str, type[Benchmark]],
     *,
     resume_run_id: str | None = None,
@@ -82,14 +76,14 @@ def plan_run(
         raise RunError("Profile is not usable with this benchmark:\n  " + "\n  ".join(errors))
     warnings: list[str] = []
     try:
-        pi_runtime = require_runtime(ws.root, profile.pi_version)
+        pi_runtime = require_runtime(root, profile.pi_version)
     except PiRuntimeError as exc:
         raise RunError(str(exc)) from exc
 
     resumed: dict | None = None
     if resume_run_id:
         run_id = resume_run_id
-        meta_path = ws.runs / run_id / "run.json"
+        meta_path = root / "runs" / run_id / "run.json"
         if not meta_path.is_file():
             raise RunError(f"Can't resume {run_id!r}: {meta_path} not found")
         resumed = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -103,20 +97,18 @@ def plan_run(
     else:
         run_id = base_id = f"{cfg.name}-{datetime.now(UTC):%Y%m%d-%H%M%S}"
         n = 2
-        while (ws.runs / run_id).exists():
+        while (root / "runs" / run_id).exists():
             run_id, n = f"{base_id}-{n}", n + 1
-    run_dir = ws.runs / run_id
+    run_dir = root / "runs" / run_id
 
-    prepared = benchmark.prepare(
-        PrepareContext(version=version, cache_dir=ws.dataset_cache(benchmark.name, version), force=force_prepare)
-    )
+    prepared = benchmark.prepare_cached(root, version, force=force_prepare)
 
     tasks: list[str]
     chunks: list[list[str]]
     if resumed is not None:
         tasks, chunks = resumed["tasks"], resumed["chunks"]
     else:
-        tasks, selection_warnings = select_tasks(cfg, ws, benchmark.name, version, prepared)
+        tasks, selection_warnings = select_tasks(cfg, root, benchmark.name, version, prepared)
         warnings += selection_warnings
         size = cfg.chunk_size or len(tasks) or 1
         chunks = [tasks[i : i + size] for i in range(0, len(tasks), size)]
@@ -137,7 +129,7 @@ def plan_run(
 
 
 def select_tasks(
-    cfg: RunConfig, ws: Workspace, benchmark: str, version: str, prepared: PreparedDataset
+    cfg: RunConfig, root: Path, benchmark: str, version: str, prepared: PreparedDataset
 ) -> tuple[list[str], list[str]]:
     available = set(prepared.task_names)
     warnings: list[str] = []
@@ -150,7 +142,7 @@ def select_tasks(
     if cfg.split == "all":
         pool = sorted(available)
     else:
-        split = load_split(ws.manifests, benchmark, version)
+        split = load_split(root / "manifests", benchmark, version)
         if warning := check_split_matches(split, prepared.task_names):
             warnings.append(warning)
         pool = [t for t in split.tasks(cfg.split) if t in available]
@@ -167,15 +159,19 @@ def execute(
     cfg: RunConfig,
     *,
     harbor: HarborRunner = run_harbor_job,
-    image_cache: ImageCache | None = None,
+    image_cache: DockerImageCache | None = None,
     dry_run: bool = False,
     log: Log = print,
 ) -> dict:
     plan.run_dir.mkdir(parents=True, exist_ok=True)
     _write_run_meta(plan, cfg)
     env = build_env(cfg.env_file, None if dry_run else plan.profile.api_key_env)
-    cache = image_cache or (DockerImageCache(log=log) if cfg.image_cache == "docker" else NoImageCache())
-    images = plan.benchmark.task_images(plan.prepared, plan.tasks)
+    cache = image_cache or (DockerImageCache(log=log) if cfg.image_cache == "docker" else None)
+    task_images = plan.benchmark.task_images(plan.prepared, plan.tasks) if cache else {}
+
+    def images(chunks: list[list[str]]) -> list[str]:
+        return [task_images[t] for chunk in chunks for t in chunk if t in task_images]
+
     meta = RunMeta(
         run_id=plan.run_id,
         benchmark=plan.benchmark.name,
@@ -213,17 +209,15 @@ def execute(
                 continue
 
             log(f"{job_name}: {len(chunk)} tasks x {cfg.repeats} repeats")
-            cache.wait(images[t] for t in chunk if t in images)
-            cache.prefetch(images[t] for c in upcoming for t in c if t in images)
+            if cache:
+                cache.wait(images([chunk]))
+                cache.prefetch(images(upcoming))
             harbor(config_path, env)
             plan.benchmark.postprocess(
                 ChunkContext(
                     run_dir=plan.run_dir,
                     job_dir=job_dir,
-                    task_names=chunk,
                     prepared=plan.prepared,
-                    version=plan.version,
-                    profile=plan.profile,
                     env=env,
                     harbor=harbor,
                     n_concurrent=cfg.n_concurrent,
@@ -232,10 +226,11 @@ def execute(
             )
             write_chunk_records(plan.run_dir, job_name, collect_job(job_dir, meta, plan.benchmark))
             done_marker.write_text(datetime.now(UTC).isoformat(), encoding="utf-8")
-            keep = {images[t] for c in upcoming for t in c if t in images}
-            cache.release((images[t] for t in chunk if t in images), keep=keep)
+            if cache:
+                cache.release(images([chunk]), keep=images(upcoming))
     finally:
-        cache.close()
+        if cache:
+            cache.close()
 
     summary = {"run_id": plan.run_id, "status": "dry_run" if dry_run else "completed"}
     summary |= summarize(load_records(plan.run_dir))

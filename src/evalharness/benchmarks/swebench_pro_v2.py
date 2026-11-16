@@ -158,7 +158,6 @@ class SweBenchProV2(Benchmark):
     def task_images(
         self, prepared: PreparedDataset, task_names: list[str]
     ) -> dict[str, str]:
-        assert prepared.path is not None
         images = {}
         for task in task_names:
             config = tomllib.loads(
@@ -171,11 +170,6 @@ class SweBenchProV2(Benchmark):
     # --- re-grade in a fresh sandbox ----------------------------------------------
 
     def postprocess(self, ctx: ChunkContext) -> None:
-        if ctx.harbor is None:
-            raise RuntimeError(
-                f"{self.name} re-grading needs a Harbor runner in the ChunkContext"
-            )
-        assert ctx.prepared.path is not None
         regrade_root = ctx.run_dir / "regrade" / ctx.job_dir.name
         tasks_dir = regrade_root / "tasks"
         to_regrade: dict[str, Path] = {}

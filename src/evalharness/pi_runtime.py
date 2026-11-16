@@ -61,6 +61,10 @@ def runtime_dir(root: Path, pi_version: str) -> Path:
     return root / ".cache" / "pi-runtime" / check_version(pi_version)
 
 
+def built_runtimes(root: Path) -> list[Path]:
+    return sorted(p.parent for p in (root / ".cache" / "pi-runtime").glob(f"*/{MANIFEST}"))
+
+
 def require_runtime(root: Path, pi_version: str | None) -> Path:
     if not pi_version:
         raise PiRuntimeError(

@@ -183,10 +183,7 @@ def test_postprocess_regrades_in_fresh_sandbox(tmp_path, fetches):
     ctx = ChunkContext(
         run_dir=run_dir,
         job_dir=job_dir,
-        task_names=TASKS,
         prepared=prepared,
-        version="test",
-        profile=None,
         env={"X": "1"},
         harbor=harbor,
         n_concurrent=7,
@@ -220,8 +217,7 @@ def test_postprocess_skips_harbor_when_no_patches(tmp_path, fetches):
     write_agent_trial(job_dir, TASKS[0], "t-none", None, reward=0.0)
     harbor = FakeRegradeHarbor({})
     ctx = ChunkContext(
-        run_dir=run_dir, job_dir=job_dir, task_names=TASKS, prepared=prepared,
-        version="test", profile=None, env={}, harbor=harbor,
+        run_dir=run_dir, job_dir=job_dir, prepared=prepared, env={}, harbor=harbor,
     )
     SweBenchProV2().postprocess(ctx)
     assert harbor.configs == []

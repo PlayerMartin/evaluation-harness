@@ -12,7 +12,6 @@ from evalharness.profile import ProfileError
 from evalharness.results import load_records
 from evalharness.runner import RunError, execute, plan_run
 from evalharness.splits import create_split, save_split
-from evalharness.workspace import Workspace
 
 
 class FakeHarbor:
@@ -78,11 +77,11 @@ def write_run(tmp_path: Path, profile_dir: Path, **overrides) -> Path:
 
 @pytest.fixture
 def ws(tmp_path, benchmarks):
-    ws = Workspace(tmp_path / "ws")
+    root = tmp_path / "ws"
     tasks = [f"task-{i:02d}" for i in range(10)]
-    save_split(create_split("fake", "1.0", tasks, 0.4, seed=0), ws.manifests)
-    fake_runtime(ws.root, "0.85.1")
-    return ws
+    save_split(create_split("fake", "1.0", tasks, 0.4, seed=0), root / "manifests")
+    fake_runtime(root, "0.85.1")
+    return root
 
 
 def fake_runtime(root, version):
@@ -108,7 +107,7 @@ def test_full_run(tmp_path, profile_dir, ws, benchmarks):
     job = harbor.calls[0]
     assert job["n_attempts"] == 2
     assert job["timeout_multiplier"] == 2.0  # run override
-    runtime = runtime_dir(ws.root, "0.85.1").resolve()
+    runtime = runtime_dir(ws, "0.85.1").resolve()
     assert job["environment"] == {  # mount from evalharness, force_build from the benchmark
         "type": "docker", "delete": True, "force_build": False,
         "mounts": [{"type": "bind", "source": str(runtime), "target": "/opt/pi-runtime", "read_only": True}],
@@ -197,7 +196,7 @@ def test_missing_extension_fails_the_run(tmp_path, profile_dir, ws, benchmarks):
 
 
 def test_missing_pi_runtime_fails_before_running(tmp_path, profile_dir, ws, benchmarks):
-    shutil.rmtree(runtime_dir(ws.root, "0.85.1"))
+    shutil.rmtree(runtime_dir(ws, "0.85.1"))
     cfg = load_run_config(write_run(tmp_path, profile_dir))
     with pytest.raises(RunError, match="evalharness runtime build 0.85.1"):
         plan_run(cfg, ws, benchmarks)

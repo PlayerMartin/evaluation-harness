@@ -31,28 +31,15 @@ class PrepareContext:
 
 @dataclass(frozen=True)
 class PreparedDataset:
-    """Harbor tasks ready to run: a local directory or a Harbor registry dataset."""
+    """A directory of Harbor tasks."""
 
     task_names: list[str]
-    path: Path | None = None
-    registry_name: str | None = None
-    registry_version: str | None = None
+    path: Path
     # Optional grouping (e.g. repo or language) used to stratify dev/eval splits.
     groups: dict[str, str] = field(default_factory=dict)
 
-    def __post_init__(self) -> None:
-        if (self.path is None) == (self.registry_name is None):
-            raise ValueError("PreparedDataset needs exactly one of 'path' or 'registry_name'")
-
     def harbor_dataset(self, task_names: list[str]) -> dict[str, Any]:
-        entry: dict[str, Any] = {"task_names": list(task_names)}
-        if self.path is not None:
-            entry["path"] = str(self.path)
-        else:
-            entry["name"] = self.registry_name
-            if self.registry_version:
-                entry["version"] = self.registry_version
-        return entry
+        return {"task_names": list(task_names), "path": str(self.path)}
 
 
 @dataclass(frozen=True)
@@ -61,13 +48,9 @@ class ChunkContext:
 
     run_dir: Path
     job_dir: Path
-    task_names: list[str]
     prepared: PreparedDataset
-    version: str
-    profile: AgentProfile
     env: dict[str, str]
-    # For postprocess steps that start their own Harbor job (e.g. re-grading):
-    harbor: Callable[[Path, dict[str, str]], None] | None = None
+    harbor: Callable[[Path, dict[str, str]], None]  # for postprocess steps that start their own Harbor job
     n_concurrent: int = 1
     harbor_overrides: dict[str, Any] = field(default_factory=dict)  # the run config's `harbor:`
 
@@ -85,7 +68,12 @@ class Benchmark(ABC):
 
     @abstractmethod
     def prepare(self, ctx: PrepareContext) -> PreparedDataset:
-        """Produce Harbor task dirs (or point to a registry dataset). Must be idempotent."""
+        """Produce Harbor task dirs. Must be idempotent."""
+
+    def prepare_cached(self, root: Path, version: str, force: bool = False) -> PreparedDataset:
+        cache_dir = root / ".cache" / "datasets" / self.name / version
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        return self.prepare(PrepareContext(version=version, cache_dir=cache_dir, force=force))
 
     def harbor_overrides(self) -> dict[str, Any]:
         """Partial Harbor JobConfig deep-merged into every job (env type, timeouts, ...)."""

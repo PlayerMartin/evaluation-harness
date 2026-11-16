@@ -12,32 +12,10 @@ import threading
 import time
 from collections.abc import Callable, Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import Protocol
 
 from evalharness import EvalHarnessError
 
 DockerCmd = Callable[[list[str]], int]
-
-
-class ImageCache(Protocol):
-    def prefetch(self, images: Iterable[str]) -> None: ...
-    def wait(self, images: Iterable[str]) -> None: ...
-    def release(self, images: Iterable[str], keep: Iterable[str] = ()) -> None: ...
-    def close(self) -> None: ...
-
-
-class NoImageCache:
-    def prefetch(self, images: Iterable[str]) -> None:
-        pass
-
-    def wait(self, images: Iterable[str]) -> None:
-        pass
-
-    def release(self, images: Iterable[str], keep: Iterable[str] = ()) -> None:
-        pass
-
-    def close(self) -> None:
-        pass
 
 
 class _Docker:

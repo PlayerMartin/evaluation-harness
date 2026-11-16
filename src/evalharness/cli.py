@@ -9,16 +9,14 @@ import yaml
 from typer.core import TyperGroup
 
 from evalharness import EvalHarnessError
-from evalharness.benchmark import PrepareContext
 from evalharness.benchmarks import BENCHMARKS, get_benchmark
 from evalharness.config import load_run_config
 from evalharness.harbor import agent_config
-from evalharness.pi_runtime import build_runtime, read_manifest, runtime_dir
+from evalharness.pi_runtime import build_runtime, built_runtimes, read_manifest
 from evalharness.profile import load_profile
 from evalharness.results import load_records, summarize
 from evalharness.runner import execute, plan_run
 from evalharness.splits import create_split, load_split, save_split
-from evalharness.workspace import Workspace
 
 
 def _fail(message: str) -> None:
@@ -48,9 +46,6 @@ app.add_typer(profile_app, name="profile")
 app.add_typer(split_app, name="split")
 app.add_typer(runtime_app, name="runtime")
 
-RootOpt = Annotated[Path, typer.Option("--root", help="Workspace root (manifests/, runs/, .cache/)")]
-
-
 @benchmarks_app.command("list")
 def benchmarks_list() -> None:
     for name, cls in sorted(BENCHMARKS.items()):
@@ -76,14 +71,12 @@ def split_create(
     dev_fraction: Annotated[float, typer.Option()] = 0.2,
     seed: Annotated[int, typer.Option()] = 0,
     force: Annotated[bool, typer.Option(help="Replace an existing split")] = False,
-    root: RootOpt = Path("."),
 ) -> None:
-    ws = Workspace(root.resolve())
     bench = get_benchmark(benchmark)
     version = version or bench.default_version
-    prepared = bench.prepare(PrepareContext(version=version, cache_dir=ws.dataset_cache(bench.name, version)))
+    prepared = bench.prepare_cached(Path.cwd(), version)
     split = create_split(bench.name, version, prepared.task_names, dev_fraction, seed, prepared.groups or None)
-    path = save_split(split, ws.manifests, force=force)
+    path = save_split(split, Path("manifests"), force=force)
     typer.echo(f"{path}: {len(split.dev)} dev / {len(split.eval)} eval")
 
 
@@ -91,11 +84,9 @@ def split_create(
 def split_show(
     benchmark: str,
     version: Annotated[str | None, typer.Option()] = None,
-    root: RootOpt = Path("."),
 ) -> None:
-    ws = Workspace(root.resolve())
     bench = get_benchmark(benchmark)
-    split = load_split(ws.manifests, bench.name, version or bench.default_version)
+    split = load_split(Path("manifests"), bench.name, version or bench.default_version)
     typer.echo(
         f"{split.benchmark}@{split.version}: {len(split.dev)} dev / {len(split.eval)} eval "
         f"(seed {split.seed}, created {split.created_at})"
@@ -107,20 +98,18 @@ def runtime_build(
     pi_version: Annotated[str | None, typer.Argument(help="Pi version, e.g. 1.5.2")] = None,
     profile: Annotated[Path | None, typer.Option(help="Take the version from this profile")] = None,
     force: Annotated[bool, typer.Option(help="Rebuild even if it exists")] = False,
-    root: RootOpt = Path("."),
 ) -> None:
     """Build the runtime for a Pi version (Node + Pi in .cache/pi-runtime/<version>)."""
     version = pi_version or (load_profile(profile).pi_version if profile else None)
     if not version:
         _fail("Give a Pi version or a --profile that pins pi_version")
-    build_runtime(root.resolve(), version, force=force, log=typer.echo)
+    build_runtime(Path.cwd(), version, force=force, log=typer.echo)
 
 
 @runtime_app.command("show")
-def runtime_show(root: RootOpt = Path(".")) -> None:
+def runtime_show() -> None:
     """List built runtimes."""
-    base = runtime_dir(root.resolve(), "0").parent
-    built = sorted(p for p in base.glob("*") if (p / "runtime.json").is_file()) if base.is_dir() else []
+    built = built_runtimes(Path.cwd())
     if not built:
         typer.echo("No Pi runtimes built (evalharness runtime build <version>)")
     for path in built:
@@ -134,12 +123,10 @@ def run(
     dry_run: Annotated[bool, typer.Option(help="Write and validate Harbor configs without running")] = False,
     resume: Annotated[str | None, typer.Option(help="Run id to resume")] = None,
     force_prepare: Annotated[bool, typer.Option(help="Re-prepare the benchmark's tasks")] = False,
-    root: RootOpt = Path("."),
 ) -> None:
     """Run a benchmark with an agent profile, as described by a run config YAML."""
-    ws = Workspace(root.resolve())
     cfg = load_run_config(config)
-    plan = plan_run(cfg, ws, BENCHMARKS, resume_run_id=resume, force_prepare=force_prepare)
+    plan = plan_run(cfg, Path.cwd(), BENCHMARKS, resume_run_id=resume, force_prepare=force_prepare)
     typer.echo(f"run {plan.run_id}: {len(plan.tasks)} tasks in {len(plan.chunks)} chunk(s)")
     summary = execute(plan, cfg, dry_run=dry_run, log=typer.echo)
     typer.echo(json.dumps(summary, indent=2))
