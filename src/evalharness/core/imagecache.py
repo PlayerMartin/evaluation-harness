@@ -8,6 +8,7 @@ starts, and ``release`` after it finished. Benchmarks without per-task images
 from __future__ import annotations
 
 import subprocess
+import time
 from collections.abc import Callable, Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Protocol
@@ -41,8 +42,14 @@ def _docker(args: list[str]) -> int:
 
 
 class DockerImageCache:
-    def __init__(self, max_parallel_pulls: int = 2, docker: DockerCmd = _docker):
+    def __init__(
+        self,
+        max_parallel_pulls: int = 2,
+        docker: DockerCmd = _docker,
+        log: Callable[[str], None] = lambda _: None,
+    ):
         self._docker = docker
+        self._log = log
         self._pool = ThreadPoolExecutor(max_workers=max_parallel_pulls, thread_name_prefix="pull")
         self._pulls: dict[str, Future[None]] = {}
 
@@ -69,7 +76,19 @@ class DockerImageCache:
         self._pool.shutdown(wait=False, cancel_futures=True)
 
     def _ensure(self, image: str) -> None:
+        name = _short(image)
         if self._docker(["image", "inspect", image]) == 0:
+            self._log(f"image cached: {name}")
             return
+        self._log(f"image pulling: {name}")
+        start = time.monotonic()
         if self._docker(["pull", image]) != 0:
+            self._log(f"image pull FAILED: {name}")
             raise RuntimeError(f"docker pull failed: {image}")
+        self._log(f"image pulled: {name} ({time.monotonic() - start:.0f}s)")
+
+
+def _short(image: str) -> str:
+    """Tag only (e.g. the task instance id), since the registry/repo part is the same for every task."""
+    _, sep, tag = image.rpartition(":")
+    return tag if sep and "/" not in tag else image

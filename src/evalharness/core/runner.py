@@ -172,7 +172,7 @@ def execute(
     plan.run_dir.mkdir(parents=True, exist_ok=True)
     _write_run_meta(plan, cfg)
     env = _build_env(cfg, plan.profile, require_key=not dry_run)
-    cache = image_cache or (DockerImageCache() if cfg.image_cache == "docker" else NoImageCache())
+    cache = image_cache or (DockerImageCache(log=log) if cfg.image_cache == "docker" else NoImageCache())
     images = plan.benchmark.task_images(plan.prepared, plan.tasks)
     meta = RunMeta(
         run_id=plan.run_id,

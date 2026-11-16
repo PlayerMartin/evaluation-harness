@@ -247,7 +247,7 @@ class SweBenchProV2(Benchmark):
             "jobs_dir": str(regrade_root),
             "n_attempts": 1,
             "n_concurrent_trials": ctx.n_concurrent,
-            "quiet": True,
+            "quiet": False,
             "environment": {"type": "docker", "delete": True},
             "agents": [{"name": "oracle"}],
             "datasets": [{"path": str(tasks_dir), "task_names": task_names}],
