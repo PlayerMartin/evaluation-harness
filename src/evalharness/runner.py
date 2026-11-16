@@ -26,21 +26,21 @@ from evalharness.benchmark import (
     PrepareContext,
     PreparedDataset,
 )
-from evalharness.results import (
-    RunMeta,
-    write_chunk_records,
-    collect_job,
-    load_records,
-    summarize,
-)
+from evalharness.config import RunConfig, load_env_file
 from evalharness.harbor import build_job_config, validate_job_config
 from evalharness.images import DockerImageCache, ImageCache, NoImageCache
 from evalharness.pi_runtime import PiRuntimeError, read_manifest, require_runtime
-from evalharness.registry import Registry
-from evalharness.config import RunConfig
-from evalharness.splits import check_split_matches, load_split, subset
-from evalharness.workspace import Workspace, load_env_file
 from evalharness.profile import AgentProfile, load_profile
+from evalharness.registry import Registry
+from evalharness.results import (
+    RunMeta,
+    collect_job,
+    load_records,
+    summarize,
+    write_chunk_records,
+)
+from evalharness.splits import check_split_matches, load_split, subset
+from evalharness.workspace import Workspace
 
 HarborRunner = Callable[[Path, dict[str, str]], None]
 Log = Callable[[str], None]
@@ -190,7 +190,7 @@ def execute(
 ) -> dict:
     plan.run_dir.mkdir(parents=True, exist_ok=True)
     _write_run_meta(plan, cfg)
-    env = _build_env(cfg, plan.profile, require_key=not dry_run)
+    env = build_env(cfg.env_file, None if dry_run else plan.profile.api_key_env)
     cache = image_cache or (DockerImageCache(log=log) if cfg.image_cache == "docker" else NoImageCache())
     images = plan.benchmark.task_images(plan.prepared, plan.tasks)
     meta = RunMeta(
@@ -264,10 +264,11 @@ def execute(
     return summary
 
 
-def _build_env(cfg: RunConfig, profile: AgentProfile, require_key: bool) -> dict[str, str]:
-    env = {**load_env_file(cfg.env_file), **os.environ}
-    if require_key and profile.api_key_env and not env.get(profile.api_key_env):
-        raise RunError(f"API key env var {profile.api_key_env} is not set (environment or {cfg.env_file})")
+def build_env(env_file: Path | None, api_key_env: str | None = None) -> dict[str, str]:
+    """The env file overlaid by the process environment; checks that ``api_key_env`` is set."""
+    env = {**load_env_file(env_file), **os.environ}
+    if api_key_env and not env.get(api_key_env):
+        raise RunError(f"API key env var {api_key_env} is not set (environment or {env_file})")
     return env
 
 

@@ -18,8 +18,8 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from evalharness.agents.pi import CONFIGURED_PI
 
 if TYPE_CHECKING:
-    from evalharness.results import TrialRecord
     from evalharness.profile import AgentProfile
+    from evalharness.results import TrialRecord
 
 
 @dataclass(frozen=True)

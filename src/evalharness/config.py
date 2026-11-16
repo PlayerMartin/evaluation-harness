@@ -7,10 +7,10 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
+from dotenv import dotenv_values
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from evalharness.splits import SplitName
-
 
 # Set per chunk by evalharness; overriding them breaks where results are written and read.
 RESERVED_HARBOR_KEYS = {"job_name", "jobs_dir", "datasets"}
@@ -79,12 +79,20 @@ def load_run_config(path: Path | str) -> RunConfig:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     cfg = RunConfig.model_validate(data)
     base = path.parent
-    cfg.profile = _resolve(base, cfg.profile)
+    cfg.profile = resolve_path(base, cfg.profile)
     if cfg.env_file is not None:
         # An explicit env_file is relative to the config; the default .env is the workspace's (cwd).
-        cfg.env_file = _resolve(base if "env_file" in data else Path.cwd(), cfg.env_file)
+        cfg.env_file = resolve_path(base if "env_file" in data else Path.cwd(), cfg.env_file)
     return cfg
 
 
-def _resolve(base: Path, path: Path) -> Path:
+def resolve_path(base: Path, path: Path) -> Path:
+    path = path.expanduser()
     return (path if path.is_absolute() else base / path).resolve()
+
+
+def load_env_file(path: Path | None) -> dict[str, str]:
+    if path is None or not path.exists():
+        return {}
+    return {k: v for k, v in dotenv_values(path, encoding="utf-8").items() if v is not None}
+

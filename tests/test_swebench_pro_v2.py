@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from evalharness.agents.pi import PATCH_CAPTURING_PI
+from evalharness.benchmark import ChunkContext, PrepareContext
 from evalharness.benchmarks import swebench_pro_v2 as plugin
 from evalharness.benchmarks.swebench_pro_v2 import (
     RELEASES,
@@ -15,9 +16,8 @@ from evalharness.benchmarks.swebench_pro_v2 import (
     build_regrade_task,
     repo_of,
 )
-from evalharness.benchmark import ChunkContext, PrepareContext
-from evalharness.results import RunMeta, collect_job
 from evalharness.registry import discover
+from evalharness.results import RunMeta, collect_job
 
 SHA = "0" * 40
 TASKS = [

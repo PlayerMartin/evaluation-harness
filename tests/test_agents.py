@@ -4,8 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from evalharness.agents.pi import REMOTE_EXT_ROOT, RUNTIME_SETUP, ConfiguredPi
-from evalharness.agents.pi import CAPTURE_COMMAND
+from evalharness.agents.pi import (
+    CAPTURE_COMMAND,
+    REMOTE_EXT_ROOT,
+    RUNTIME_SETUP,
+    ConfiguredPi,
+)
 from evalharness.harbor import extension_payloads
 from evalharness.profile import load_profile
 

@@ -10,8 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from dotenv import dotenv_values
-
 
 @dataclass(frozen=True)
 class Workspace:
@@ -30,11 +28,3 @@ class Workspace:
         path.mkdir(parents=True, exist_ok=True)
         return path
 
-
-def load_env_file(path: Path | None) -> dict[str, str]:
-    """Read a .env file with python-dotenv"""
-    if path is None or not path.exists():
-        return {}
-    return {
-        k: v for k, v in dotenv_values(path, encoding="utf-8").items() if v is not None
-    }

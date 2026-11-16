@@ -23,16 +23,23 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from packaging.version import InvalidVersion, Version
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    field_validator,
+    model_validator,
+)
 
 from evalharness import EvalHarnessError
+from evalharness.config import resolve_path
+from evalharness.pi_runtime import PiRuntimeError, check_version
 
 ThinkingLevel = Literal["off", "minimal", "low", "medium", "high", "xhigh", "max"]
 
 _EXT_SUFFIXES = (".ts", ".js", ".mjs")
 _SLUG = re.compile(r"[^a-z0-9]+")
-_VERSION = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+-]*$")
 # Never part of a profile's identity: VCS, caches, editor files.
 _HASH_SKIP_PARTS = {".git", "__pycache__", ".DS_Store", ".idea", ".vscode"}
 _HASH_SKIP_SUFFIXES = (".swp", ".swo", ".pyc", "~")
@@ -177,12 +184,9 @@ class AgentProfile(BaseModel):
         if value is None:
             return value
         try:
-            ok = bool(_VERSION.match(value)) and Version(value) is not None
-        except InvalidVersion:
-            ok = False
-        if not ok:
-            raise ValueError(f"pi_version must be an exact version such as 1.5.2, not {value!r}")
-        return value
+            return check_version(value)
+        except PiRuntimeError as exc:
+            raise ValueError(str(exc)) from None
 
     @property
     def source_path(self) -> Path | None:
@@ -252,15 +256,10 @@ def load_profile(path: Path | str) -> AgentProfile:
     for ext in profile.extensions:
         ext._base_dir = base
     if profile.prompt_template is not None:
-        profile.prompt_template = _resolve(base, profile.prompt_template)
-    profile.skills = [_resolve(base, p) for p in profile.skills]
+        profile.prompt_template = resolve_path(base, profile.prompt_template)
+    profile.skills = [resolve_path(base, p) for p in profile.skills]
     profile.validate_files()
     return profile
-
-
-def _resolve(base: Path, path: Path) -> Path:
-    path = path.expanduser()
-    return (path if path.is_absolute() else base / path).resolve()
 
 
 def _slug(value: str) -> str:

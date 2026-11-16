@@ -6,13 +6,13 @@ import pytest
 import yaml
 
 from evalharness.agents.pi import CONFIGURED_PI as IMPORT_PATH
-from evalharness.results import load_records
 from evalharness.config import load_run_config
-from evalharness.runner import RunError, execute, plan_run
 from evalharness.pi_runtime import NODE_VERSION, runtime_dir
+from evalharness.profile import ProfileError
+from evalharness.results import load_records
+from evalharness.runner import RunError, execute, plan_run
 from evalharness.splits import create_split, save_split
 from evalharness.workspace import Workspace
-from evalharness.profile import ProfileError
 
 
 class FakeHarbor:

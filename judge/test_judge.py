@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from evalharness.results import TrialRecord
 from evalharness.profile import ProfileError, load_profile
+from evalharness.results import TrialRecord
 from judge import (
     RECORDS_FILE,
     JudgeConfig,

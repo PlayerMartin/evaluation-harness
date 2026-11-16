@@ -31,7 +31,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import re
 import shutil
 import sys
@@ -46,12 +45,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from evalharness import EvalHarnessError
 from evalharness.agents.pi import CONFIGURED_PI
-from evalharness.results import TrialRecord, load_records
+from evalharness.config import resolve_path
 from evalharness.harbor import agent_config, validate_job_config
 from evalharness.pi_runtime import mount, require_runtime
-from evalharness.runner import run_harbor_job
-from evalharness.workspace import load_env_file
 from evalharness.profile import AgentProfile, ProfileError, load_profile
+from evalharness.results import TrialRecord, load_records
+from evalharness.runner import build_env, run_harbor_job
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = HERE / "config.yaml"
@@ -88,14 +87,10 @@ def load_config(path: Path = DEFAULT_CONFIG) -> JudgeConfig:
     path = path.resolve()
     cfg = JudgeConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
     base = path.parent
-    cfg.profile = _resolve(base, cfg.profile)
+    cfg.profile = resolve_path(base, cfg.profile)
     if cfg.env_file is not None:
-        cfg.env_file = _resolve(base, cfg.env_file)
+        cfg.env_file = resolve_path(base, cfg.env_file)
     return cfg
-
-
-def _resolve(base: Path, path: Path) -> Path:
-    return (path if path.is_absolute() else base / path).resolve()
 
 
 @dataclass(frozen=True)
@@ -526,15 +521,12 @@ def main(argv: list[str] | None = None) -> int:
         profile = load_profile(cfg.profile)
         validate_judge_profile(profile)
         pi_runtime = require_runtime(HERE.parent, profile.pi_version)
+        trials = load_records(args.run_dir)
+        if not trials:
+            return fail(f"no results.jsonl records in {args.run_dir}")
+        env = build_env(cfg.env_file, profile.api_key_env)
     except (OSError, ValueError, EvalHarnessError) as exc:
         return fail(str(exc))
-
-    trials = load_records(args.run_dir)
-    if not trials:
-        return fail(f"no results.jsonl records in {args.run_dir}")
-    env = {**load_env_file(cfg.env_file), **os.environ}
-    if profile.api_key_env and not env.get(profile.api_key_env):
-        return fail(f"API key env var {profile.api_key_env} is not set (environment or {cfg.env_file})")
 
     try:
         records = judge_run(

@@ -46,14 +46,19 @@ class PiRuntimeError(EvalHarnessError):
     pass
 
 
-def runtime_dir(root: Path, pi_version: str) -> Path:
+def check_version(pi_version: str) -> str:
+    # The version becomes a directory name, so path characters are rejected too.
     try:
         valid = re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+-]*", pi_version) and Version(pi_version)
     except InvalidVersion:
         valid = False
     if not valid:
         raise PiRuntimeError(f"Invalid Pi version {pi_version!r}; use an exact version such as 1.5.2")
-    return root / ".cache" / "pi-runtime" / pi_version
+    return pi_version
+
+
+def runtime_dir(root: Path, pi_version: str) -> Path:
+    return root / ".cache" / "pi-runtime" / check_version(pi_version)
 
 
 def require_runtime(root: Path, pi_version: str | None) -> Path:
@@ -89,10 +94,7 @@ def mount(path: Path) -> dict[str, Any]:
 
 
 def pi_package(pi_version: str) -> str:
-    try:
-        version = Version(pi_version)
-    except InvalidVersion:
-        raise PiRuntimeError(f"Invalid Pi version {pi_version!r}") from None
+    version = Version(check_version(pi_version))
     return _LEGACY_PI_PACKAGE if version < _PI_PACKAGE_RENAME_VERSION else _CURRENT_PI_PACKAGE
 
 
