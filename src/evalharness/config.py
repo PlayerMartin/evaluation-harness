@@ -9,7 +9,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from evalharness.core.sampling import SplitName
+from evalharness.splits import SplitName
 
 
 # Set per chunk by evalharness; overriding them breaks where results are written and read.

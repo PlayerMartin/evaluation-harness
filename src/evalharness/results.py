@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from evalharness.core.benchmark import Benchmark
+    from evalharness.benchmark import Benchmark
 
 RESULTS_FILE = "results.jsonl"
 

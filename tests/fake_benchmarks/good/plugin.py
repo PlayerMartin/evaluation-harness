@@ -1,5 +1,5 @@
 
-from evalharness.core.benchmark import Benchmark, PrepareContext, PreparedDataset
+from evalharness.benchmark import Benchmark, PrepareContext, PreparedDataset
 
 TASKS = [f"task-{i:02d}" for i in range(10)]
 

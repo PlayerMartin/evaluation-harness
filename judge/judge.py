@@ -44,13 +44,13 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from evalharness.agents.configured_pi import IMPORT_PATH as CONFIGURED_PI
-from evalharness.core.collect import TrialRecord, load_records
-from evalharness.core.harbor_job import agent_config, validate_job_config
-from evalharness.core.pi_runtime import PiRuntimeError, mount, require_runtime
-from evalharness.core.runner import RunError, run_harbor_job
-from evalharness.core.workspace import load_env_file
-from evalharness.profiles import AgentProfile, ProfileError, load_profile
+from evalharness.agents.pi import CONFIGURED_PI
+from evalharness.results import TrialRecord, load_records
+from evalharness.harbor import agent_config, validate_job_config
+from evalharness.pi_runtime import PiRuntimeError, mount, require_runtime
+from evalharness.runner import RunError, run_harbor_job
+from evalharness.workspace import load_env_file
+from evalharness.profile import AgentProfile, ProfileError, load_profile
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = HERE / "config.yaml"

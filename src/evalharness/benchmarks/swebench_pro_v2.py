@@ -32,16 +32,16 @@ from typing import Any
 
 import yaml
 
-from evalharness.agents.patch_capture_pi import IMPORT_PATH as PATCH_CAPTURING_PI
-from evalharness.agents.patch_capture_pi import PATCH_FILE
-from evalharness.core.benchmark import (
+from evalharness.agents.pi import PATCH_CAPTURING_PI
+from evalharness.agents.pi import PATCH_FILE
+from evalharness.benchmark import (
     Benchmark,
     ChunkContext,
     PrepareContext,
     PreparedDataset,
 )
-from evalharness.core.collect import TrialRecord
-from evalharness.core.harbor_job import deep_merge, validate_job_config
+from evalharness.results import TrialRecord
+from evalharness.harbor import deep_merge, validate_job_config
 
 REPO_URL = "https://github.com/scaleapi/SWE-bench_Pro-os"
 TASKS_SUBDIR = "v2/tasks"

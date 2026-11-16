@@ -9,10 +9,10 @@ import copy
 from pathlib import Path
 from typing import Any
 
-from evalharness.agents.configured_pi import ExtensionPayload
-from evalharness.core.benchmark import Benchmark, PreparedDataset
-from evalharness.core.pi_runtime import mount
-from evalharness.profiles import AgentProfile
+from evalharness.agents.pi import ExtensionPayload
+from evalharness.benchmark import Benchmark, PreparedDataset
+from evalharness.pi_runtime import mount
+from evalharness.profile import AgentProfile
 
 
 def extension_payloads(profile: AgentProfile) -> list[dict[str, Any]]:

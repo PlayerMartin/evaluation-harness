@@ -1,6 +1,6 @@
 import pytest
 
-from evalharness.core.collect import (
+from evalharness.results import (
     RunMeta,
     TrialRecord,
     _record_from_result,

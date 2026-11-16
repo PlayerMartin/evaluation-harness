@@ -33,7 +33,7 @@ trial where the mounted runtime doesn't work fails. Build a new runtime when you
 | Thing | Where | What |
 |---|---|---|
 | Agent profile | `profiles/*.yaml` | model, API-key env var name, Pi version, thinking, extensions |
-| Benchmark plugin | `src/evalharness/benchmarks/<name>/plugin.py` | turns a benchmark into Harbor tasks |
+| Benchmark plugin | `src/evalharness/benchmarks/<name>.py` | turns a benchmark into Harbor tasks |
 | Split | `manifests/<bench>/<version>/split.json` | fixed dev/eval split; commit it |
 | Run config | `runs/*.yaml` | benchmark × profile × split/subset × repeats |
 | Run output | `runs/<run_id>/` | `run.json`, `configs/`, `jobs/chunk-NNN/` (Harbor), `results.jsonl`, `summary.json` |
@@ -65,7 +65,7 @@ extensions:
 
 Every extension is a local folder; a source that points at a single file is rejected.
 Entry points are resolved on the host when the profile loads. `ConfiguredPi`
-(`src/evalharness/agents/configured_pi.py`) subclasses Harbor's Pi agent. It uploads each extension
+(`src/evalharness/agents/pi.py`) subclasses Harbor's Pi agent. It uploads each extension
 to `/opt/evalharness/pi-ext/` (never into the task repo) and passes `--extension <entry>` for each
 entry point. Nothing is installed in the container: a directory whose `package.json` lists
 `dependencies` must already have them in its `node_modules` (run `npm install --omit=dev` in it),
@@ -116,10 +116,10 @@ Running it again skips trials already judged with the same profile and prompt.
 
 ## Adding a benchmark
 
-Create `src/evalharness/benchmarks/<name>/__init__.py` and `plugin.py`:
+Create `src/evalharness/benchmarks/<name>.py`:
 
 ```python
-from evalharness.core.benchmark import Benchmark, PrepareContext, PreparedDataset
+from evalharness.benchmark import Benchmark, PrepareContext, PreparedDataset
 
 class MyBench(Benchmark):
     name = "my-bench"

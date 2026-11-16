@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from evalharness.agents.configured_pi import REMOTE_EXT_ROOT, RUNTIME_SETUP, ConfiguredPi
-from evalharness.agents.patch_capture_pi import CAPTURE_COMMAND
-from evalharness.core.harbor_job import extension_payloads
-from evalharness.profiles import load_profile
+from evalharness.agents.pi import REMOTE_EXT_ROOT, RUNTIME_SETUP, ConfiguredPi
+from evalharness.agents.pi import CAPTURE_COMMAND
+from evalharness.harbor import extension_payloads
+from evalharness.profile import load_profile
 
 
 class FakeEnvironment:

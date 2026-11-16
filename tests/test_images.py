@@ -1,6 +1,6 @@
 import pytest
 
-from evalharness.core.imagecache import DockerImageCache
+from evalharness.images import DockerImageCache
 
 IMG = "ghcr.io/org/repo:instance_a"
 

@@ -9,16 +9,16 @@ import click
 import typer
 import yaml
 
-from evalharness.core import registry as registry_mod
-from evalharness.core.benchmark import PrepareContext
-from evalharness.core.collect import load_records, summarize
-from evalharness.core.harbor_job import agent_config
-from evalharness.core.pi_runtime import PiRuntimeError, build_runtime, read_manifest, runtime_dir
-from evalharness.core.runconfig import load_run_config
-from evalharness.core.runner import RunError, execute, plan_run
-from evalharness.core.sampling import SplitError, create_split, load_split, save_split
-from evalharness.core.workspace import Workspace
-from evalharness.profiles import ProfileError, load_profile
+from evalharness import registry as registry_mod
+from evalharness.benchmark import PrepareContext
+from evalharness.results import load_records, summarize
+from evalharness.harbor import agent_config
+from evalharness.pi_runtime import PiRuntimeError, build_runtime, read_manifest, runtime_dir
+from evalharness.config import load_run_config
+from evalharness.runner import RunError, execute, plan_run
+from evalharness.splits import SplitError, create_split, load_split, save_split
+from evalharness.workspace import Workspace
+from evalharness.profile import ProfileError, load_profile
 
 app = typer.Typer(
     no_args_is_help=True, help="Run the Pi agent on benchmarks via Harbor."

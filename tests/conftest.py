@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from evalharness.core.registry import discover
+from evalharness.registry import discover
 
 
 @pytest.fixture

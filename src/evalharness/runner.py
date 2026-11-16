@@ -19,27 +19,27 @@ from pathlib import Path
 
 import yaml
 
-from evalharness.core.benchmark import (
+from evalharness.benchmark import (
     Benchmark,
     ChunkContext,
     PrepareContext,
     PreparedDataset,
 )
-from evalharness.core.collect import (
+from evalharness.results import (
     RunMeta,
     write_chunk_records,
     collect_job,
     load_records,
     summarize,
 )
-from evalharness.core.harbor_job import build_job_config, validate_job_config
-from evalharness.core.imagecache import DockerImageCache, ImageCache, NoImageCache
-from evalharness.core.pi_runtime import PiRuntimeError, read_manifest, require_runtime
-from evalharness.core.registry import Registry
-from evalharness.core.runconfig import RunConfig
-from evalharness.core.sampling import check_split_matches, load_split, subset
-from evalharness.core.workspace import Workspace, load_env_file
-from evalharness.profiles import AgentProfile, load_profile
+from evalharness.harbor import build_job_config, validate_job_config
+from evalharness.images import DockerImageCache, ImageCache, NoImageCache
+from evalharness.pi_runtime import PiRuntimeError, read_manifest, require_runtime
+from evalharness.registry import Registry
+from evalharness.config import RunConfig
+from evalharness.splits import check_split_matches, load_split, subset
+from evalharness.workspace import Workspace, load_env_file
+from evalharness.profile import AgentProfile, load_profile
 
 HarborRunner = Callable[[Path, dict[str, str]], None]
 Log = Callable[[str], None]

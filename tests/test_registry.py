@@ -1,6 +1,6 @@
 import pytest
 
-from evalharness.core.registry import Registry, UnknownBenchmarkError
+from evalharness.registry import Registry, UnknownBenchmarkError
 
 
 def test_discovers_folder_plugins_and_reports_broken_ones(registry):
@@ -15,7 +15,7 @@ def test_unknown_benchmark(registry):
 
 
 def test_builtin_benchmarks_load_cleanly():
-    from evalharness.core.registry import discover
+    from evalharness.registry import discover
 
     registry = discover(use_entry_points=False)
     assert registry.errors == {}

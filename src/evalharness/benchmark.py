@@ -15,11 +15,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-from evalharness.agents.configured_pi import IMPORT_PATH as CONFIGURED_PI
+from evalharness.agents.pi import CONFIGURED_PI
 
 if TYPE_CHECKING:
-    from evalharness.core.collect import TrialRecord
-    from evalharness.profiles import AgentProfile
+    from evalharness.results import TrialRecord
+    from evalharness.profile import AgentProfile
 
 
 @dataclass(frozen=True)

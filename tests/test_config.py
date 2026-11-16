@@ -1,7 +1,7 @@
 import pytest
 import yaml
 
-from evalharness.core.runconfig import RunConfig, load_run_config
+from evalharness.config import RunConfig, load_run_config
 
 
 def base_cfg(**kw):

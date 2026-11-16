@@ -1,6 +1,6 @@
 import pytest
 
-from evalharness.core.sampling import (
+from evalharness.splits import (
     SplitError,
     check_split_matches,
     create_split,

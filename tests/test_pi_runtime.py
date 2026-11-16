@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from evalharness.core.pi_runtime import (
+from evalharness.pi_runtime import (
     NODE_VERSION,
     PiRuntimeError,
     mount,

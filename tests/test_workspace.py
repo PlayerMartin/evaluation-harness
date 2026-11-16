@@ -1,6 +1,6 @@
 import os
 
-from evalharness.core.workspace import load_env_file
+from evalharness.workspace import load_env_file
 
 
 def test_load_env_file(tmp_path, monkeypatch):

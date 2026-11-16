@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from evalharness.profiles import ProfileError, load_profile
+from evalharness.profile import ProfileError, load_profile
 
 
 def test_extensions_parse_short_and_long_form(profile_dir):

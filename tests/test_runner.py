@@ -5,14 +5,14 @@ from pathlib import Path
 import pytest
 import yaml
 
-from evalharness.agents.configured_pi import IMPORT_PATH
-from evalharness.core.collect import load_records
-from evalharness.core.runconfig import load_run_config
-from evalharness.core.runner import RunError, execute, plan_run
-from evalharness.core.pi_runtime import NODE_VERSION, runtime_dir
-from evalharness.core.sampling import create_split, save_split
-from evalharness.core.workspace import Workspace
-from evalharness.profiles import ProfileError
+from evalharness.agents.pi import CONFIGURED_PI as IMPORT_PATH
+from evalharness.results import load_records
+from evalharness.config import load_run_config
+from evalharness.runner import RunError, execute, plan_run
+from evalharness.pi_runtime import NODE_VERSION, runtime_dir
+from evalharness.splits import create_split, save_split
+from evalharness.workspace import Workspace
+from evalharness.profile import ProfileError
 
 
 class FakeHarbor:
@@ -212,7 +212,7 @@ def test_run_records_the_pi_runtime(tmp_path, profile_dir, ws, registry):
 
 
 def test_run_ids_never_collide(tmp_path, profile_dir, ws, registry, monkeypatch):
-    import evalharness.core.runner as runner_mod
+    import evalharness.runner as runner_mod
 
     class FrozenClock:
         @staticmethod

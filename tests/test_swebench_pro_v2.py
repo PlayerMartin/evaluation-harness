@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from evalharness.agents.patch_capture_pi import IMPORT_PATH as PATCH_CAPTURING_PI
-from evalharness.benchmarks.swebench_pro_v2 import plugin
-from evalharness.benchmarks.swebench_pro_v2.plugin import (
+from evalharness.agents.pi import PATCH_CAPTURING_PI
+from evalharness.benchmarks import swebench_pro_v2 as plugin
+from evalharness.benchmarks.swebench_pro_v2 import (
     RELEASES,
     PrepareError,
     Release,
@@ -15,9 +15,9 @@ from evalharness.benchmarks.swebench_pro_v2.plugin import (
     build_regrade_task,
     repo_of,
 )
-from evalharness.core.benchmark import ChunkContext, PrepareContext
-from evalharness.core.collect import RunMeta, collect_job
-from evalharness.core.registry import discover
+from evalharness.benchmark import ChunkContext, PrepareContext
+from evalharness.results import RunMeta, collect_job
+from evalharness.registry import discover
 
 SHA = "0" * 40
 TASKS = [
