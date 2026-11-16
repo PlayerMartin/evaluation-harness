@@ -1,0 +1,33 @@
+schema_version = "1.4"
+artifacts = []
+
+[task]
+name = "${name}"
+version = "1.0.0"
+description = "Transcript judge"
+authors = []
+keywords = []
+
+[verifier]
+network_mode = "no-network"
+timeout_sec = 120.0
+collect = []
+
+[verifier.env]
+
+[agent]
+network_mode = "no-network"
+timeout_sec = ${timeout}
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+cpus = 1
+memory_mb = 2048
+storage_mb = 4096
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]
