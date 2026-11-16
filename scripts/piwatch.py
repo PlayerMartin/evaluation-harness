@@ -14,12 +14,12 @@ import json
 import subprocess
 import sys
 
-W = 400  # max chars per item
+MAX_CHARS = 400  # per printed item
 
 
 def cut(s: str) -> str:
     s = s.strip()
-    return s if len(s) <= W else s[:W] + f" …[{len(s) - W} more]"
+    return s if len(s) <= MAX_CHARS else s[:MAX_CHARS] + f" …[{len(s) - MAX_CHARS} more]"
 
 
 def render(lines) -> None:
@@ -49,9 +49,7 @@ def render(lines) -> None:
 
 
 def containers() -> list[str]:
-    out = subprocess.run(
-        ["docker", "ps", "--format", "{{.Names}}"], capture_output=True, text=True, check=True
-    ).stdout
+    out = subprocess.run(["docker", "ps", "--format", "{{.Names}}"], capture_output=True, text=True, check=True).stdout
     return [n for n in out.split() if n.endswith("env-main-1")]  # newest first
 
 

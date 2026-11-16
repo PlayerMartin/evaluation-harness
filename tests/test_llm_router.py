@@ -248,3 +248,16 @@ def test_client_that_leaves_the_queue_frees_its_place(make_router, upstream):
     h = health(router)
     assert h["client_disconnects"] == 1 and h["ok"] == 2
     assert h["active"] == 0 and h["waiting"] == 0
+
+
+def test_streaming_error_without_queueing_is_also_an_sse_error_event(make_router):
+    router = make_router()
+
+    async def go():
+        async with httpx.AsyncClient(timeout=10) as client:
+            return await stream(client, router, id="e2", fail=[401])
+
+    r, chunks = asyncio.run(go())
+    assert r.status_code == 200
+    assert '"code": "401"' in "".join(chunks)
+    assert health(router)["client_errors"] == 1
