@@ -26,6 +26,8 @@ import yaml
 from packaging.version import InvalidVersion, Version
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
+from evalharness import EvalHarnessError
+
 ThinkingLevel = Literal["off", "minimal", "low", "medium", "high", "xhigh", "max"]
 
 _EXT_SUFFIXES = (".ts", ".js", ".mjs")
@@ -36,7 +38,7 @@ _HASH_SKIP_PARTS = {".git", "__pycache__", ".DS_Store", ".idea", ".vscode"}
 _HASH_SKIP_SUFFIXES = (".swp", ".swo", ".pyc", "~")
 
 
-class ProfileError(ValueError):
+class ProfileError(EvalHarnessError):
     pass
 
 

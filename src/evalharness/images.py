@@ -14,6 +14,8 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Protocol
 
+from evalharness import EvalHarnessError
+
 DockerCmd = Callable[[list[str]], int]
 
 
@@ -49,7 +51,7 @@ class _Docker:
         try:
             proc = subprocess.Popen(["docker", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except FileNotFoundError:
-            raise RuntimeError("docker not found; install Docker or set image_cache: none") from None
+            raise EvalHarnessError("docker not found; install Docker or set image_cache: none") from None
         with self._lock:
             self._running.add(proc)
         try:
@@ -113,7 +115,7 @@ class DockerImageCache:
         start = time.monotonic()
         if self._docker(["pull", image]) != 0:
             self._log(f"image pull FAILED: {name}")
-            raise RuntimeError(f"docker pull failed: {image}")
+            raise EvalHarnessError(f"docker pull failed: {image}")
         self._log(f"image pulled: {name} ({time.monotonic() - start:.0f}s)")
 
 

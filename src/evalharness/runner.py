@@ -19,6 +19,7 @@ from pathlib import Path
 
 import yaml
 
+from evalharness import EvalHarnessError
 from evalharness.benchmark import (
     Benchmark,
     ChunkContext,
@@ -45,7 +46,7 @@ HarborRunner = Callable[[Path, dict[str, str]], None]
 Log = Callable[[str], None]
 
 
-class RunError(RuntimeError):
+class RunError(EvalHarnessError):
     pass
 
 

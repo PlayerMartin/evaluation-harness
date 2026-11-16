@@ -44,11 +44,12 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from evalharness import EvalHarnessError
 from evalharness.agents.pi import CONFIGURED_PI
 from evalharness.results import TrialRecord, load_records
 from evalharness.harbor import agent_config, validate_job_config
-from evalharness.pi_runtime import PiRuntimeError, mount, require_runtime
-from evalharness.runner import RunError, run_harbor_job
+from evalharness.pi_runtime import mount, require_runtime
+from evalharness.runner import run_harbor_job
 from evalharness.workspace import load_env_file
 from evalharness.profile import AgentProfile, ProfileError, load_profile
 
@@ -525,7 +526,7 @@ def main(argv: list[str] | None = None) -> int:
         profile = load_profile(cfg.profile)
         validate_judge_profile(profile)
         pi_runtime = require_runtime(HERE.parent, profile.pi_version)
-    except (OSError, ValidationError, ProfileError, PiRuntimeError) as exc:
+    except (OSError, ValueError, EvalHarnessError) as exc:
         return fail(str(exc))
 
     trials = load_records(args.run_dir)
@@ -539,7 +540,7 @@ def main(argv: list[str] | None = None) -> int:
         records = judge_run(
             args.run_dir.resolve(), trials, profile, cfg, env=env, pi_runtime=pi_runtime, force=args.force
         )
-    except RunError as exc:
+    except EvalHarnessError as exc:
         return fail(str(exc))
     print(json.dumps(summarize(records), indent=2))
     return 0

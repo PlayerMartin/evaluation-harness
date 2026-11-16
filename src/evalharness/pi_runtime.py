@@ -33,6 +33,8 @@ from harbor.agents.installed.pi import (
 )
 from packaging.version import InvalidVersion, Version
 
+from evalharness import EvalHarnessError
+
 MOUNT_TARGET = PurePosixPath("/opt/pi-runtime")
 MANIFEST = "runtime.json"
 NODE_VERSION = "v22.23.5"
@@ -40,7 +42,7 @@ NODE_DIST = "https://nodejs.org/dist"
 VARIANTS = {"glibc": "linux-x64", "musl": "linux-x64-musl"}
 
 
-class PiRuntimeError(RuntimeError):
+class PiRuntimeError(EvalHarnessError):
     pass
 
 

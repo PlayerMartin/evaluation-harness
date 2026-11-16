@@ -17,10 +17,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+from evalharness import EvalHarnessError
+
 SplitName = Literal["dev", "eval", "all"]
 
 
-class SplitError(RuntimeError):
+class SplitError(EvalHarnessError):
     pass
 
 

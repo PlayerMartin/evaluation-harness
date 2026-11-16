@@ -17,13 +17,14 @@ from dataclasses import dataclass, field
 from importlib.metadata import entry_points
 from types import ModuleType
 
+from evalharness import EvalHarnessError
 from evalharness.benchmark import Benchmark
 
 ENTRY_POINT_GROUP = "evalharness.benchmarks"
 BUILTIN_PACKAGE = "evalharness.benchmarks"
 
 
-class UnknownBenchmarkError(KeyError):
+class UnknownBenchmarkError(EvalHarnessError):
     pass
 
 

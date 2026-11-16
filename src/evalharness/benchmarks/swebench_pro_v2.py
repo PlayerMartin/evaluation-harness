@@ -32,6 +32,7 @@ from typing import Any
 
 import yaml
 
+from evalharness import EvalHarnessError
 from evalharness.agents.pi import PATCH_CAPTURING_PI
 from evalharness.agents.pi import PATCH_FILE
 from evalharness.benchmark import (
@@ -79,7 +80,7 @@ exit 0
 """
 
 
-class PrepareError(RuntimeError):
+class PrepareError(EvalHarnessError):
     pass
 
 
@@ -305,7 +306,7 @@ def build_regrade_task(source: Path, patch: Path, dest: Path, trial_name: str) -
             replaced = True
     text = "\n".join(lines) + "\n"
     if not replaced or tomllib.loads(text).get("task", {}).get("name") != new_name:
-        raise RuntimeError(f"Couldn't set the [task] name in {toml_path}")
+        raise PrepareError(f"Couldn't set the [task] name in {toml_path}")
     toml_path.write_text(text, encoding="utf-8", newline="\n")
 
 
