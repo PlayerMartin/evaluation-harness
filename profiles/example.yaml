@@ -1,0 +1,17 @@
+# Agent profile: everything that defines "the agent under test".
+# Check it with:  evalharness profile check profiles/example.yaml
+name: pi-sonnet-example
+model: anthropic/claude-sonnet-5-5   # provider/model
+api_key_env: ANTHROPIC_API_KEY       # name of the env var only; put the key in .env
+pi_version: 0.85.1                   # pin for reproducibility
+thinking: medium                     # off | minimal | low | medium | high | xhigh | max
+max_turns: 150
+
+# One line per extension. Forms:
+#   ./extensions/<name>/   a local folder, e.g. extensions/hello/hello.ts
+# Long form when an extension needs settings or network access:
+#   - source: ./extensions/budget/
+#     env: { BUDGET_USD: "2.00" }
+#     needs_network: false
+extensions:
+  - ./extensions/hello/

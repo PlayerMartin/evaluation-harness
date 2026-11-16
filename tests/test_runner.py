@@ -1,0 +1,183 @@
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+import yaml
+
+from evalharness.agents.configured_pi import IMPORT_PATH
+from evalharness.core.collect import load_records
+from evalharness.core.runconfig import load_run_config
+from evalharness.core.runner import RunError, execute, plan_run
+from evalharness.core.sampling import create_split, save_split
+from evalharness.core.workspace import Workspace
+from evalharness.profiles import ProfileError
+
+
+class FakeHarbor:
+    """Writes Harbor-like trial results instead of running containers."""
+
+    def __init__(self, cost: float = 0.5, fail_tasks: set[str] = frozenset()):
+        self.calls: list[dict] = []
+        self.cost = cost
+        self.fail_tasks = fail_tasks
+
+    def __call__(self, config_path: Path, env: dict[str, str]) -> None:
+        config = yaml.safe_load(config_path.read_text())
+        self.calls.append(config)
+        job_dir = Path(config["jobs_dir"]) / config["job_name"]
+        for task in config["datasets"][0]["task_names"]:
+            for attempt in range(config["n_attempts"]):
+                trial = job_dir / f"{task}__{attempt}"
+                (trial / "agent").mkdir(parents=True)
+                failed = task in self.fail_tasks
+                result = {
+                    "task_name": task,
+                    "trial_name": trial.name,
+                    "verifier_result": None if failed else {"rewards": {"reward": 1.0 if attempt == 0 else 0.0}},
+                    "agent_result": {"n_input_tokens": 100, "n_output_tokens": 10, "cost_usd": self.cost},
+                    "exception_info": {"exception_type": "EnvironmentStartError"} if failed else None,
+                    "started_at": "2026-11-16T10:00:00+00:00",
+                    "finished_at": "2026-11-16T10:01:30+00:00",
+                }
+                (trial / "result.json").write_text(json.dumps(result))
+
+
+class RecordingCache:
+    def __init__(self):
+        self.events = []
+
+    def prefetch(self, images):
+        self.events.append(("prefetch", sorted(images)))
+
+    def wait(self, images):
+        self.events.append(("wait", sorted(images)))
+
+    def release(self, images, keep=()):
+        self.events.append(("release", sorted(images)))
+
+    def close(self):
+        pass
+
+
+def write_run(tmp_path: Path, profile_dir: Path, **overrides) -> Path:
+    cfg = {
+        "name": "smoke",
+        "benchmark": "fake",
+        "profile": str(profile_dir / "profile.yaml"),
+        "split": "dev",
+        "repeats": 2,
+        "chunk_size": 2,
+        "env_file": None,
+        "harbor": {"timeout_multiplier": 2.0},
+    } | overrides
+    path = tmp_path / "run.yaml"
+    path.write_text(yaml.safe_dump(cfg))
+    return path
+
+
+@pytest.fixture
+def ws(tmp_path, registry):
+    ws = Workspace(tmp_path / "ws")
+    tasks = [f"task-{i:02d}" for i in range(10)]
+    save_split(create_split("fake", "1.0", tasks, 0.4, seed=0), ws.manifests)
+    return ws
+
+
+@pytest.fixture(autouse=True)
+def api_key(monkeypatch):
+    monkeypatch.setenv("TEST_API_KEY", "sk-test")
+
+
+def test_full_run(tmp_path, profile_dir, ws, registry):
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    plan = plan_run(cfg, ws, registry)
+    assert len(plan.tasks) == 4 and len(plan.chunks) == 2
+
+    harbor, cache = FakeHarbor(), RecordingCache()
+    summary = execute(plan, cfg, harbor=harbor, image_cache=cache, log=lambda _: None)
+
+    job = harbor.calls[0]
+    assert job["n_attempts"] == 2
+    assert job["timeout_multiplier"] == 2.0  # run override
+    assert job["environment"] == {"type": "docker", "delete": True, "force_build": False}  # benchmark override
+    agent = job["agents"][0]
+    assert agent["import_path"] == IMPORT_PATH
+    assert agent["model_api_key_name"] == "TEST_API_KEY"
+    assert "sk-test" not in json.dumps(job)  # secrets never land in configs
+    assert [e["name"] for e in agent["kwargs"]["extensions"]] == [
+        "plan-first", "multi", "budget"
+    ]
+    assert agent["env"] == {"BUDGET_USD": "2.00"}
+
+    assert summary["n_trials"] == 8 and summary["n_ok"] == 8
+    assert summary["mean_primary"] == 0.5
+    assert summary["any_attempt_solved"] == 1.0
+    assert summary["cost_usd"] == 4.0
+    records = load_records(plan.run_dir)
+    assert records[0].profile_hash == plan.profile_hash
+    assert records[0].total_sec == 90.0
+
+    first, second = plan.chunks
+    assert cache.events[0] == ("wait", [f"img/{t}" for t in first])
+    assert cache.events[1] == ("prefetch", [f"img/{t}" for t in second])
+
+
+def test_resume_skips_finished_chunks(tmp_path, profile_dir, ws, registry):
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    plan = plan_run(cfg, ws, registry)
+    execute(plan, cfg, harbor=FakeHarbor(), log=lambda _: None)
+
+    resumed = plan_run(cfg, ws, registry, resume_run_id=plan.run_id)
+    harbor = FakeHarbor()
+    execute(resumed, cfg, harbor=harbor, log=lambda _: None)
+    assert harbor.calls == []
+    assert resumed.tasks == plan.tasks
+
+
+def test_infra_errors_are_not_scored(tmp_path, profile_dir, ws, registry):
+    cfg = load_run_config(write_run(tmp_path, profile_dir, split="all", chunk_size=None))
+    plan = plan_run(cfg, ws, registry)
+    summary = execute(plan, cfg, harbor=FakeHarbor(fail_tasks={"task-00"}), log=lambda _: None)
+    assert summary["n_error"] == 2
+    assert summary["errors_by_type"] == {"EnvironmentStartError": 2}
+    assert summary["mean_primary"] == 0.5
+
+
+def test_subset_and_dry_run(tmp_path, profile_dir, ws, registry, monkeypatch):
+    monkeypatch.delenv("TEST_API_KEY")  # dry runs don't need the key
+    cfg = load_run_config(write_run(tmp_path, profile_dir, split="all", subset={"size": 3, "seed": 1}))
+    plan = plan_run(cfg, ws, registry)
+    assert len(plan.tasks) == 3
+    harbor = FakeHarbor()
+    summary = execute(plan, cfg, harbor=harbor, dry_run=True, log=lambda _: None)
+    assert summary["status"] == "dry_run" and harbor.calls == []
+    assert len(list((plan.run_dir / "configs").glob("*.yaml"))) == 2
+
+
+def test_missing_api_key_fails(tmp_path, profile_dir, ws, registry, monkeypatch):
+    monkeypatch.delenv("TEST_API_KEY")
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    with pytest.raises(RunError, match="TEST_API_KEY"):
+        execute(plan_run(cfg, ws, registry), cfg, harbor=FakeHarbor(), log=lambda _: None)
+
+
+def test_locked_benchmark_rejects_network_extensions(tmp_path, ws, registry):
+    (tmp_path / "web-search").mkdir()
+    (tmp_path / "web-search" / "index.ts").write_text("")
+    (tmp_path / "p.yaml").write_text(
+        "name: p\nmodel: openai/x\nextensions: [{source: ./web-search, needs_network: true}]\n"
+    )
+    cfg = load_run_config(write_run(tmp_path, tmp_path, benchmark="fake-locked", profile=str(tmp_path / "p.yaml")))
+    with pytest.raises(RunError, match="needs network"):
+        plan_run(cfg, ws, registry)
+
+
+def test_missing_extension_fails_the_run(tmp_path, profile_dir, ws, registry):
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    plan = plan_run(cfg, ws, registry)
+    shutil.rmtree(profile_dir / "extensions" / "plan-first")
+    harbor = FakeHarbor()
+    with pytest.raises(ProfileError, match="Extension not found: .*plan-first"):
+        execute(plan, cfg, harbor=harbor, log=lambda _: None)
+    assert harbor.calls == []
