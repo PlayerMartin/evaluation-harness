@@ -3,6 +3,7 @@ import json
 import pytest
 
 from evalharness.core.pi_runtime import (
+    NODE_VERSION,
     PiRuntimeError,
     mount,
     pi_package,
@@ -18,8 +19,20 @@ def test_require_runtime(tmp_path):
         require_runtime(tmp_path, "1.5.2")
     path = runtime_dir(tmp_path, "1.5.2")
     path.mkdir(parents=True)
-    (path / "runtime.json").write_text(json.dumps({"pi_version": "1.5.2"}))
+    (path / "runtime.json").write_text(json.dumps({"pi_version": "1.5.2", "node_version": NODE_VERSION}))
     assert require_runtime(tmp_path, "1.5.2") == path
+
+
+def test_require_runtime_rejects_other_node(tmp_path):
+    path = runtime_dir(tmp_path, "1.5.2")
+    path.mkdir(parents=True)
+    (path / "runtime.json").write_text(json.dumps({"pi_version": "1.5.2", "node_version": "v22.1.0"}))
+    with pytest.raises(PiRuntimeError, match="built with Node v22.1.0.*--force"):
+        require_runtime(tmp_path, "1.5.2")
+
+
+def test_pinned_node_is_22():
+    assert NODE_VERSION.startswith("v22.")
 
 
 def test_mount_is_read_only_at_fixed_target(tmp_path):

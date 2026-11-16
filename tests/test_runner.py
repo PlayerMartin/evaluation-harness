@@ -9,7 +9,7 @@ from evalharness.agents.configured_pi import IMPORT_PATH
 from evalharness.core.collect import load_records
 from evalharness.core.runconfig import load_run_config
 from evalharness.core.runner import RunError, execute, plan_run
-from evalharness.core.pi_runtime import runtime_dir
+from evalharness.core.pi_runtime import NODE_VERSION, runtime_dir
 from evalharness.core.sampling import create_split, save_split
 from evalharness.core.workspace import Workspace
 from evalharness.profiles import ProfileError
@@ -88,7 +88,7 @@ def ws(tmp_path, registry):
 def fake_runtime(root, version):
     path = runtime_dir(root, version)
     path.mkdir(parents=True)
-    (path / "runtime.json").write_text(json.dumps({"pi_version": version, "node_version": "v22.0.0"}))
+    (path / "runtime.json").write_text(json.dumps({"pi_version": version, "node_version": NODE_VERSION}))
     return path
 
 
