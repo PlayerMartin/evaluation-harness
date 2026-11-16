@@ -30,8 +30,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from evalharness import EvalHarnessError
 from evalharness.agents.pi import PATCH_CAPTURING_PI, PATCH_FILE
 from evalharness.benchmark import (
@@ -40,7 +38,7 @@ from evalharness.benchmark import (
     PrepareContext,
     PreparedDataset,
 )
-from evalharness.harbor import deep_merge, validate_job_config
+from evalharness.harbor import job_config, run_job, task_name, trial_results
 from evalharness.results import TrialRecord
 
 REPO_URL = "https://github.com/scaleapi/SWE-bench_Pro-os"
@@ -182,11 +180,9 @@ class SweBenchProV2(Benchmark):
         tasks_dir = regrade_root / "tasks"
         to_regrade: dict[str, Path] = {}
 
-        for result_path in sorted(ctx.job_dir.glob("*/result.json")):
-            trial_dir = result_path.parent
-            data = json.loads(result_path.read_text(encoding="utf-8"))
+        for trial_dir, data in trial_results(ctx.job_dir):
             trial_name = data.get("trial_name", trial_dir.name)
-            task = (data.get("task_name") or "").split("/")[-1]
+            task = task_name(data)
             if not task:
                 _write_regrade(trial_dir, reward=None, patch_bytes=0, note="result.json has no task_name")
                 continue
@@ -202,22 +198,17 @@ class SweBenchProV2(Benchmark):
 
         if not to_regrade:
             return
-        config = self.regrade_job_config(
-            ctx, regrade_root, tasks_dir, sorted(to_regrade)
+        # Keep the run's environment/timeout settings, but not anything that replaces the agent or tasks.
+        run_overrides = {k: v for k, v in ctx.harbor_overrides.items() if k not in {"agents", "n_attempts"}}
+        config = job_config(
+            job_name="job",
+            jobs_dir=regrade_root,
+            agent={"name": "oracle"},
+            dataset={"path": str(tasks_dir), "task_names": sorted(to_regrade)},
+            n_concurrent=ctx.n_concurrent,
+            overrides=[self.harbor_overrides(), run_overrides],
         )
-        validate_job_config(config)
-        config_path = regrade_root / "config.yaml"
-        config_path.write_text(
-            yaml.safe_dump(config, sort_keys=False), encoding="utf-8"
-        )
-        ctx.harbor(config_path, ctx.env)
-
-        regraded: dict[str, tuple[Path, dict[str, Any]]] = {}
-        for result_path in sorted(
-            (regrade_root / config["job_name"]).glob("*/result.json")
-        ):
-            data = json.loads(result_path.read_text(encoding="utf-8"))
-            regraded[(data.get("task_name") or "").split("/")[-1]] = (result_path.parent, data)
+        regraded = run_job(config, regrade_root / "config.yaml", ctx.env, ctx.harbor)
         for trial_name, trial_dir in to_regrade.items():
             patch_bytes = (trial_dir / "agent" / PATCH_FILE).stat().st_size
             if trial_name not in regraded:
@@ -238,32 +229,6 @@ class SweBenchProV2(Benchmark):
                 note=exception,
                 regrade_trial_dir=str(regrade_dir),
             )
-
-    def regrade_job_config(
-        self,
-        ctx: ChunkContext,
-        regrade_root: Path,
-        tasks_dir: Path,
-        task_names: list[str],
-    ) -> dict[str, Any]:
-        config: dict[str, Any] = {
-            "job_name": "job",
-            "jobs_dir": str(regrade_root),
-            "n_attempts": 1,
-            "n_concurrent_trials": ctx.n_concurrent,
-            "quiet": False,
-            "environment": {"type": "docker", "delete": True},
-            "agents": [{"name": "oracle"}],
-            "datasets": [{"path": str(tasks_dir), "task_names": task_names}],
-        }
-        config = deep_merge(config, self.harbor_overrides())
-        # Keep the run's environment/timeout settings, but not anything that replaces the agent or tasks.
-        run = {
-            k: v
-            for k, v in ctx.harbor_overrides.items()
-            if k not in {"agents", "datasets", "job_name", "jobs_dir", "n_attempts"}
-        }
-        return deep_merge(config, run)
 
     # --- metrics -------------------------------------------------------------------
 

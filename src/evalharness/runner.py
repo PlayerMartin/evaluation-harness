@@ -9,15 +9,10 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
-import subprocess
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-
-import yaml
 
 from evalharness import EvalHarnessError
 from evalharness.benchmark import (
@@ -27,9 +22,15 @@ from evalharness.benchmark import (
     PreparedDataset,
 )
 from evalharness.config import RunConfig, load_env_file
-from evalharness.harbor import build_job_config, validate_job_config
+from evalharness.harbor import (
+    HarborRunner,
+    agent_config,
+    job_config,
+    run_harbor_job,
+    write_job,
+)
 from evalharness.images import DockerImageCache, ImageCache, NoImageCache
-from evalharness.pi_runtime import PiRuntimeError, read_manifest, require_runtime
+from evalharness.pi_runtime import PiRuntimeError, mount, read_manifest, require_runtime
 from evalharness.profile import AgentProfile, load_profile
 from evalharness.registry import Registry
 from evalharness.results import (
@@ -42,7 +43,6 @@ from evalharness.results import (
 from evalharness.splits import check_split_matches, load_split, subset
 from evalharness.workspace import Workspace
 
-HarborRunner = Callable[[Path, dict[str, str]], None]
 Log = Callable[[str], None]
 
 
@@ -64,23 +64,6 @@ class RunPlan:
     pi_runtime: Path
     warnings: list[str] = field(default_factory=list)
 
-
-def run_harbor_job(config_path: Path, env: dict[str, str]) -> None:
-    harbor = _harbor_executable()
-    result = subprocess.run([harbor, "jobs", "start", "-c", str(config_path)], check=False, env=env)
-    if result.returncode != 0:
-        raise RunError(f"harbor exited with code {result.returncode} for {config_path}")
-
-
-def _harbor_executable() -> str:
-    scripts = Path(sys.executable).parent
-    for name in ("harbor", "harbor.exe"):
-        if (scripts / name).exists():
-            return str(scripts / name)
-    found = shutil.which("harbor")
-    if not found:
-        raise RunError("harbor executable not found; install the project with `uv sync`")
-    return found
 
 
 def plan_run(
@@ -213,22 +196,18 @@ def execute(
                 continue
 
             upcoming = plan.chunks[index + 1 : index + 1 + cfg.prefetch_chunks]
-            config = build_job_config(
-                benchmark=plan.benchmark,
-                profile=plan.profile,
-                prepared=plan.prepared,
-                task_names=chunk,
+            config = job_config(
                 job_name=job_name,
                 jobs_dir=plan.run_dir / "jobs",
-                repeats=cfg.repeats,
+                agent=agent_config(plan.profile, plan.benchmark.agent_import_path),
+                dataset=plan.prepared.harbor_dataset(chunk),
                 n_concurrent=cfg.n_concurrent,
-                pi_runtime=plan.pi_runtime,
-                run_overrides=cfg.harbor,
+                n_attempts=cfg.repeats,
+                mounts=[mount(plan.pi_runtime)],
+                overrides=[plan.benchmark.harbor_overrides(), cfg.harbor],
             )
-            validate_job_config(config)
             config_path = plan.run_dir / "configs" / f"{job_name}.yaml"
-            config_path.parent.mkdir(parents=True, exist_ok=True)
-            config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+            write_job(config, config_path)
             if dry_run:
                 log(f"[dry-run] {job_name}: {len(chunk)} tasks -> {config_path}")
                 continue

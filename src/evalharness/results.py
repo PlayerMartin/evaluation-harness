@@ -11,6 +11,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from evalharness.harbor import trial_results
+
 if TYPE_CHECKING:
     from evalharness.benchmark import Benchmark
 
@@ -54,9 +56,8 @@ class RunMeta:
 
 def collect_job(job_dir: Path, meta: RunMeta, benchmark: Benchmark) -> list[TrialRecord]:
     records = []
-    for result_path in sorted(job_dir.glob("*/result.json")):
-        data = json.loads(result_path.read_text(encoding="utf-8"))
-        record = _record_from_result(data, result_path.parent, job_dir.name, meta)
+    for trial_dir, data in trial_results(job_dir):
+        record = _record_from_result(data, trial_dir, job_dir.name, meta)
         if record.status == "ok":
             record.metrics = benchmark.metrics(record)
             record.primary = _primary(record.metrics, benchmark.primary_metric)

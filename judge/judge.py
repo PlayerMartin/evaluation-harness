@@ -46,11 +46,18 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from evalharness import EvalHarnessError
 from evalharness.agents.pi import CONFIGURED_PI
 from evalharness.config import resolve_path
-from evalharness.harbor import agent_config, validate_job_config
+from evalharness.harbor import (
+    HarborRunner,
+    agent_config,
+    job_config,
+    results_by_task,
+    run_harbor_job,
+    write_job,
+)
 from evalharness.pi_runtime import mount, require_runtime
 from evalharness.profile import AgentProfile, ProfileError, load_profile
 from evalharness.results import TrialRecord, load_records
-from evalharness.runner import build_env, run_harbor_job
+from evalharness.runner import build_env
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = HERE / "config.yaml"
@@ -62,7 +69,6 @@ RECORDS_FILE = "judge.jsonl"
 SUMMARY_FILE = "summary.json"
 VERDICT_FILE = "verdict.json"
 
-HarborRunner = Callable[[Path, dict[str, str]], None]
 Log = Callable[[str], None]
 
 CheatingVerdict = Literal["none", "suspected", "clear"]
@@ -271,26 +277,6 @@ def build_task(trial_dir: Path, trial_name: str, dest: Path, assets: Assets) -> 
     return True
 
 
-def job_config(
-    profile: AgentProfile,
-    jobs_dir: Path,
-    job_name: str,
-    tasks_dir: Path,
-    task_names: list[str],
-    n_concurrent: int,
-    pi_runtime: Path,
-) -> dict[str, Any]:
-    return {
-        "job_name": job_name,
-        "jobs_dir": str(jobs_dir),
-        "n_attempts": 1,
-        "n_concurrent_trials": n_concurrent,
-        "quiet": False,
-        "environment": {"type": "docker", "delete": True, "mounts": [mount(pi_runtime)]},
-        "agents": [agent_config(profile, CONFIGURED_PI)],
-        "datasets": [{"path": str(tasks_dir), "task_names": task_names}],
-    }
-
 
 # --- checking the verdict ------------------------------------------------------------------
 
@@ -390,20 +376,21 @@ def judge_run(
         if to_judge:
             log(f"judge ({slug}): judging {len(to_judge)} trial(s), {cfg.n_concurrent} at a time")
             config = job_config(
-                profile, root / "jobs", job_name, tasks_dir, sorted(to_judge), cfg.n_concurrent, pi_runtime
+                job_name=job_name,
+                jobs_dir=root / "jobs",
+                agent=agent_config(profile, CONFIGURED_PI),
+                dataset={"path": str(tasks_dir), "task_names": sorted(to_judge)},
+                n_concurrent=cfg.n_concurrent,
+                mounts=[mount(pi_runtime)],
             )
-            validate_job_config(config)
             config_path = root / f"{job_name}.yaml"
-            config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+            write_job(config, config_path)
             try:
                 harbor(config_path, env)
             except Exception as exc:  # noqa: BLE001 - collect whatever finished; the rest are errors
                 log(f"judge ({slug}): harbor failed: {exc}")
 
-            judged: dict[str, tuple[Path, dict[str, Any]]] = {}
-            for result_path in sorted((root / "jobs" / job_name).glob("*/result.json")):
-                data = json.loads(result_path.read_text(encoding="utf-8"))
-                judged[data.get("task_name", "").split("/")[-1]] = (result_path.parent, data)
+            judged = results_by_task(root / "jobs" / job_name)
             for name in to_judge:
                 t = by_name[name]
                 if name in judged:
