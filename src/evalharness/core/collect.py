@@ -36,7 +36,6 @@ class TrialRecord:
     n_input_tokens: int | None = None
     n_cache_tokens: int | None = None
     n_output_tokens: int | None = None
-    cost_usd: float | None = None
     agent_sec: float | None = None
     total_sec: float | None = None
     trial_dir: str = ""
@@ -82,7 +81,6 @@ def _record_from_result(data: dict[str, Any], trial_dir: Path, chunk: str, meta:
         n_input_tokens=agent.get("n_input_tokens"),
         n_cache_tokens=agent.get("n_cache_tokens"),
         n_output_tokens=agent.get("n_output_tokens"),
-        cost_usd=agent.get("cost_usd"),
         agent_sec=_duration(data.get("agent_execution")),
         total_sec=_duration({"started_at": data.get("started_at"), "finished_at": data.get("finished_at")}),
         trial_dir=str(trial_dir),
@@ -126,7 +124,6 @@ def summarize(records: list[TrialRecord]) -> dict[str, Any]:
     for r in ok:
         if r.primary is not None:
             per_task[r.task_name].append(r.primary)
-    costs = [r.cost_usd for r in records if r.cost_usd is not None]
     errors: dict[str, int] = defaultdict(int)
     for r in records:
         if r.status == "error":
@@ -142,5 +139,4 @@ def summarize(records: list[TrialRecord]) -> dict[str, Any]:
         "any_attempt_solved": (
             sum(1 for v in per_task.values() if max(v) >= 1.0) / len(per_task) if per_task else None
         ),
-        "cost_usd": sum(costs) if costs else None,
     }

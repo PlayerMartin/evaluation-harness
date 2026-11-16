@@ -17,9 +17,8 @@ from evalharness.profiles import ProfileError
 class FakeHarbor:
     """Writes Harbor-like trial results instead of running containers."""
 
-    def __init__(self, cost: float = 0.5, fail_tasks: set[str] = frozenset()):
+    def __init__(self, fail_tasks: set[str] = frozenset()):
         self.calls: list[dict] = []
-        self.cost = cost
         self.fail_tasks = fail_tasks
 
     def __call__(self, config_path: Path, env: dict[str, str]) -> None:
@@ -35,7 +34,7 @@ class FakeHarbor:
                     "task_name": task,
                     "trial_name": trial.name,
                     "verifier_result": None if failed else {"rewards": {"reward": 1.0 if attempt == 0 else 0.0}},
-                    "agent_result": {"n_input_tokens": 100, "n_output_tokens": 10, "cost_usd": self.cost},
+                    "agent_result": {"n_input_tokens": 100, "n_output_tokens": 10, "cost_usd": 0.5},  # Harbor reports it; we ignore it
                     "exception_info": {"exception_type": "EnvironmentStartError"} if failed else None,
                     "started_at": "2026-11-16T10:00:00+00:00",
                     "finished_at": "2026-11-16T10:01:30+00:00",
@@ -113,10 +112,11 @@ def test_full_run(tmp_path, profile_dir, ws, registry):
     assert summary["n_trials"] == 8 and summary["n_ok"] == 8
     assert summary["mean_primary"] == 0.5
     assert summary["any_attempt_solved"] == 1.0
-    assert summary["cost_usd"] == 4.0
+    assert "cost_usd" not in summary
     records = load_records(plan.run_dir)
     assert records[0].profile_hash == plan.profile_hash
     assert records[0].total_sec == 90.0
+    assert not hasattr(records[0], "cost_usd")
 
     first, second = plan.chunks
     assert cache.events[0] == ("wait", [f"img/{t}" for t in first])

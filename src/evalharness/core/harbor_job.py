@@ -66,7 +66,7 @@ def build_job_config(
         "jobs_dir": str(jobs_dir),
         "n_attempts": repeats,
         "n_concurrent_trials": n_concurrent,
-        "quiet": True,
+        "quiet": False,  # show Harbor's per-trial progress; set harbor: {quiet: true} in a run config to hide it
         "environment": {"type": "docker", "delete": True},
         "agents": [agent_config(profile, benchmark.agent_import_path)],
         "datasets": [prepared.harbor_dataset(task_names)],
