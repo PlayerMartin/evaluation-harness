@@ -77,7 +77,7 @@ def write_run(tmp_path: Path, profile_dir: Path, **overrides) -> Path:
 
 
 @pytest.fixture
-def ws(tmp_path, registry):
+def ws(tmp_path, benchmarks):
     ws = Workspace(tmp_path / "ws")
     tasks = [f"task-{i:02d}" for i in range(10)]
     save_split(create_split("fake", "1.0", tasks, 0.4, seed=0), ws.manifests)
@@ -97,9 +97,9 @@ def api_key(monkeypatch):
     monkeypatch.setenv("TEST_API_KEY", "sk-test")
 
 
-def test_full_run(tmp_path, profile_dir, ws, registry):
+def test_full_run(tmp_path, profile_dir, ws, benchmarks):
     cfg = load_run_config(write_run(tmp_path, profile_dir))
-    plan = plan_run(cfg, ws, registry)
+    plan = plan_run(cfg, ws, benchmarks)
     assert len(plan.tasks) == 4 and len(plan.chunks) == 2
 
     harbor, cache = FakeHarbor(), RecordingCache()
@@ -136,31 +136,31 @@ def test_full_run(tmp_path, profile_dir, ws, registry):
     assert cache.events[1] == ("prefetch", [f"img/{t}" for t in second])
 
 
-def test_resume_skips_finished_chunks(tmp_path, profile_dir, ws, registry):
+def test_resume_skips_finished_chunks(tmp_path, profile_dir, ws, benchmarks):
     cfg = load_run_config(write_run(tmp_path, profile_dir))
-    plan = plan_run(cfg, ws, registry)
+    plan = plan_run(cfg, ws, benchmarks)
     execute(plan, cfg, harbor=FakeHarbor(), log=lambda _: None)
 
-    resumed = plan_run(cfg, ws, registry, resume_run_id=plan.run_id)
+    resumed = plan_run(cfg, ws, benchmarks, resume_run_id=plan.run_id)
     harbor = FakeHarbor()
     execute(resumed, cfg, harbor=harbor, log=lambda _: None)
     assert harbor.calls == []
     assert resumed.tasks == plan.tasks
 
 
-def test_infra_errors_are_not_scored(tmp_path, profile_dir, ws, registry):
+def test_infra_errors_are_not_scored(tmp_path, profile_dir, ws, benchmarks):
     cfg = load_run_config(write_run(tmp_path, profile_dir, split="all", chunk_size=None))
-    plan = plan_run(cfg, ws, registry)
+    plan = plan_run(cfg, ws, benchmarks)
     summary = execute(plan, cfg, harbor=FakeHarbor(fail_tasks={"task-00"}), log=lambda _: None)
     assert summary["n_error"] == 2
     assert summary["errors_by_type"] == {"EnvironmentStartError": 2}
     assert summary["mean_primary"] == 0.5
 
 
-def test_subset_and_dry_run(tmp_path, profile_dir, ws, registry, monkeypatch):
+def test_subset_and_dry_run(tmp_path, profile_dir, ws, benchmarks, monkeypatch):
     monkeypatch.delenv("TEST_API_KEY")  # dry runs don't need the key
     cfg = load_run_config(write_run(tmp_path, profile_dir, split="all", subset={"size": 3, "seed": 1}))
-    plan = plan_run(cfg, ws, registry)
+    plan = plan_run(cfg, ws, benchmarks)
     assert len(plan.tasks) == 3
     harbor = FakeHarbor()
     summary = execute(plan, cfg, harbor=harbor, dry_run=True, log=lambda _: None)
@@ -168,14 +168,14 @@ def test_subset_and_dry_run(tmp_path, profile_dir, ws, registry, monkeypatch):
     assert len(list((plan.run_dir / "configs").glob("*.yaml"))) == 2
 
 
-def test_missing_api_key_fails(tmp_path, profile_dir, ws, registry, monkeypatch):
+def test_missing_api_key_fails(tmp_path, profile_dir, ws, benchmarks, monkeypatch):
     monkeypatch.delenv("TEST_API_KEY")
     cfg = load_run_config(write_run(tmp_path, profile_dir))
     with pytest.raises(RunError, match="TEST_API_KEY"):
-        execute(plan_run(cfg, ws, registry), cfg, harbor=FakeHarbor(), log=lambda _: None)
+        execute(plan_run(cfg, ws, benchmarks), cfg, harbor=FakeHarbor(), log=lambda _: None)
 
 
-def test_locked_benchmark_rejects_network_extensions(tmp_path, ws, registry):
+def test_locked_benchmark_rejects_network_extensions(tmp_path, ws, benchmarks):
     (tmp_path / "web-search").mkdir()
     (tmp_path / "web-search" / "index.ts").write_text("")
     (tmp_path / "p.yaml").write_text(
@@ -183,12 +183,12 @@ def test_locked_benchmark_rejects_network_extensions(tmp_path, ws, registry):
     )
     cfg = load_run_config(write_run(tmp_path, tmp_path, benchmark="fake-locked", profile=str(tmp_path / "p.yaml")))
     with pytest.raises(RunError, match="needs network"):
-        plan_run(cfg, ws, registry)
+        plan_run(cfg, ws, benchmarks)
 
 
-def test_missing_extension_fails_the_run(tmp_path, profile_dir, ws, registry):
+def test_missing_extension_fails_the_run(tmp_path, profile_dir, ws, benchmarks):
     cfg = load_run_config(write_run(tmp_path, profile_dir))
-    plan = plan_run(cfg, ws, registry)
+    plan = plan_run(cfg, ws, benchmarks)
     shutil.rmtree(profile_dir / "extensions" / "plan-first")
     harbor = FakeHarbor()
     with pytest.raises(ProfileError, match="Extension not found: .*plan-first"):
@@ -196,22 +196,22 @@ def test_missing_extension_fails_the_run(tmp_path, profile_dir, ws, registry):
     assert harbor.calls == []
 
 
-def test_missing_pi_runtime_fails_before_running(tmp_path, profile_dir, ws, registry):
+def test_missing_pi_runtime_fails_before_running(tmp_path, profile_dir, ws, benchmarks):
     shutil.rmtree(runtime_dir(ws.root, "0.85.1"))
     cfg = load_run_config(write_run(tmp_path, profile_dir))
     with pytest.raises(RunError, match="evalharness runtime build 0.85.1"):
-        plan_run(cfg, ws, registry)
+        plan_run(cfg, ws, benchmarks)
 
 
-def test_run_records_the_pi_runtime(tmp_path, profile_dir, ws, registry):
+def test_run_records_the_pi_runtime(tmp_path, profile_dir, ws, benchmarks):
     cfg = load_run_config(write_run(tmp_path, profile_dir))
-    plan = plan_run(cfg, ws, registry)
+    plan = plan_run(cfg, ws, benchmarks)
     execute(plan, cfg, harbor=FakeHarbor(), image_cache=RecordingCache(), log=lambda _: None)
     meta = json.loads((plan.run_dir / "run.json").read_text())
     assert meta["pi_runtime"]["pi_version"] == "0.85.1"
 
 
-def test_run_ids_never_collide(tmp_path, profile_dir, ws, registry, monkeypatch):
+def test_run_ids_never_collide(tmp_path, profile_dir, ws, benchmarks, monkeypatch):
     import evalharness.runner as runner_mod
 
     class FrozenClock:
@@ -223,22 +223,22 @@ def test_run_ids_never_collide(tmp_path, profile_dir, ws, registry, monkeypatch)
 
     monkeypatch.setattr(runner_mod, "datetime", FrozenClock)
     cfg = load_run_config(write_run(tmp_path, profile_dir))
-    first = plan_run(cfg, ws, registry)
+    first = plan_run(cfg, ws, benchmarks)
     first.run_dir.mkdir(parents=True)
-    second = plan_run(cfg, ws, registry)
+    second = plan_run(cfg, ws, benchmarks)
     assert second.run_id == first.run_id + "-2"
 
 
-def test_resume_without_run_json_is_a_clear_error(tmp_path, profile_dir, ws, registry):
+def test_resume_without_run_json_is_a_clear_error(tmp_path, profile_dir, ws, benchmarks):
     cfg = load_run_config(write_run(tmp_path, profile_dir))
     with pytest.raises(RunError, match="run.json not found"):
-        plan_run(cfg, ws, registry, resume_run_id="nope")
+        plan_run(cfg, ws, benchmarks, resume_run_id="nope")
 
 
-def test_extra_mounts_keep_the_pi_runtime(tmp_path, profile_dir, ws, registry):
+def test_extra_mounts_keep_the_pi_runtime(tmp_path, profile_dir, ws, benchmarks):
     extra = {"type": "bind", "source": "/data", "target": "/data", "read_only": True}
     cfg = load_run_config(write_run(tmp_path, profile_dir, harbor={"environment": {"mounts": [extra]}}))
-    plan = plan_run(cfg, ws, registry)
+    plan = plan_run(cfg, ws, benchmarks)
     harbor = FakeHarbor()
     execute(plan, cfg, harbor=harbor, image_cache=RecordingCache(), log=lambda _: None)
     targets = [m["target"] for m in harbor.calls[0]["environment"]["mounts"]]
@@ -246,11 +246,11 @@ def test_extra_mounts_keep_the_pi_runtime(tmp_path, profile_dir, ws, registry):
 
 
 @pytest.mark.parametrize("override", [{"version": "9.9"}, {"benchmark": "fake-locked"}])
-def test_resume_rejects_a_different_benchmark_or_version(tmp_path, profile_dir, ws, registry, override):
+def test_resume_rejects_a_different_benchmark_or_version(tmp_path, profile_dir, ws, benchmarks, override):
     cfg = load_run_config(write_run(tmp_path, profile_dir))
-    plan = plan_run(cfg, ws, registry)
+    plan = plan_run(cfg, ws, benchmarks)
     execute(plan, cfg, harbor=FakeHarbor(), log=lambda _: None)
 
     other = load_run_config(write_run(tmp_path, profile_dir, **override))
     with pytest.raises(RunError, match="can't resume"):
-        plan_run(other, ws, registry, resume_run_id=plan.run_id)
+        plan_run(other, ws, benchmarks, resume_run_id=plan.run_id)

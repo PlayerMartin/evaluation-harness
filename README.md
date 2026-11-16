@@ -134,5 +134,4 @@ Optional hooks: `harbor_overrides()` (environment, timeouts), `validate_profile(
 `task_images()` (for the image cache), `postprocess()` (second grading phase), `metrics()`,
 plus class attributes `primary_metric`, `agent_network = "locked"`, `agent_import_path`.
 
-To remove a benchmark, delete its folder. External packages can register plugins under the
-`evalharness.benchmarks` entry point group.
+Then add the class to `BENCHMARKS` in `src/evalharness/benchmarks/__init__.py`.

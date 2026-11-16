@@ -7,6 +7,7 @@ import yaml
 
 from evalharness.agents.pi import PATCH_CAPTURING_PI
 from evalharness.benchmark import ChunkContext, PrepareContext
+from evalharness.benchmarks import get_benchmark
 from evalharness.benchmarks import swebench_pro_v2 as plugin
 from evalharness.benchmarks.swebench_pro_v2 import (
     RELEASES,
@@ -16,7 +17,6 @@ from evalharness.benchmarks.swebench_pro_v2 import (
     build_regrade_task,
     repo_of,
 )
-from evalharness.registry import discover
 from evalharness.results import RunMeta, collect_job
 
 SHA = "0" * 40
@@ -73,8 +73,7 @@ def prepare(tmp_path, version="test", force=False):
 
 
 def test_registered_with_locked_network_and_patch_capture():
-    registry = discover()
-    bench = registry.get("swebench-pro-v2")
+    bench = get_benchmark("swebench-pro-v2")
     assert bench.agent_network == "locked"
     assert bench.agent_import_path == PATCH_CAPTURING_PI
     assert bench.default_version in RELEASES

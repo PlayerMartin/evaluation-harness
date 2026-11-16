@@ -15,10 +15,6 @@ dependencies = [
 [project.scripts]
 evalharness = "evalharness.cli:app"
 
-# External packages can contribute benchmarks without touching this repo:
-# [project.entry-points."evalharness.benchmarks"]
-# my_bench = "my_pkg.plugin:MyBenchmark"
-
 [dependency-groups]
 dev = ["pytest>=8"]
 

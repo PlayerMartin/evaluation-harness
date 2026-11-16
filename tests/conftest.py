@@ -1,13 +1,12 @@
 from pathlib import Path
 
 import pytest
-
-from evalharness.registry import discover
+from fake_benchmark import FakeBenchmark, LockedFakeBenchmark
 
 
 @pytest.fixture
-def registry():
-    return discover(package="fake_benchmarks", use_entry_points=False)
+def benchmarks():
+    return {b.name: b for b in [FakeBenchmark, LockedFakeBenchmark]}
 
 
 @pytest.fixture

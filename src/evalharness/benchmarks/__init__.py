@@ -1,9 +1,15 @@
-"""Benchmark plugins. One sub-package per benchmark, e.g.::
+from evalharness import EvalHarnessError
+from evalharness.benchmark import Benchmark
+from evalharness.benchmarks.swebench_pro_v2 import SweBenchProV2
 
-    benchmarks/
-      swebench_pro_v2/
-        __init__.py
-        plugin.py      # defines a concrete evalharness.benchmark.Benchmark subclass
+BENCHMARKS: dict[str, type[Benchmark]] = {b.name: b for b in [SweBenchProV2]}
 
-Delete the folder to remove the benchmark. See docs in the project README.
-"""
+
+class UnknownBenchmarkError(EvalHarnessError):
+    pass
+
+
+def get_benchmark(name: str, benchmarks: dict[str, type[Benchmark]] = BENCHMARKS) -> Benchmark:
+    if name not in benchmarks:
+        raise UnknownBenchmarkError(f"Unknown benchmark {name!r}. Known: {', '.join(sorted(benchmarks))}")
+    return benchmarks[name]()

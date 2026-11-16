@@ -21,6 +21,7 @@ from evalharness.benchmark import (
     PrepareContext,
     PreparedDataset,
 )
+from evalharness.benchmarks import get_benchmark
 from evalharness.config import RunConfig, load_env_file
 from evalharness.harbor import (
     HarborRunner,
@@ -32,7 +33,6 @@ from evalharness.harbor import (
 from evalharness.images import DockerImageCache, ImageCache, NoImageCache
 from evalharness.pi_runtime import PiRuntimeError, mount, read_manifest, require_runtime
 from evalharness.profile import AgentProfile, load_profile
-from evalharness.registry import Registry
 from evalharness.results import (
     RunMeta,
     collect_job,
@@ -69,12 +69,12 @@ class RunPlan:
 def plan_run(
     cfg: RunConfig,
     ws: Workspace,
-    registry: Registry,
+    benchmarks: dict[str, type[Benchmark]],
     *,
     resume_run_id: str | None = None,
     force_prepare: bool = False,
 ) -> RunPlan:
-    benchmark = registry.get(cfg.benchmark)
+    benchmark = get_benchmark(cfg.benchmark, benchmarks)
     version = cfg.version or benchmark.default_version
     profile = load_profile(cfg.profile)
     errors = benchmark.validate_profile(profile)

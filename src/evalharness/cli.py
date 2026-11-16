@@ -9,8 +9,8 @@ import yaml
 from typer.core import TyperGroup
 
 from evalharness import EvalHarnessError
-from evalharness import registry as registry_mod
 from evalharness.benchmark import PrepareContext
+from evalharness.benchmarks import BENCHMARKS, get_benchmark
 from evalharness.config import load_run_config
 from evalharness.harbor import agent_config
 from evalharness.pi_runtime import build_runtime, read_manifest, runtime_dir
@@ -53,12 +53,8 @@ RootOpt = Annotated[Path, typer.Option("--root", help="Workspace root (manifests
 
 @benchmarks_app.command("list")
 def benchmarks_list() -> None:
-    reg = registry_mod.discover()
-    for name in reg.names():
-        cls = reg.benchmarks[name]
+    for name, cls in sorted(BENCHMARKS.items()):
         typer.echo(f"{name:24} {cls.default_version:12} {cls.description}")
-    for origin, error in reg.errors.items():
-        typer.secho(f"{origin:24} FAILED TO LOAD: {error}", fg=typer.colors.YELLOW)
 
 
 @profile_app.command("check")
@@ -83,7 +79,7 @@ def split_create(
     root: RootOpt = Path("."),
 ) -> None:
     ws = Workspace(root.resolve())
-    bench = registry_mod.discover().get(benchmark)
+    bench = get_benchmark(benchmark)
     version = version or bench.default_version
     prepared = bench.prepare(PrepareContext(version=version, cache_dir=ws.dataset_cache(bench.name, version)))
     split = create_split(bench.name, version, prepared.task_names, dev_fraction, seed, prepared.groups or None)
@@ -98,7 +94,7 @@ def split_show(
     root: RootOpt = Path("."),
 ) -> None:
     ws = Workspace(root.resolve())
-    bench = registry_mod.discover().get(benchmark)
+    bench = get_benchmark(benchmark)
     split = load_split(ws.manifests, bench.name, version or bench.default_version)
     typer.echo(
         f"{split.benchmark}@{split.version}: {len(split.dev)} dev / {len(split.eval)} eval "
@@ -143,7 +139,7 @@ def run(
     """Run a benchmark with an agent profile, as described by a run config YAML."""
     ws = Workspace(root.resolve())
     cfg = load_run_config(config)
-    plan = plan_run(cfg, ws, registry_mod.discover(), resume_run_id=resume, force_prepare=force_prepare)
+    plan = plan_run(cfg, ws, BENCHMARKS, resume_run_id=resume, force_prepare=force_prepare)
     typer.echo(f"run {plan.run_id}: {len(plan.tasks)} tasks in {len(plan.chunks)} chunk(s)")
     summary = execute(plan, cfg, dry_run=dry_run, log=typer.echo)
     typer.echo(json.dumps(summary, indent=2))
