@@ -1,7 +1,7 @@
 name: pi-cerit-kimi-k3.1-pro
 
 model: openai/kimi-k3.1-pro
-base_url: https://llm.ai.e-infra.cz/v1
+base_url: http://172.17.0.1:8787/v1
 model_api: openai-completions
 api_key_env: E_INFRA_API_TOKEN
 pi_version: 1.5.2

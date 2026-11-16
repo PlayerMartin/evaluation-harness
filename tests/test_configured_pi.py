@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from evalharness.agents.configured_pi import REMOTE_EXT_ROOT, RUNTIME_SETUP, ConfiguredPi
+from evalharness.agents.patch_capture_pi import CAPTURE_COMMAND
 from evalharness.core.harbor_job import extension_payloads
 from evalharness.profiles import load_profile
 
@@ -105,3 +106,9 @@ def test_install_fails_on_version_mismatch(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
     with pytest.raises(RuntimeError, match="version '1.4.0'"):
         asyncio.run(runtime_agent(tmp_path).install(RuntimeEnvironment(stdout="1.4.0\n")))
+
+
+def test_patch_capture_reports_git_failures():
+    assert "safe.directory" in CAPTURE_COMMAND
+    assert "model.patch.log" in CAPTURE_COMMAND
+    assert 'cd "$repo" || exit 1' in CAPTURE_COMMAND

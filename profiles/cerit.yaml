@@ -1,12 +1,11 @@
 name: pi-cerit-glm-5.3-flash
 
 model: openai/glm-5.3-flash
-base_url: https://llm.ai.e-infra.cz/v1
+base_url: http://172.17.0.1:8787/v1
 model_api: openai-completions
 api_key_env: E_INFRA_API_TOKEN
 pi_version: 1.5.2
 
 max_turns: 150
 
-extensions:
-  - ./extensions/hello/
+extensions: []

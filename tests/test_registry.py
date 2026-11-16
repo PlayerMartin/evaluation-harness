@@ -1,6 +1,6 @@
 import pytest
 
-from evalharness.core.registry import UnknownBenchmarkError
+from evalharness.core.registry import Registry, UnknownBenchmarkError
 
 
 def test_discovers_folder_plugins_and_reports_broken_ones(registry):
@@ -20,3 +20,9 @@ def test_builtin_benchmarks_load_cleanly():
     registry = discover(use_entry_points=False)
     assert registry.errors == {}
     assert "swebench-pro-v2" in registry.names()
+
+
+def test_load_error_is_shown_for_hyphenated_names():
+    reg = Registry(errors={"swebench_pro_v2": "ImportError: boom"})
+    with pytest.raises(UnknownBenchmarkError, match="failed to load: ImportError: boom"):
+        reg.get("swebench-pro-v2")

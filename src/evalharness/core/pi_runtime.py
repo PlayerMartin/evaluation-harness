@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import tarfile
@@ -30,7 +31,7 @@ from harbor.agents.installed.pi import (
     _LEGACY_PI_PACKAGE,
     _PI_PACKAGE_RENAME_VERSION,
 )
-from packaging.version import Version
+from packaging.version import InvalidVersion, Version
 
 MOUNT_TARGET = PurePosixPath("/opt/pi-runtime")
 MANIFEST = "runtime.json"
@@ -44,6 +45,12 @@ class PiRuntimeError(RuntimeError):
 
 
 def runtime_dir(root: Path, pi_version: str) -> Path:
+    try:
+        valid = re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+-]*", pi_version) and Version(pi_version)
+    except InvalidVersion:
+        valid = False
+    if not valid:
+        raise PiRuntimeError(f"Invalid Pi version {pi_version!r}; use an exact version such as 1.5.2")
     return root / ".cache" / "pi-runtime" / pi_version
 
 
@@ -80,11 +87,11 @@ def mount(path: Path) -> dict[str, Any]:
 
 
 def pi_package(pi_version: str) -> str:
-    return (
-        _LEGACY_PI_PACKAGE
-        if Version(pi_version) < _PI_PACKAGE_RENAME_VERSION
-        else _CURRENT_PI_PACKAGE
-    )
+    try:
+        version = Version(pi_version)
+    except InvalidVersion:
+        raise PiRuntimeError(f"Invalid Pi version {pi_version!r}") from None
+    return _LEGACY_PI_PACKAGE if version < _PI_PACKAGE_RENAME_VERSION else _CURRENT_PI_PACKAGE
 
 
 def build_runtime(

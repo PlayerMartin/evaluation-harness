@@ -1,3 +1,5 @@
+import pytest
+
 from evalharness.core.imagecache import DockerImageCache
 
 IMG = "ghcr.io/org/repo:instance_a"
@@ -45,3 +47,28 @@ def test_logs_failed_pull():
         raise AssertionError("expected RuntimeError")
     cache.close()
     assert logs[-1] == "image pull FAILED: instance_a"
+
+
+def test_failed_pull_is_retried_on_the_next_wait():
+    attempts = []
+
+    def docker(args):
+        if args[0] == "pull":
+            attempts.append(1)
+            return 1 if len(attempts) == 1 else 0
+        return 1  # not present locally
+
+    cache = DockerImageCache(docker=docker)
+    with pytest.raises(RuntimeError):
+        cache.wait(["img:a"])
+    cache.wait(["img:a"])
+    cache.close()
+    assert len(attempts) == 2
+
+
+def test_missing_docker_is_a_clear_error(monkeypatch):
+    monkeypatch.setenv("PATH", "/nonexistent")
+    cache = DockerImageCache()
+    with pytest.raises(RuntimeError, match="docker not found"):
+        cache.wait(["img:a"])
+    cache.close()

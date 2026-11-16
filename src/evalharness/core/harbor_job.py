@@ -74,7 +74,12 @@ def build_job_config(
         "datasets": [prepared.harbor_dataset(task_names)],
     }
     config = deep_merge(config, benchmark.harbor_overrides())
-    return deep_merge(config, run_overrides or {})
+    config = deep_merge(config, run_overrides or {})
+    # Lists replace when merged; extra mounts from overrides must not drop the Pi runtime.
+    mounts = config["environment"].get("mounts") or []
+    if mount(pi_runtime) not in mounts:
+        config["environment"]["mounts"] = [mount(pi_runtime), *mounts]
+    return config
 
 
 def validate_job_config(config: dict[str, Any]) -> None:

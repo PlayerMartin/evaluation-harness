@@ -44,3 +44,11 @@ def test_mount_is_read_only_at_fixed_target(tmp_path):
 def test_pi_package_follows_harbor_rename():
     assert pi_package("0.70.0") == "@mariozechner/pi-coding-agent"
     assert pi_package("1.5.2") == "@earendil-works/pi-coding-agent"
+
+
+@pytest.mark.parametrize("version", ["latest", "../x", "1.5/2"])
+def test_invalid_versions_are_rejected(tmp_path, version):
+    with pytest.raises(PiRuntimeError):
+        runtime_dir(tmp_path, version)
+    with pytest.raises(PiRuntimeError):
+        pi_package("latest")

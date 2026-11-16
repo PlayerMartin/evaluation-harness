@@ -39,12 +39,14 @@ class Registry:
         self.benchmarks[cls.name] = cls
 
     def get(self, name: str) -> Benchmark:
-        try:
-            return self.benchmarks[name]()
-        except KeyError:
-            hint = f" (failed to load: {self.errors[name]})" if name in self.errors else ""
+        cls = self.benchmarks.get(name)
+        if cls is None:
+            # Load errors are keyed by module/entry-point name, e.g. swebench_pro_v2 for swebench-pro-v2.
+            error = self.errors.get(name) or self.errors.get(name.replace("-", "_"))
+            hint = f" (failed to load: {error})" if error else ""
             known = ", ".join(sorted(self.benchmarks)) or "none"
-            raise UnknownBenchmarkError(f"Unknown benchmark {name!r}{hint}. Known: {known}") from None
+            raise UnknownBenchmarkError(f"Unknown benchmark {name!r}{hint}. Known: {known}")
+        return cls()
 
     def names(self) -> list[str]:
         return sorted(self.benchmarks)

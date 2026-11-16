@@ -209,3 +209,48 @@ def test_run_records_the_pi_runtime(tmp_path, profile_dir, ws, registry):
     execute(plan, cfg, harbor=FakeHarbor(), image_cache=RecordingCache(), log=lambda _: None)
     meta = json.loads((plan.run_dir / "run.json").read_text())
     assert meta["pi_runtime"]["pi_version"] == "0.85.1"
+
+
+def test_run_ids_never_collide(tmp_path, profile_dir, ws, registry, monkeypatch):
+    import evalharness.core.runner as runner_mod
+
+    class FrozenClock:
+        @staticmethod
+        def now(tz=None):
+            from datetime import datetime
+
+            return datetime(2026, 1, 1, 12, 0, 0, tzinfo=tz)
+
+    monkeypatch.setattr(runner_mod, "datetime", FrozenClock)
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    first = plan_run(cfg, ws, registry)
+    first.run_dir.mkdir(parents=True)
+    second = plan_run(cfg, ws, registry)
+    assert second.run_id == first.run_id + "-2"
+
+
+def test_resume_without_run_json_is_a_clear_error(tmp_path, profile_dir, ws, registry):
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    with pytest.raises(RunError, match="run.json not found"):
+        plan_run(cfg, ws, registry, resume_run_id="nope")
+
+
+def test_extra_mounts_keep_the_pi_runtime(tmp_path, profile_dir, ws, registry):
+    extra = {"type": "bind", "source": "/data", "target": "/data", "read_only": True}
+    cfg = load_run_config(write_run(tmp_path, profile_dir, harbor={"environment": {"mounts": [extra]}}))
+    plan = plan_run(cfg, ws, registry)
+    harbor = FakeHarbor()
+    execute(plan, cfg, harbor=harbor, image_cache=RecordingCache(), log=lambda _: None)
+    targets = [m["target"] for m in harbor.calls[0]["environment"]["mounts"]]
+    assert targets == ["/opt/pi-runtime", "/data"]
+
+
+@pytest.mark.parametrize("override", [{"version": "9.9"}, {"benchmark": "fake-locked"}])
+def test_resume_rejects_a_different_benchmark_or_version(tmp_path, profile_dir, ws, registry, override):
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    plan = plan_run(cfg, ws, registry)
+    execute(plan, cfg, harbor=FakeHarbor(), log=lambda _: None)
+
+    other = load_run_config(write_run(tmp_path, profile_dir, **override))
+    with pytest.raises(RunError, match="can't resume"):
+        plan_run(other, ws, registry, resume_run_id=plan.run_id)

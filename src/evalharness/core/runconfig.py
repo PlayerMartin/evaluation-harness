@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from evalharness.core.sampling import SplitName
+
+
+# Set per chunk by evalharness; overriding them breaks where results are written and read.
+RESERVED_HARBOR_KEYS = {"job_name", "jobs_dir", "datasets"}
 
 
 class SubsetSpec(BaseModel):
@@ -43,6 +48,31 @@ class RunConfig(BaseModel):
         default_factory=dict, description="Partial Harbor JobConfig, deep-merged last"
     )
 
+    @field_validator("name")
+    @classmethod
+    def _safe_name(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", value):
+            raise ValueError("name may only use letters, digits, '.', '_' and '-' (it becomes a directory name)")
+        return value
+
+    @field_validator("tasks")
+    @classmethod
+    def _tasks_listed_once(cls, value: list[str] | None) -> list[str] | None:
+        if value is not None:
+            if not value:
+                raise ValueError("tasks is empty; remove it to use split/subset")
+            if len(set(value)) != len(value):
+                raise ValueError("tasks lists a task more than once")
+        return value
+
+    @field_validator("harbor")
+    @classmethod
+    def _no_layout_overrides(cls, value: dict[str, Any]) -> dict[str, Any]:
+        reserved = sorted(RESERVED_HARBOR_KEYS & value.keys())
+        if reserved:
+            raise ValueError(f"harbor: {', '.join(reserved)} are set by evalharness and can't be overridden")
+        return value
+
 
 def load_run_config(path: Path | str) -> RunConfig:
     path = Path(path).resolve()
@@ -51,7 +81,8 @@ def load_run_config(path: Path | str) -> RunConfig:
     base = path.parent
     cfg.profile = _resolve(base, cfg.profile)
     if cfg.env_file is not None:
-        cfg.env_file = _resolve(base, cfg.env_file)
+        # An explicit env_file is relative to the config; the default .env is the workspace's (cwd).
+        cfg.env_file = _resolve(base if "env_file" in data else Path.cwd(), cfg.env_file)
     return cfg
 
 

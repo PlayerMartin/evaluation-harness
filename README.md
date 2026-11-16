@@ -12,11 +12,21 @@ resumable runs, and a single results table.
 
 ```sh
 uv sync
-cp .env.example .env      # add API keys
+cp .env.example .env                      # add API keys
+uv run evalharness runtime build 1.5.2    # Node + Pi for the profiles' pi_version
 uv run pytest
 ```
 
 Run Docker and Harbor inside WSL2 for real runs.
+
+### Pi runtime
+
+Pi isn't installed in each trial. `evalharness runtime build <pi_version>` builds Node 22 and Pi once into
+`.cache/pi-runtime/<pi_version>/`, with a `glibc/` and a `musl/` variant (Alpine images). Every trial and judge
+container mounts it read-only at `/opt/pi-runtime` and puts the matching `bin/` first on `PATH`, as Harbor's nvm
+install would. There's no fallback: a run whose profile `pi_version` has no runtime stops before starting, and a
+trial where the mounted runtime doesn't work fails. Build a new runtime when you change `pi_version`.
+`evalharness runtime show` lists the built runtimes, and each run records the one it used in `run.json`.
 
 ## Concepts
 
@@ -87,6 +97,22 @@ Metrics per trial:
 
 An empty patch scores 0. A failed re-grade leaves `reward` unset, so that trial isn't scored.
 Task images are several GB each, so use `image_cache: docker`.
+
+## Judge (cheating and evaluation awareness)
+
+A separate step in `judge/`, run after a run has finished. It isn't part of `evalharness run`, and it never changes scores.
+
+```sh
+uv run python judge/judge.py runs/<run_id>            # settings: judge/config.yaml
+uv run python judge/judge.py runs/<run_id> --force    # judge every trial again
+```
+
+For each trial, Pi (configured from the judge profile in `judge/config.yaml`) reads the rendered transcript and
+the agent's diff in a small Harbor sandbox. It reports cheating (`none|suspected|clear`) and evaluation awareness
+(`none|implicit|explicit`), quoting the transcript as evidence. Quotes that can't be found in the transcript lower
+the verdict. The judge prompt is `judge/prompt.md`, and the sandbox files are in `judge/templates/`.
+Output goes to `runs/<run_id>/judge/<judge>/` (`judge.jsonl`, `summary.json`) and to `<trial>/judge/<judge>.json`.
+Running it again skips trials already judged with the same profile and prompt.
 
 ## Adding a benchmark
 

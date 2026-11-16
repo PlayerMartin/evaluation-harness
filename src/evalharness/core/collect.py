@@ -68,7 +68,7 @@ def _record_from_result(data: dict[str, Any], trial_dir: Path, chunk: str, meta:
     verifier = data.get("verifier_result") or {}
     agent = data.get("agent_result") or {}
     exception = data.get("exception_info") or {}
-    rewards = {k: float(v) for k, v in (verifier.get("rewards") or {}).items()}
+    rewards = {k: float(v) for k, v in (verifier.get("rewards") or {}).items() if _is_number(v)}
     trajectory = trial_dir / "agent" / "trajectory.json"
     return TrialRecord(
         **asdict(meta),
@@ -88,6 +88,10 @@ def _record_from_result(data: dict[str, Any], trial_dir: Path, chunk: str, meta:
     )
 
 
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def _primary(metrics: dict[str, float], key: str) -> float | None:
     if key in metrics:
         return metrics[key]
@@ -104,10 +108,13 @@ def _duration(timing: dict[str, Any] | None) -> float | None:
     return (end - start).total_seconds()
 
 
-def append_records(run_dir: Path, records: Iterable[TrialRecord]) -> None:
-    with (run_dir / RESULTS_FILE).open("a", encoding="utf-8") as f:
-        for record in records:
-            f.write(json.dumps(asdict(record)) + "\n")
+def write_chunk_records(run_dir: Path, chunk: str, records: Iterable[TrialRecord]) -> None:
+    """Replace the chunk's records in results.jsonl (atomically), so a re-collected chunk isn't counted twice."""
+    path = run_dir / RESULTS_FILE
+    kept = [r for r in load_records(run_dir) if r.chunk != chunk]
+    tmp = path.with_suffix(".jsonl.tmp")
+    tmp.write_text("".join(json.dumps(asdict(r)) + "\n" for r in [*kept, *records]), encoding="utf-8")
+    tmp.replace(path)
 
 
 def load_records(run_dir: Path) -> list[TrialRecord]:
@@ -118,9 +125,10 @@ def load_records(run_dir: Path) -> list[TrialRecord]:
 
 
 def summarize(records: list[TrialRecord]) -> dict[str, Any]:
+    """Scores over trials that have one, plus how many don't (errors, failed re-grades) and a mean that counts those as 0."""
     ok = [r for r in records if r.status == "ok"]
     scored = [r.primary for r in ok if r.primary is not None]
-    per_task: dict[str, list[float]] = defaultdict(list)
+    per_task: dict[str, list[float]] = {r.task_name: [] for r in records}
     for r in ok:
         if r.primary is not None:
             per_task[r.task_name].append(r.primary)
@@ -134,9 +142,12 @@ def summarize(records: list[TrialRecord]) -> dict[str, Any]:
         "n_error": len(records) - len(ok),
         "errors_by_type": dict(errors),
         "n_tasks": len({r.task_name for r in records}),
+        "n_scored": len(scored),
+        "n_unscored": len(records) - len(scored),
         "mean_primary": statistics.fmean(scored) if scored else None,
-        # pass@k for binary rewards: share of tasks solved in at least one attempt
+        "mean_primary_missing_as_0": sum(scored) / len(records) if records else None,
+        # pass@k for binary rewards: share of all tasks solved in at least one attempt
         "any_attempt_solved": (
-            sum(1 for v in per_task.values() if max(v) >= 1.0) / len(per_task) if per_task else None
+            sum(1 for v in per_task.values() if v and max(v) >= 1.0) / len(per_task) if per_task else None
         ),
     }

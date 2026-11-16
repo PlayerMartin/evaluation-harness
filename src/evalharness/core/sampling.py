@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
 from collections import defaultdict
 from dataclasses import asdict, dataclass
@@ -65,12 +66,15 @@ def create_split(
     for name in sorted(task_names):
         buckets[(groups or {}).get(name, "")].append(name)
 
-    dev: list[str] = []
     for key in sorted(buckets):
-        members = buckets[key]
-        rng.shuffle(members)
-        dev += members[: round(len(members) * dev_fraction)]
-    dev_set = set(dev)
+        rng.shuffle(buckets[key])
+    quotas = _dev_quotas({k: len(v) for k, v in buckets.items()}, dev_fraction, rng)
+    dev_set = {name for key, members in buckets.items() for name in members[: quotas[key]]}
+    if not dev_set or len(dev_set) == len(task_names):
+        raise SplitError(
+            f"dev_fraction {dev_fraction} gives {len(dev_set)} dev and {len(task_names) - len(dev_set)} eval tasks "
+            f"out of {len(task_names)}; both must be non-empty"
+        )
     return Split(
         benchmark=benchmark,
         version=version,
@@ -82,6 +86,17 @@ def create_split(
         created_at=datetime.now(UTC).isoformat(timespec="seconds"),
         stratified=bool(groups),
     )
+
+
+def _dev_quotas(sizes: dict[str, int], fraction: float, rng: random.Random) -> dict[str, int]:
+    """Dev tasks per group by largest remainder, so small groups still get their share of the total."""
+    total = math.floor(sum(sizes.values()) * fraction + 0.5)
+    quotas = {k: math.floor(n * fraction) for k, n in sizes.items()}
+    tiebreak = {k: rng.random() for k in sorted(sizes)}
+    by_remainder = sorted(sizes, key=lambda k: (-(sizes[k] * fraction - quotas[k]), tiebreak[k]))
+    for key in by_remainder[: total - sum(quotas.values())]:
+        quotas[key] += 1
+    return quotas
 
 
 def split_path(manifests_dir: Path, benchmark: str, version: str) -> Path:

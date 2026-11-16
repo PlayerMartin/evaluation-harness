@@ -109,3 +109,46 @@ def test_extension_dependencies_must_be_installed(tmp_path):
         (ext / "node_modules" / dep).mkdir(parents=True)
         (ext / "node_modules" / dep / "package.json").write_text("{}")
     assert _entries(tmp_path, "deps") == ["index.ts"]
+
+
+def test_unquoted_thinking_off(tmp_path):
+    (tmp_path / "p.yaml").write_text("name: a\nmodel: p/m\nthinking: off\n")
+    assert load_profile(tmp_path / "p.yaml").thinking == "off"
+
+
+@pytest.mark.parametrize("version", ["latest", "../x", "1.5/2"])
+def test_pi_version_must_be_exact(tmp_path, version):
+    (tmp_path / "p.yaml").write_text(f"name: a\nmodel: p/m\npi_version: '{version}'\n")
+    with pytest.raises(ValueError, match="exact version"):
+        load_profile(tmp_path / "p.yaml")
+
+
+def test_hash_ignores_location_and_junk_but_not_installed_deps(tmp_path):
+    hashes = []
+    for d in ("one", "two"):
+        root = tmp_path / d
+        (root / "ext").mkdir(parents=True)
+        (root / "ext" / "index.ts").write_text("x")
+        (root / "t.md").write_text("hi")
+        (root / "a.yaml").write_text("name: a\nmodel: p/m\nprompt_template: t.md\nextensions: [./ext]\n")
+        hashes.append(load_profile(root / "a.yaml").content_hash())
+    assert hashes[0] == hashes[1]
+
+    ext = tmp_path / "one" / "ext"
+    (ext / ".index.ts.swp").write_text("junk")
+    (ext / "__pycache__").mkdir()
+    (ext / "__pycache__" / "x.pyc").write_text("1")
+    assert load_profile(tmp_path / "one" / "a.yaml").content_hash() == hashes[0]
+
+    (ext / "node_modules").mkdir()
+    (ext / "node_modules" / ".package-lock.json").write_text('{"lockfileVersion": 3}')
+    assert load_profile(tmp_path / "one" / "a.yaml").content_hash() != hashes[0]
+
+
+def test_bad_extension_package_json_is_a_profile_error(tmp_path):
+    (tmp_path / "ext").mkdir()
+    (tmp_path / "ext" / "index.ts").write_text("x")
+    (tmp_path / "ext" / "package.json").write_text("{bad")
+    (tmp_path / "a.yaml").write_text("name: a\nmodel: p/m\nextensions: [./ext]\n")
+    with pytest.raises(ProfileError, match="Invalid"):
+        load_profile(tmp_path / "a.yaml")

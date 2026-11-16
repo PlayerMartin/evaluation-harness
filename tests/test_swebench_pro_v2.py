@@ -191,13 +191,14 @@ def test_postprocess_regrades_in_fresh_sandbox(tmp_path, fetches):
         env={"X": "1"},
         harbor=harbor,
         n_concurrent=7,
-        harbor_overrides={"timeout_multiplier": 2.0, "agents": [{"name": "nope"}]},
+        harbor_overrides={"timeout_multiplier": 2.0, "agents": [{"name": "nope"}], "n_attempts": 3},
     )
     bench.postprocess(ctx)
 
     (config,) = harbor.configs
     assert config["agents"] == [{"name": "oracle"}]
     assert config["n_concurrent_trials"] == 7
+    assert config["n_attempts"] == 1  # one oracle trial per patch, whatever the run's repeats
     assert config["timeout_multiplier"] == 2.0
     assert sorted(config["datasets"][0]["task_names"]) == ["t-lost", "t-pass", "t-tampered"]
 
@@ -226,3 +227,35 @@ def test_postprocess_skips_harbor_when_no_patches(tmp_path, fetches):
     SweBenchProV2().postprocess(ctx)
     assert harbor.configs == []
     assert json.loads((job_dir / "t-none" / "regrade.json").read_text())["reward"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "name_line",
+    ['name = "scale/x" # upstream name', "name = 'scale/x'", 'name="scale/x"', 'name = "scale/x"   '],
+)
+def test_regrade_rename_keeps_the_rest_of_task_toml(tmp_path, name_line):
+    src = tmp_path / "src"
+    (src / "solution").mkdir(parents=True)
+    (src / "task.toml").write_text(
+        f'[task]\n{name_line}\ndescription = "keep me"\nauthors = "a"\n\n[agent]\ntimeout = 5\n'
+    )
+    (tmp_path / "p.patch").write_text("x")
+    build_regrade_task(src, tmp_path / "p.patch", tmp_path / "dst", "trial1")
+    text = (tmp_path / "dst" / "task.toml").read_text()
+    assert 'name = "swebench-pro-regrade/trial1"' in text
+    assert 'description = "keep me"' in text, f"lines were deleted:\n{text}"
+    assert "[agent]" in text and "timeout = 5" in text
+
+
+def test_regrade_rename_only_touches_the_task_table(tmp_path):
+    src = tmp_path / "task"
+    (src / "solution").mkdir(parents=True)
+    (src / "task.toml").write_text(
+        '[metadata]\nname = "other"\n\n[task]\nversion = "1"\nname = "orig"\n\n[agent]\nname = "x"\n'
+    )
+    patch = tmp_path / "model.patch"
+    patch.write_text("diff")
+    build_regrade_task(src, patch, tmp_path / "out", "trial-1")
+    text = (tmp_path / "out" / "task.toml").read_text()
+    assert 'name = "other"' in text and 'name = "x"' in text
+    assert 'name = "swebench-pro-regrade/trial-1"' in text

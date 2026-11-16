@@ -5,11 +5,11 @@ name: swebench-pro-v2
 benchmark: swebench-pro-v2
 version: 2.0.0
 profile: ../profiles/cerit.yaml
-split: all                    # switch to dev/eval after `evalharness split create swebench-pro-v2 ...`
-subset: { size: 5, seed: 0 }
-repeats: 1
-n_concurrent: 4
+split: dev
+subset: { size: 10, seed: 0 }
+repeats: 5
+n_concurrent: 6
 chunk_size: 10
 env_file: ../.env
-image_cache: docker           # images are several GB each; pull per chunk, remove after
+image_cache: docker # images are several GB each; pull per chunk, remove after
 harbor: {}

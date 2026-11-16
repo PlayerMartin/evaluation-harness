@@ -27,7 +27,7 @@ from evalharness.core.benchmark import (
 )
 from evalharness.core.collect import (
     RunMeta,
-    append_records,
+    write_chunk_records,
     collect_job,
     load_records,
     summarize,
@@ -105,11 +105,22 @@ def plan_run(
     resumed: dict | None = None
     if resume_run_id:
         run_id = resume_run_id
-        resumed = json.loads((ws.runs / run_id / "run.json").read_text(encoding="utf-8"))
+        meta_path = ws.runs / run_id / "run.json"
+        if not meta_path.is_file():
+            raise RunError(f"Can't resume {run_id!r}: {meta_path} not found")
+        resumed = json.loads(meta_path.read_text(encoding="utf-8"))
+        started = (resumed.get("benchmark"), resumed.get("version"))
+        if started != (benchmark.name, version):
+            raise RunError(
+                f"Run {run_id} is {started[0]}@{started[1]}, but the config is {benchmark.name}@{version}; can't resume"
+            )
         if resumed["profile_hash"] != profile.content_hash():
             raise RunError("Profile (or its extension files) changed since the run started; can't resume")
     else:
-        run_id = f"{cfg.name}-{datetime.now(UTC):%Y%m%d-%H%M%S}"
+        run_id = base_id = f"{cfg.name}-{datetime.now(UTC):%Y%m%d-%H%M%S}"
+        n = 2
+        while (ws.runs / run_id).exists():
+            run_id, n = f"{base_id}-{n}", n + 1
     run_dir = ws.runs / run_id
 
     prepared = benchmark.prepare(
@@ -239,7 +250,7 @@ def execute(
                     harbor_overrides=cfg.harbor,
                 )
             )
-            append_records(plan.run_dir, collect_job(job_dir, meta, plan.benchmark))
+            write_chunk_records(plan.run_dir, job_name, collect_job(job_dir, meta, plan.benchmark))
             done_marker.write_text(datetime.now(UTC).isoformat(), encoding="utf-8")
             keep = {images[t] for c in upcoming for t in c if t in images}
             cache.release((images[t] for t in chunk if t in images), keep=keep)

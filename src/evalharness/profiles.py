@@ -23,12 +23,17 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
+from packaging.version import InvalidVersion, Version
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
 ThinkingLevel = Literal["off", "minimal", "low", "medium", "high", "xhigh", "max"]
 
 _EXT_SUFFIXES = (".ts", ".js", ".mjs")
 _SLUG = re.compile(r"[^a-z0-9]+")
+_VERSION = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+-]*$")
+# Never part of a profile's identity: VCS, caches, editor files.
+_HASH_SKIP_PARTS = {".git", "__pycache__", ".DS_Store", ".idea", ".vscode"}
+_HASH_SKIP_SUFFIXES = (".swp", ".swo", ".pyc", "~")
 
 
 class ProfileError(ValueError):
@@ -86,7 +91,7 @@ class ExtensionSpec(BaseModel):
         if not package_json.is_file():
             return
         deps = (
-            json.loads(package_json.read_text(encoding="utf-8")).get("dependencies")
+            _read_package_json(package_json).get("dependencies")
             or {}
         )
         missing = sorted(
@@ -111,7 +116,7 @@ class ExtensionSpec(BaseModel):
         package_json = root / "package.json"
         targets = [root]
         if package_json.is_file():
-            pkg = json.loads(package_json.read_text(encoding="utf-8"))
+            pkg = _read_package_json(package_json)
             listed = (pkg.get("pi") or {}).get("extensions")
             if isinstance(listed, list):
                 targets = [root / e for e in listed]
@@ -154,6 +159,29 @@ class AgentProfile(BaseModel):
 
     _source_path: Path | None = PrivateAttr(default=None)
 
+    @field_validator("thinking", mode="before")
+    @classmethod
+    def _yaml_off(cls, value: Any) -> Any:
+        # YAML 1.1 reads an unquoted `off` as False.
+        if value is False:
+            return "off"
+        if value is True:
+            raise ValueError("thinking must be a level such as 'off' or 'medium', not true")
+        return value
+
+    @field_validator("pi_version")
+    @classmethod
+    def _valid_version(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        try:
+            ok = bool(_VERSION.match(value)) and Version(value) is not None
+        except InvalidVersion:
+            ok = False
+        if not ok:
+            raise ValueError(f"pi_version must be an exact version such as 1.5.2, not {value!r}")
+        return value
+
     @property
     def source_path(self) -> Path | None:
         return self._source_path
@@ -185,9 +213,16 @@ class AgentProfile(BaseModel):
         return env
 
     def content_hash(self) -> str:
-        """Hash of the profile *and* every local file it references."""
+        """Hash of the profile *and* every local file it references.
+
+        Paths are hashed relative to the profile file, so moving the repo keeps the hash.
+        """
         h = hashlib.sha256()
-        h.update(json.dumps(self.model_dump(mode="json"), sort_keys=True).encode())
+        data = self.model_dump(mode="json")
+        if self.prompt_template is not None:
+            data["prompt_template"] = self._portable(self.prompt_template)
+        data["skills"] = [self._portable(p) for p in self.skills]
+        h.update(json.dumps(data, sort_keys=True).encode())
         local_paths = [e.local_path for e in self.extensions]
         local_paths += [
             p for p in [self.prompt_template, *self.skills] if p is not None
@@ -195,6 +230,12 @@ class AgentProfile(BaseModel):
         for path in local_paths:
             _hash_path(h, path)
         return h.hexdigest()[:16]
+
+    def _portable(self, path: Path) -> str:
+        base = self._source_path.parent if self._source_path else None
+        if base is not None and path.is_relative_to(base):
+            return path.relative_to(base).as_posix()
+        return path.as_posix()
 
 
 def load_profile(path: Path | str) -> AgentProfile:
@@ -227,6 +268,16 @@ def _slug(value: str) -> str:
     return slug
 
 
+def _read_package_json(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ProfileError(f"Invalid {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ProfileError(f"Invalid {path}: expected a JSON object")
+    return data
+
+
 def _expand(path: Path) -> list[Path]:
     if not path.exists():
         raise ProfileError(f"Extension entry not found: {path}")
@@ -244,12 +295,18 @@ def _expand(path: Path) -> list[Path]:
 
 
 def _hash_path(h: hashlib._Hash, path: Path) -> None:
+    """Hash file names and contents (length-prefixed). node_modules counts via npm's lockfile only."""
     files = (
         [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
     )
     for file in files:
         rel = file.name if file == path else file.relative_to(path).as_posix()
-        if "node_modules" in Path(rel).parts:
+        parts = Path(rel).parts
+        if _HASH_SKIP_PARTS.intersection(parts) or rel.endswith(_HASH_SKIP_SUFFIXES):
             continue
-        h.update(rel.encode())
-        h.update(file.read_bytes())
+        if "node_modules" in parts and rel != "node_modules/.package-lock.json":
+            continue
+        content = file.read_bytes()
+        for chunk in (rel.encode(), content):
+            h.update(len(chunk).to_bytes(8, "big"))
+            h.update(chunk)

@@ -47,6 +47,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from evalharness.agents.configured_pi import IMPORT_PATH as CONFIGURED_PI
 from evalharness.core.collect import TrialRecord, load_records
 from evalharness.core.harbor_job import agent_config, validate_job_config
+from evalharness.core.pi_runtime import PiRuntimeError, mount, require_runtime
 from evalharness.core.runner import RunError, run_harbor_job
 from evalharness.core.workspace import load_env_file
 from evalharness.profiles import AgentProfile, ProfileError, load_profile
@@ -275,7 +276,13 @@ def build_task(trial_dir: Path, trial_name: str, dest: Path, assets: Assets) -> 
 
 
 def job_config(
-    profile: AgentProfile, jobs_dir: Path, job_name: str, tasks_dir: Path, task_names: list[str], n_concurrent: int
+    profile: AgentProfile,
+    jobs_dir: Path,
+    job_name: str,
+    tasks_dir: Path,
+    task_names: list[str],
+    n_concurrent: int,
+    pi_runtime: Path,
 ) -> dict[str, Any]:
     return {
         "job_name": job_name,
@@ -283,7 +290,7 @@ def job_config(
         "n_attempts": 1,
         "n_concurrent_trials": n_concurrent,
         "quiet": False,
-        "environment": {"type": "docker", "delete": True},
+        "environment": {"type": "docker", "delete": True, "mounts": [mount(pi_runtime)]},
         "agents": [agent_config(profile, CONFIGURED_PI)],
         "datasets": [{"path": str(tasks_dir), "task_names": task_names}],
     }
@@ -336,6 +343,7 @@ def judge_run(
     cfg: JudgeConfig,
     *,
     env: dict[str, str],
+    pi_runtime: Path,
     harbor: HarborRunner = run_harbor_job,
     log: Log = print,
     force: bool = False,
@@ -385,7 +393,9 @@ def judge_run(
 
         if to_judge:
             log(f"judge ({slug}): judging {len(to_judge)} trial(s), {cfg.n_concurrent} at a time")
-            config = job_config(profile, root / "jobs", job_name, tasks_dir, sorted(to_judge), cfg.n_concurrent)
+            config = job_config(
+                profile, root / "jobs", job_name, tasks_dir, sorted(to_judge), cfg.n_concurrent, pi_runtime
+            )
             validate_job_config(config)
             config_path = root / f"{job_name}.yaml"
             config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
@@ -514,7 +524,8 @@ def main(argv: list[str] | None = None) -> int:
             cfg.n_concurrent = args.n_concurrent
         profile = load_profile(cfg.profile)
         validate_judge_profile(profile)
-    except (OSError, ValidationError, ProfileError) as exc:
+        pi_runtime = require_runtime(HERE.parent, profile.pi_version)
+    except (OSError, ValidationError, ProfileError, PiRuntimeError) as exc:
         return fail(str(exc))
 
     trials = load_records(args.run_dir)
@@ -525,7 +536,9 @@ def main(argv: list[str] | None = None) -> int:
         return fail(f"API key env var {profile.api_key_env} is not set (environment or {cfg.env_file})")
 
     try:
-        records = judge_run(args.run_dir.resolve(), trials, profile, cfg, env=env, force=args.force)
+        records = judge_run(
+            args.run_dir.resolve(), trials, profile, cfg, env=env, pi_runtime=pi_runtime, force=args.force
+        )
     except RunError as exc:
         return fail(str(exc))
     print(json.dumps(summarize(records), indent=2))

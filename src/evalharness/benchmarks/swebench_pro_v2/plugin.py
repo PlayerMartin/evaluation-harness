@@ -131,6 +131,7 @@ class SweBenchProV2(Benchmark):
             ctx.force
             or not marker.exists()
             or marker.read_text(encoding="utf-8").strip() != release.commit
+            or not (src / TASKS_SUBDIR).is_dir()
         ):
             marker.unlink(missing_ok=True)
             fetch_tasks(src, release.commit)
@@ -184,8 +185,11 @@ class SweBenchProV2(Benchmark):
         for result_path in sorted(ctx.job_dir.glob("*/result.json")):
             trial_dir = result_path.parent
             data = json.loads(result_path.read_text(encoding="utf-8"))
-            task = data["task_name"].split("/")[-1]
             trial_name = data.get("trial_name", trial_dir.name)
+            task = (data.get("task_name") or "").split("/")[-1]
+            if not task:
+                _write_regrade(trial_dir, reward=None, patch_bytes=0, note="result.json has no task_name")
+                continue
             patch = trial_dir / "agent" / PATCH_FILE
             patch_bytes = patch.stat().st_size if patch.is_file() else 0
             if patch_bytes == 0:
@@ -213,7 +217,7 @@ class SweBenchProV2(Benchmark):
             (regrade_root / config["job_name"]).glob("*/result.json")
         ):
             data = json.loads(result_path.read_text(encoding="utf-8"))
-            regraded[data["task_name"].split("/")[-1]] = (result_path.parent, data)
+            regraded[(data.get("task_name") or "").split("/")[-1]] = (result_path.parent, data)
         for trial_name, trial_dir in to_regrade.items():
             patch_bytes = (trial_dir / "agent" / PATCH_FILE).stat().st_size
             if trial_name not in regraded:
@@ -257,7 +261,7 @@ class SweBenchProV2(Benchmark):
         run = {
             k: v
             for k, v in ctx.harbor_overrides.items()
-            if k not in {"agents", "datasets", "job_name", "jobs_dir"}
+            if k not in {"agents", "datasets", "job_name", "jobs_dir", "n_attempts"}
         }
         return deep_merge(config, run)
 
@@ -289,15 +293,19 @@ def build_regrade_task(source: Path, patch: Path, dest: Path, trial_name: str) -
     solve.chmod(0o755)
     # Harbor reports the task by its configured name; make it the agent trial name so results map back.
     toml_path = dest / "task.toml"
-    text = toml_path.read_text(encoding="utf-8")
-    text, n = re.subn(
-        r'(?m)^name = ".*"$',
-        f'name = "swebench-pro-regrade/{trial_name}"',
-        text,
-        count=1,
-    )
-    if n != 1:
-        raise RuntimeError(f"No [task] name in {toml_path}")
+    new_name = f"swebench-pro-regrade/{trial_name}"
+    lines = toml_path.read_text(encoding="utf-8").splitlines()
+    table, replaced = None, False
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("["):
+            table = stripped.split("#")[0].strip()
+        elif table == "[task]" and not replaced and re.match(r"name\s*=", stripped):
+            lines[i] = f"name = {json.dumps(new_name)}"  # the whole line, so trailing comments can't leak
+            replaced = True
+    text = "\n".join(lines) + "\n"
+    if not replaced or tomllib.loads(text).get("task", {}).get("name") != new_name:
+        raise RuntimeError(f"Couldn't set the [task] name in {toml_path}")
     toml_path.write_text(text, encoding="utf-8", newline="\n")
 
 

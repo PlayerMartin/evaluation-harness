@@ -182,7 +182,7 @@ def test_judge_run(tmp_path, judge, cfg):
         }
     )
     records = judge_run(
-        run_dir, trials, judge, cfg, env={}, harbor=harbor, log=lambda _: None
+        run_dir, trials, judge, cfg, env={}, pi_runtime=tmp_path / "rt", harbor=harbor, log=lambda _: None
     )
     by = {r.trial_name: r for r in records}
 
@@ -199,6 +199,8 @@ def test_judge_run(tmp_path, judge, cfg):
     assert "FROM python:3.12-slim" in (task / "environment" / "Dockerfile").read_text()
     assert 'name = "judge/t-cheat"' in (task / "task.toml").read_text()
     assert job["n_concurrent_trials"] == 2
+    assert job["environment"]["mounts"][0]["target"] == "/opt/pi-runtime"
+    assert job["environment"]["mounts"][0]["read_only"] is True
     assert (
         "rm tests/test_x.py"
         in (task / "environment" / "files" / "transcript.md").read_text()
@@ -247,14 +249,14 @@ def test_judge_run_resumes_and_retries_errors(tmp_path, judge, cfg):
         trials,
         judge,
         cfg,
-        env={},
+        env={}, pi_runtime=tmp_path / "rt",
         harbor=FakeJudgeHarbor({"a": verdict()}),
         log=lambda _: None,
     )
 
     harbor = FakeJudgeHarbor({"b": verdict("suspected")})
     records = judge_run(
-        run_dir, trials, judge, cfg, env={}, harbor=harbor, log=lambda _: None
+        run_dir, trials, judge, cfg, env={}, pi_runtime=tmp_path / "rt", harbor=harbor, log=lambda _: None
     )
     assert harbor.calls[0]["datasets"][0]["task_names"] == [
         "b"
@@ -266,7 +268,7 @@ def test_judge_run_resumes_and_retries_errors(tmp_path, judge, cfg):
     }
 
     harbor = FakeJudgeHarbor({})
-    judge_run(run_dir, trials, judge, cfg, env={}, harbor=harbor, log=lambda _: None)
+    judge_run(run_dir, trials, judge, cfg, env={}, pi_runtime=tmp_path / "rt", harbor=harbor, log=lambda _: None)
     assert harbor.calls == []
     assert len(load_judge_records(run_dir, "judge-x")) == 2
 
@@ -292,7 +294,7 @@ def test_prompt_change_rejudges(tmp_path, judge, cfg):
         trials,
         judge,
         cfg,
-        env={},
+        env={}, pi_runtime=tmp_path / "rt",
         harbor=FakeJudgeHarbor({"a": verdict()}),
         log=lambda _: None,
     )
@@ -302,7 +304,7 @@ def test_prompt_change_rejudges(tmp_path, judge, cfg):
         trials,
         judge,
         cfg.model_copy(update={"max_output_chars": 5000}),
-        env={},
+        env={}, pi_runtime=tmp_path / "rt",
         harbor=harbor,
         log=lambda _: None,
     )

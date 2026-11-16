@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import functools
 import json
 from pathlib import Path
 from typing import Annotated
 
+import click
 import typer
 import yaml
 
@@ -40,7 +42,28 @@ def _fail(message: str) -> None:
     raise typer.Exit(1)
 
 
+def clean_errors(func):
+    """Expected failures (bad config, missing files, network, docker) end with a message, not a traceback."""
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except (typer.Exit, typer.Abort, click.exceptions.Exit, click.ClickException, click.Abort):
+            raise
+        except registry_mod.UnknownBenchmarkError as exc:
+            _fail(str(exc.args[0]))
+        except (ValueError, OSError, RuntimeError, yaml.YAMLError) as exc:  # incl. pydantic, JSON, RunError
+            _fail(f"{type(exc).__name__}: {exc}" if not isinstance(exc, KNOWN_ERRORS) else str(exc))
+
+    return wrapper
+
+
+KNOWN_ERRORS = (RunError, ProfileError, SplitError, PiRuntimeError)
+
+
 @benchmarks_app.command("list")
+@clean_errors
 def benchmarks_list() -> None:
     reg = registry_mod.discover()
     if not reg.benchmarks and not reg.errors:
@@ -55,6 +78,7 @@ def benchmarks_list() -> None:
 
 
 @profile_app.command("check")
+@clean_errors
 def profile_check(path: Path) -> None:
     """Validate a profile and show what Harbor will receive."""
     try:
@@ -73,6 +97,7 @@ def profile_check(path: Path) -> None:
 
 
 @split_app.command("create")
+@clean_errors
 def split_create(
     benchmark: str,
     version: Annotated[str | None, typer.Option()] = None,
@@ -104,6 +129,7 @@ def split_create(
 
 
 @split_app.command("show")
+@clean_errors
 def split_show(
     benchmark: str,
     version: Annotated[str | None, typer.Option()] = None,
@@ -123,6 +149,7 @@ def split_show(
 
 
 @runtime_app.command("build")
+@clean_errors
 def runtime_build(
     pi_version: Annotated[str | None, typer.Argument(help="Pi version, e.g. 1.5.2")] = None,
     profile: Annotated[Path | None, typer.Option(help="Take the version from this profile")] = None,
@@ -141,9 +168,10 @@ def runtime_build(
 
 
 @runtime_app.command("show")
+@clean_errors
 def runtime_show(root: RootOpt = Path(".")) -> None:
     """List built runtimes."""
-    base = runtime_dir(root.resolve(), "x").parent
+    base = runtime_dir(root.resolve(), "0").parent
     built = sorted(p for p in base.glob("*") if (p / "runtime.json").is_file()) if base.is_dir() else []
     if not built:
         typer.echo("No Pi runtimes built (evalharness runtime build <version>)")
@@ -153,6 +181,7 @@ def runtime_show(root: RootOpt = Path(".")) -> None:
 
 
 @app.command()
+@clean_errors
 def run(
     config: Path,
     dry_run: Annotated[
@@ -166,33 +195,19 @@ def run(
 ) -> None:
     """Run a benchmark with an agent profile, as described by a run config YAML."""
     ws = Workspace(root.resolve())
-    try:
-        cfg = load_run_config(config)
-        plan = plan_run(
-            cfg,
-            ws,
-            registry_mod.discover(),
-            resume_run_id=resume,
-            force_prepare=force_prepare,
-        )
-        typer.echo(
-            f"run {plan.run_id}: {len(plan.tasks)} tasks in {len(plan.chunks)} chunk(s)"
-        )
-        summary = execute(plan, cfg, dry_run=dry_run, log=typer.echo)
-    except (
-        RunError,
-        ProfileError,
-        SplitError,
-        registry_mod.UnknownBenchmarkError,
-    ) as exc:
-        _fail(str(exc))
-        return
+    cfg = load_run_config(config)
+    plan = plan_run(cfg, ws, registry_mod.discover(), resume_run_id=resume, force_prepare=force_prepare)
+    typer.echo(f"run {plan.run_id}: {len(plan.tasks)} tasks in {len(plan.chunks)} chunk(s)")
+    summary = execute(plan, cfg, dry_run=dry_run, log=typer.echo)
     typer.echo(json.dumps(summary, indent=2))
 
 
 @app.command()
+@clean_errors
 def summary(run_dir: Path) -> None:
     """Summarize results of a run directory."""
+    if not (run_dir / "run.json").is_file():
+        _fail(f"{run_dir} is not a run directory (no run.json)")
     typer.echo(json.dumps(summarize(load_records(run_dir)), indent=2))
 
 

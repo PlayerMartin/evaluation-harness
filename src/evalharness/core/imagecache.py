@@ -8,6 +8,7 @@ starts, and ``release`` after it finished. Benchmarks without per-task images
 from __future__ import annotations
 
 import subprocess
+import threading
 import time
 from collections.abc import Callable, Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -37,18 +38,40 @@ class NoImageCache:
         pass
 
 
-def _docker(args: list[str]) -> int:
-    return subprocess.run(["docker", *args], check=False, capture_output=True).returncode
+class _Docker:
+    """Runs docker commands and can stop the ones still running (e.g. multi-GB pulls on Ctrl-C)."""
+
+    def __init__(self):
+        self._running: set[subprocess.Popen] = set()
+        self._lock = threading.Lock()
+
+    def __call__(self, args: list[str]) -> int:
+        try:
+            proc = subprocess.Popen(["docker", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except FileNotFoundError:
+            raise RuntimeError("docker not found; install Docker or set image_cache: none") from None
+        with self._lock:
+            self._running.add(proc)
+        try:
+            return proc.wait()
+        finally:
+            with self._lock:
+                self._running.discard(proc)
+
+    def stop_all(self) -> None:
+        with self._lock:
+            for proc in self._running:
+                proc.terminate()
 
 
 class DockerImageCache:
     def __init__(
         self,
         max_parallel_pulls: int = 2,
-        docker: DockerCmd = _docker,
+        docker: DockerCmd | None = None,
         log: Callable[[str], None] = lambda _: None,
     ):
-        self._docker = docker
+        self._docker = docker or _Docker()
         self._log = log
         self._pool = ThreadPoolExecutor(max_workers=max_parallel_pulls, thread_name_prefix="pull")
         self._pulls: dict[str, Future[None]] = {}
@@ -62,7 +85,11 @@ class DockerImageCache:
         images = list(images)
         self.prefetch(images)
         for image in images:
-            self._pulls[image].result()
+            try:
+                self._pulls[image].result()
+            except BaseException:
+                self._pulls.pop(image, None)  # let a later wait() try again
+                raise
 
     def release(self, images: Iterable[str], keep: Iterable[str] = ()) -> None:
         keep_set = set(keep)
@@ -74,6 +101,8 @@ class DockerImageCache:
 
     def close(self) -> None:
         self._pool.shutdown(wait=False, cancel_futures=True)
+        if isinstance(self._docker, _Docker):
+            self._docker.stop_all()
 
     def _ensure(self, image: str) -> None:
         name = _short(image)

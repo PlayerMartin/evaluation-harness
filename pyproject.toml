@@ -30,5 +30,5 @@ build-backend = "hatchling.build"
 packages = ["src/evalharness"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["tests"]
+testpaths = ["tests", "judge"]
+pythonpath = ["tests", "judge"]
