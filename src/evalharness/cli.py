@@ -11,6 +11,7 @@ from evalharness.core import registry as registry_mod
 from evalharness.core.benchmark import PrepareContext
 from evalharness.core.collect import load_records, summarize
 from evalharness.core.harbor_job import agent_config
+from evalharness.core.pi_runtime import PiRuntimeError, build_runtime, read_manifest, runtime_dir
 from evalharness.core.runconfig import load_run_config
 from evalharness.core.runner import RunError, execute, plan_run
 from evalharness.core.sampling import SplitError, create_split, load_split, save_split
@@ -23,9 +24,11 @@ app = typer.Typer(
 benchmarks_app = typer.Typer(no_args_is_help=True, help="List benchmark plugins.")
 profile_app = typer.Typer(no_args_is_help=True, help="Inspect agent profiles.")
 split_app = typer.Typer(no_args_is_help=True, help="Create and show dev/eval splits.")
+runtime_app = typer.Typer(no_args_is_help=True, help="Build the Node + Pi runtime mounted into trials.")
 app.add_typer(benchmarks_app, name="benchmarks")
 app.add_typer(profile_app, name="profile")
 app.add_typer(split_app, name="split")
+app.add_typer(runtime_app, name="runtime")
 
 RootOpt = Annotated[
     Path, typer.Option("--root", help="Workspace root (manifests/, runs/, .cache/)")
@@ -117,6 +120,36 @@ def split_show(
         f"{split.benchmark}@{split.version}: {len(split.dev)} dev / {len(split.eval)} eval "
         f"(seed {split.seed}, created {split.created_at})"
     )
+
+
+@runtime_app.command("build")
+def runtime_build(
+    pi_version: Annotated[str | None, typer.Argument(help="Pi version, e.g. 1.5.2")] = None,
+    profile: Annotated[Path | None, typer.Option(help="Take the version from this profile")] = None,
+    force: Annotated[bool, typer.Option(help="Rebuild even if it exists")] = False,
+    root: RootOpt = Path("."),
+) -> None:
+    """Build the runtime for a Pi version (Node + Pi in .cache/pi-runtime/<version>)."""
+    try:
+        version = pi_version or (load_profile(profile).pi_version if profile else None)
+        if not version:
+            _fail("Give a Pi version or a --profile that pins pi_version")
+            return
+        build_runtime(root.resolve(), version, force=force, log=typer.echo)
+    except (PiRuntimeError, ProfileError) as exc:
+        _fail(str(exc))
+
+
+@runtime_app.command("show")
+def runtime_show(root: RootOpt = Path(".")) -> None:
+    """List built runtimes."""
+    base = runtime_dir(root.resolve(), "x").parent
+    built = sorted(p for p in base.glob("*") if (p / "runtime.json").is_file()) if base.is_dir() else []
+    if not built:
+        typer.echo("No Pi runtimes built (evalharness runtime build <version>)")
+    for path in built:
+        m = read_manifest(path)
+        typer.echo(f"{m['pi_version']}: {m['pi_package']}, Node {m['node_version']}, built {m['built_at']}  {path}")
 
 
 @app.command()

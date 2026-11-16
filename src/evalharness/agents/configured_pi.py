@@ -3,6 +3,8 @@
 Harbor's built-in ``Pi`` only passes its own internal extensions (max-turns,
 MCP adapter). This subclass adds the local extensions from an agent profile:
 
+* ``install()`` - no install: Node + Pi come from the host runtime mounted at ``/opt/pi-runtime``
+  (``evalharness runtime build``); fails if it's missing or the wrong version
 * ``configure()`` - uploads each extension folder, including its node_modules
 * ``build_cli_flags()`` - appends ``--extension <path>`` for each entry point
 
@@ -25,8 +27,19 @@ from harbor.agents.installed.pi import Pi, PiOptions
 from harbor.environments.base import BaseEnvironment
 from pydantic import BaseModel, ConfigDict, Field
 
+from evalharness.core.pi_runtime import MOUNT_TARGET
+
 IMPORT_PATH = "evalharness.agents.configured_pi:ConfiguredPi"
 REMOTE_EXT_ROOT = PurePosixPath("/opt/evalharness/pi-ext")
+
+# Harbor runs Pi as `. ~/.nvm/nvm.sh; pi ...`, so that file puts the runtime first on PATH, like nvm would.
+RUNTIME_SETUP = (
+    # Harbor runs commands with pipefail, so a missing pi fails the pipe below.
+    "if ldd --version 2>&1 | grep -qi musl || [ -f /etc/alpine-release ]; then libc=musl; else libc=glibc; fi; "
+    f'bin={MOUNT_TARGET}/$libc/bin; export PATH="$bin:$PATH" && pi --version | tail -n 1 && '
+    'mkdir -p "$HOME/.nvm" && '
+    "printf 'export PATH=%s:$PATH\\n' \"$bin\" > \"$HOME/.nvm/nvm.sh\""
+)
 
 
 class ExtensionPayload(BaseModel):
@@ -57,6 +70,21 @@ class ConfiguredPi(Pi):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._extension_entries: list[str] = []
+
+    @override
+    async def install(self, environment: BaseEnvironment) -> None:
+        if self.mcp_servers:
+            raise RuntimeError("MCP servers aren't supported with the mounted Pi runtime")
+        try:
+            result = await self.exec_as_agent(environment, command=RUNTIME_SETUP)
+        except RuntimeError as exc:
+            raise RuntimeError(
+                f"Pi runtime not usable at {MOUNT_TARGET} (build it with `evalharness runtime build "
+                f"{self._version}` and mount it): {exc}"
+            ) from exc
+        installed = self.parse_version(result.stdout or "")
+        if self._version and installed != self._version:
+            raise RuntimeError(f"Mounted Pi runtime is version {installed!r}, the profile wants {self._version!r}")
 
     @override
     async def configure(self, environment: BaseEnvironment) -> None:

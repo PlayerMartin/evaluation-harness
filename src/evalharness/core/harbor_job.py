@@ -11,6 +11,7 @@ from typing import Any
 
 from evalharness.agents.configured_pi import ExtensionPayload
 from evalharness.core.benchmark import Benchmark, PreparedDataset
+from evalharness.core.pi_runtime import mount
 from evalharness.profiles import AgentProfile
 
 
@@ -59,6 +60,7 @@ def build_job_config(
     jobs_dir: Path,
     repeats: int,
     n_concurrent: int,
+    pi_runtime: Path,
     run_overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     config: dict[str, Any] = {
@@ -67,7 +69,7 @@ def build_job_config(
         "n_attempts": repeats,
         "n_concurrent_trials": n_concurrent,
         "quiet": False,  # show Harbor's per-trial progress; set harbor: {quiet: true} in a run config to hide it
-        "environment": {"type": "docker", "delete": True},
+        "environment": {"type": "docker", "delete": True, "mounts": [mount(pi_runtime)]},
         "agents": [agent_config(profile, benchmark.agent_import_path)],
         "datasets": [prepared.harbor_dataset(task_names)],
     }

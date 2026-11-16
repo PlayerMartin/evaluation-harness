@@ -33,29 +33,7 @@ CAPTURE_COMMAND = (
     f"wc -c < /logs/agent/{PATCH_FILE}; true"
 )
 
-# Some task images are EOL Debian (buster/bullseye), where deb.debian.org returns 404.
-# Point apt at archive.debian.org so installing the agent's system packages can still work.
-APT_ARCHIVE_FALLBACK = (
-    "sed -i -e 's|deb.debian.org/debian-security|archive.debian.org/debian-security|g' "
-    "-e 's|security.debian.org|archive.debian.org|g' -e 's|deb.debian.org|archive.debian.org|g' "
-    "-e '/buster-updates/d' -e '/bullseye-updates/d' /etc/apt/sources.list 2>/dev/null; "
-    "echo 'Acquire::Check-Valid-Until \"false\";' > /etc/apt/apt.conf.d/99no-check-valid 2>/dev/null; "
-    "apt-get -o Acquire::Check-Valid-Until=false update >/dev/null 2>&1; true"
-)
-
-
 class PatchCapturingPi(ConfiguredPi):
-    @override
-    async def install(self, environment: BaseEnvironment) -> None:
-        try:
-            await super().install(environment)
-        except RuntimeError as exc:  # includes NonZeroAgentExitCodeError
-            self.logger.warning(
-                f"Pi install failed ({str(exc)[:120]}); retrying with archive.debian.org"
-            )
-            await self.exec_as_root(environment, command=APT_ARCHIVE_FALLBACK)
-            await super().install(environment)
-
     @override
     async def run(
         self, instruction: str, environment: BaseEnvironment, context: AgentContext

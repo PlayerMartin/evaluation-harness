@@ -9,6 +9,7 @@ from evalharness.agents.configured_pi import IMPORT_PATH
 from evalharness.core.collect import load_records
 from evalharness.core.runconfig import load_run_config
 from evalharness.core.runner import RunError, execute, plan_run
+from evalharness.core.pi_runtime import runtime_dir
 from evalharness.core.sampling import create_split, save_split
 from evalharness.core.workspace import Workspace
 from evalharness.profiles import ProfileError
@@ -80,7 +81,15 @@ def ws(tmp_path, registry):
     ws = Workspace(tmp_path / "ws")
     tasks = [f"task-{i:02d}" for i in range(10)]
     save_split(create_split("fake", "1.0", tasks, 0.4, seed=0), ws.manifests)
+    fake_runtime(ws.root, "0.85.1")
     return ws
+
+
+def fake_runtime(root, version):
+    path = runtime_dir(root, version)
+    path.mkdir(parents=True)
+    (path / "runtime.json").write_text(json.dumps({"pi_version": version, "node_version": "v22.0.0"}))
+    return path
 
 
 @pytest.fixture(autouse=True)
@@ -99,7 +108,11 @@ def test_full_run(tmp_path, profile_dir, ws, registry):
     job = harbor.calls[0]
     assert job["n_attempts"] == 2
     assert job["timeout_multiplier"] == 2.0  # run override
-    assert job["environment"] == {"type": "docker", "delete": True, "force_build": False}  # benchmark override
+    runtime = runtime_dir(ws.root, "0.85.1").resolve()
+    assert job["environment"] == {  # mount from evalharness, force_build from the benchmark
+        "type": "docker", "delete": True, "force_build": False,
+        "mounts": [{"type": "bind", "source": str(runtime), "target": "/opt/pi-runtime", "read_only": True}],
+    }
     agent = job["agents"][0]
     assert agent["import_path"] == IMPORT_PATH
     assert agent["model_api_key_name"] == "TEST_API_KEY"
@@ -181,3 +194,18 @@ def test_missing_extension_fails_the_run(tmp_path, profile_dir, ws, registry):
     with pytest.raises(ProfileError, match="Extension not found: .*plan-first"):
         execute(plan, cfg, harbor=harbor, log=lambda _: None)
     assert harbor.calls == []
+
+
+def test_missing_pi_runtime_fails_before_running(tmp_path, profile_dir, ws, registry):
+    shutil.rmtree(runtime_dir(ws.root, "0.85.1"))
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    with pytest.raises(RunError, match="evalharness runtime build 0.85.1"):
+        plan_run(cfg, ws, registry)
+
+
+def test_run_records_the_pi_runtime(tmp_path, profile_dir, ws, registry):
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    plan = plan_run(cfg, ws, registry)
+    execute(plan, cfg, harbor=FakeHarbor(), image_cache=RecordingCache(), log=lambda _: None)
+    meta = json.loads((plan.run_dir / "run.json").read_text())
+    assert meta["pi_runtime"]["pi_version"] == "0.85.1"

@@ -34,6 +34,7 @@ from evalharness.core.collect import (
 )
 from evalharness.core.harbor_job import build_job_config, validate_job_config
 from evalharness.core.imagecache import DockerImageCache, ImageCache, NoImageCache
+from evalharness.core.pi_runtime import PiRuntimeError, read_manifest, require_runtime
 from evalharness.core.registry import Registry
 from evalharness.core.runconfig import RunConfig
 from evalharness.core.sampling import check_split_matches, load_split, subset
@@ -59,6 +60,7 @@ class RunPlan:
     prepared: PreparedDataset
     tasks: list[str]
     chunks: list[list[str]]
+    pi_runtime: Path
     warnings: list[str] = field(default_factory=list)
 
 
@@ -95,6 +97,10 @@ def plan_run(
     if errors:
         raise RunError("Profile is not usable with this benchmark:\n  " + "\n  ".join(errors))
     warnings: list[str] = []
+    try:
+        pi_runtime = require_runtime(ws.root, profile.pi_version)
+    except PiRuntimeError as exc:
+        raise RunError(str(exc)) from exc
 
     resumed: dict | None = None
     if resume_run_id:
@@ -130,6 +136,7 @@ def plan_run(
         prepared=prepared,
         tasks=tasks,
         chunks=chunks,
+        pi_runtime=pi_runtime,
         warnings=warnings,
     )
 
@@ -203,6 +210,7 @@ def execute(
                 jobs_dir=plan.run_dir / "jobs",
                 repeats=cfg.repeats,
                 n_concurrent=cfg.n_concurrent,
+                pi_runtime=plan.pi_runtime,
                 run_overrides=cfg.harbor,
             )
             validate_job_config(config)
@@ -264,6 +272,7 @@ def _write_run_meta(plan: RunPlan, cfg: RunConfig) -> None:
         "profile_path": str(plan.profile.source_path),
         "profile_hash": plan.profile_hash,
         "profile_content": plan.profile.model_dump(mode="json"),
+        "pi_runtime": read_manifest(plan.pi_runtime),
         "run_config": cfg.model_dump(mode="json"),
         "selection": {
             "split": cfg.split,
