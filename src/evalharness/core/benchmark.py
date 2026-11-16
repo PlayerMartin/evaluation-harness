@@ -10,6 +10,7 @@ Only ``prepare()`` is required. Everything else has a sensible default.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
@@ -65,6 +66,10 @@ class ChunkContext:
     version: str
     profile: AgentProfile
     env: dict[str, str]
+    # For postprocess steps that start their own Harbor job (e.g. re-grading):
+    harbor: Callable[[Path, dict[str, str]], None] | None = None
+    n_concurrent: int = 1
+    harbor_overrides: dict[str, Any] = field(default_factory=dict)  # the run config's `harbor:`
 
 
 class Benchmark(ABC):

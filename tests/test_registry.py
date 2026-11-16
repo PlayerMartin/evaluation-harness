@@ -14,7 +14,9 @@ def test_unknown_benchmark(registry):
         registry.get("nope")
 
 
-def test_builtin_package_has_no_adapters_yet():
+def test_builtin_benchmarks_load_cleanly():
     from evalharness.core.registry import discover
 
-    assert discover(use_entry_points=False).names() == []
+    registry = discover(use_entry_points=False)
+    assert registry.errors == {}
+    assert "swebench-pro-v2" in registry.names()

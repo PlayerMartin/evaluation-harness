@@ -61,6 +61,33 @@ entry point. Nothing is installed in the container: a directory whose `package.j
 `dependencies` must already have them in its `node_modules` (run `npm install --omit=dev` in it),
 or the profile is rejected. The profile hash includes extension file contents but skips `node_modules`.
 
+## Benchmarks
+
+### `swebench-pro-v2`
+
+[SWE-bench Pro](https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro) V2: 642 tasks from 11 repos
+(Python, Go, JS, TS). Versions: `2.0.0` (all tasks) and `2.0.0-hard` (HARD-51). `prepare` makes a
+sparse checkout of the upstream Harbor tasks (`v2/tasks` in
+[SWE-bench_Pro-os](https://github.com/scaleapi/SWE-bench_Pro-os)) at a pinned commit, about 63 MB.
+Splits are grouped by repo. Example run config: `runs/swebench-pro-v2.yaml`.
+
+Grading follows the upstream protocol:
+
+1. The agent runs without network, except for the model endpoint (Harbor adds the `base_url`
+   host to the allowlist). Extensions with `needs_network: true` are rejected.
+   `PatchCapturingPi` saves the agent's diff to `agent/model.patch`.
+2. `postprocess` applies each patch to a pristine image with Harbor's oracle agent and runs the
+   unchanged verifier. Output goes to `runs/<id>/regrade/chunk-NNN/`.
+
+Metrics per trial:
+- `reward`: the re-graded score, which is the reported number.
+- `reward_in_sandbox`: the verifier result from the agent's own container.
+- `regraded`: 1 if the re-grade produced a result.
+- `patch_bytes`: size of the captured patch.
+
+An empty patch scores 0. A failed re-grade leaves `reward` unset, so that trial isn't scored.
+Task images are several GB each, so use `image_cache: docker`.
+
 ## Adding a benchmark
 
 Create `src/evalharness/benchmarks/<name>/__init__.py` and `plugin.py`:

@@ -226,6 +226,9 @@ def execute(
                     version=plan.version,
                     profile=plan.profile,
                     env=env,
+                    harbor=harbor,
+                    n_concurrent=cfg.n_concurrent,
+                    harbor_overrides=cfg.harbor,
                 )
             )
             append_records(plan.run_dir, collect_job(job_dir, meta, plan.benchmark))

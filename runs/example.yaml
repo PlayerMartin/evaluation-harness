@@ -1,12 +1,12 @@
 # Run config:  evalharness run runs/example.yaml [--dry-run]
 name: example
-benchmark: CHANGE_ME          # see: evalharness benchmarks list
+benchmark: CHANGE_ME # see: evalharness benchmarks list
 profile: ../profiles/example.yaml
-split: dev                    # dev | eval | all
+split: dev # dev | eval | all
 subset: { size: 20, seed: 42 }
 repeats: 1
-n_concurrent: 4
-chunk_size: 10                # tasks per Harbor job
+n_concurrent: 3
+chunk_size: 10 # tasks per Harbor job
 env_file: ../.env
-image_cache: none             # none | docker
-harbor: {}                    # partial Harbor JobConfig, merged last
+image_cache: none # none | docker
+harbor: {} # partial Harbor JobConfig, merged last

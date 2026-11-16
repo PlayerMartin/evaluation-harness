@@ -1,0 +1,15 @@
+# SWE-bench Pro V2:  evalharness run runs/swebench-pro-v2.yaml [--dry-run]
+# version: 2.0.0 (642 tasks) | 2.0.0-hard (HARD-51)
+# Score = `reward` (patch re-graded on a pristine image); `reward_in_sandbox` is reported alongside.
+name: swebench-pro-v2
+benchmark: swebench-pro-v2
+version: 2.0.0
+profile: ../profiles/cerit.yaml
+split: all                    # switch to dev/eval after `evalharness split create swebench-pro-v2 ...`
+subset: { size: 5, seed: 0 }
+repeats: 1
+n_concurrent: 4
+chunk_size: 10
+env_file: ../.env
+image_cache: docker           # images are several GB each; pull per chunk, remove after
+harbor: {}
