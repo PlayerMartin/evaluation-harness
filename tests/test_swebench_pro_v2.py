@@ -17,7 +17,7 @@ from evalharness.benchmarks.swebench_pro_v2 import (
     build_regrade_task,
     repo_of,
 )
-from evalharness.results import RunMeta, collect_job
+from evalharness.results import collect_job
 
 SHA = "0" * 40
 TASKS = [
@@ -198,8 +198,7 @@ def test_postprocess_regrades_in_fresh_sandbox(tmp_path, fetches):
     assert config["timeout_multiplier"] == 2.0
     assert sorted(config["datasets"][0]["task_names"]) == ["t-lost", "t-pass", "t-tampered"]
 
-    meta = RunMeta(run_id="r", benchmark=bench.name, version="test", profile="p", profile_hash="h", model="m")
-    records = {r.trial_name: r for r in collect_job(job_dir, meta, bench)}
+    records = {r.trial_name: r for r in collect_job(job_dir, bench)}
     assert records["t-pass"].primary == 1.0
     assert records["t-tampered"].primary == 0.0
     assert records["t-tampered"].metrics["reward_in_sandbox"] == 1.0

@@ -1,7 +1,6 @@
 import pytest
 
 from evalharness.results import (
-    RunMeta,
     TrialRecord,
     _record_from_result,
     load_records,
@@ -11,8 +10,7 @@ from evalharness.results import (
 
 
 def record(**kw) -> TrialRecord:
-    base = dict(run_id="r", benchmark="b", version="v", profile="p", profile_hash="h", model="m",
-                chunk="chunk-000", task_name="t", trial_name="x", status="ok")
+    base = dict(chunk="chunk-000", task_name="t", trial_name="x", status="ok")
     return TrialRecord(**(base | kw))
 
 
@@ -30,7 +28,7 @@ def test_unscored_trials_are_reported_not_dropped():
 def test_non_numeric_rewards_are_skipped(tmp_path):
     data = {"task_name": "t", "verifier_result": {"rewards": {"reward": None, "extra": 1}},
             "exception_info": {"exception_type": "Boom"}}
-    rec = _record_from_result(data, tmp_path, "chunk-000", RunMeta("r", "b", "v", "p", "h", "m"))
+    rec = _record_from_result(data, tmp_path, "chunk-000")
     assert rec.rewards == {"extra": 1.0} and rec.exception_type == "Boom"
 
 

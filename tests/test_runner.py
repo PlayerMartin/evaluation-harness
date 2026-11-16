@@ -126,7 +126,6 @@ def test_full_run(tmp_path, profile_dir, ws, benchmarks):
     assert summary["any_attempt_solved"] == 1.0
     assert "cost_usd" not in summary
     records = load_records(plan.run_dir)
-    assert records[0].profile_hash == plan.profile_hash
     assert records[0].total_sec == 90.0
     assert not hasattr(records[0], "cost_usd")
 

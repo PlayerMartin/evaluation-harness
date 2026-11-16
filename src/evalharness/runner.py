@@ -29,7 +29,6 @@ from evalharness.images import DockerImageCache
 from evalharness.pi_runtime import PiRuntimeError, mount, read_manifest, require_runtime
 from evalharness.profile import AgentProfile, load_profile
 from evalharness.results import (
-    RunMeta,
     collect_job,
     load_records,
     summarize,
@@ -172,14 +171,6 @@ def execute(
     def images(chunks: list[list[str]]) -> list[str]:
         return [task_images[t] for chunk in chunks for t in chunk if t in task_images]
 
-    meta = RunMeta(
-        run_id=plan.run_id,
-        benchmark=plan.benchmark.name,
-        version=plan.version,
-        profile=plan.profile.name,
-        profile_hash=plan.profile_hash,
-        model=plan.profile.model,
-    )
     for warning in plan.warnings:
         log(f"warning: {warning}")
 
@@ -224,7 +215,7 @@ def execute(
                     harbor_overrides=cfg.harbor,
                 )
             )
-            write_chunk_records(plan.run_dir, job_name, collect_job(job_dir, meta, plan.benchmark))
+            write_chunk_records(plan.run_dir, job_name, collect_job(job_dir, plan.benchmark))
             done_marker.write_text(datetime.now(UTC).isoformat(), encoding="utf-8")
             if cache:
                 cache.release(images([chunk]), keep=images(upcoming))
@@ -255,17 +246,10 @@ def _write_run_meta(plan: RunPlan, cfg: RunConfig) -> None:
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "benchmark": plan.benchmark.name,
         "version": plan.version,
-        "profile": plan.profile.name,
-        "profile_path": str(plan.profile.source_path),
         "profile_hash": plan.profile_hash,
         "profile_content": plan.profile.model_dump(mode="json"),
         "pi_runtime": read_manifest(plan.pi_runtime),
         "run_config": cfg.model_dump(mode="json"),
-        "selection": {
-            "split": cfg.split,
-            "subset": cfg.subset.model_dump() if cfg.subset else None,
-            "explicit_tasks": cfg.tasks is not None,
-        },
         "tasks": plan.tasks,
         "chunks": plan.chunks,
     }

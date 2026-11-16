@@ -114,12 +114,6 @@ def make_trials(
             )
         records.append(
             TrialRecord(
-                run_id="r",
-                benchmark="b",
-                version="1",
-                profile="p",
-                profile_hash="h",
-                model="m",
                 chunk="chunk-000",
                 task_name=f"bench/{name}",
                 trial_name=name,

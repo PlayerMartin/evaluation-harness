@@ -21,12 +21,6 @@ RESULTS_FILE = "results.jsonl"
 
 @dataclass
 class TrialRecord:
-    run_id: str
-    benchmark: str
-    version: str
-    profile: str
-    profile_hash: str
-    model: str
     chunk: str
     task_name: str
     trial_name: str
@@ -44,20 +38,10 @@ class TrialRecord:
     trajectory_path: str | None = None
 
 
-@dataclass(frozen=True)
-class RunMeta:
-    run_id: str
-    benchmark: str
-    version: str
-    profile: str
-    profile_hash: str
-    model: str
-
-
-def collect_job(job_dir: Path, meta: RunMeta, benchmark: Benchmark) -> list[TrialRecord]:
+def collect_job(job_dir: Path, benchmark: Benchmark) -> list[TrialRecord]:
     records = []
     for trial_dir, data in trial_results(job_dir):
-        record = _record_from_result(data, trial_dir, job_dir.name, meta)
+        record = _record_from_result(data, trial_dir, job_dir.name)
         if record.status == "ok":
             record.metrics = benchmark.metrics(record)
             record.primary = _primary(record.metrics, benchmark.primary_metric)
@@ -65,14 +49,13 @@ def collect_job(job_dir: Path, meta: RunMeta, benchmark: Benchmark) -> list[Tria
     return records
 
 
-def _record_from_result(data: dict[str, Any], trial_dir: Path, chunk: str, meta: RunMeta) -> TrialRecord:
+def _record_from_result(data: dict[str, Any], trial_dir: Path, chunk: str) -> TrialRecord:
     verifier = data.get("verifier_result") or {}
     agent = data.get("agent_result") or {}
     exception = data.get("exception_info") or {}
     rewards = {k: float(v) for k, v in (verifier.get("rewards") or {}).items() if _is_number(v)}
     trajectory = trial_dir / "agent" / "trajectory.json"
     return TrialRecord(
-        **asdict(meta),
         chunk=chunk,
         task_name=data.get("task_name", trial_dir.name),
         trial_name=data.get("trial_name", trial_dir.name),
