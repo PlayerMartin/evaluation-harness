@@ -1,15 +1,4 @@
-"""Node + Pi, built once on the host and bind-mounted read-only into every trial at ``/opt/pi-runtime``.
-
-    evalharness runtime build 1.5.2
-
-Replaces Harbor's per-trial install (nvm, Node download, ``npm install -g``): the same npm package and
-flags, and a pinned Node release (``NODE_VERSION``). No fallback: a trial without a working runtime fails,
-and a runtime built with a different Node is rejected.
-
-Layout: ``glibc/`` (official Node build + Pi) and ``musl/`` (Node's musl build for e.g. Alpine images, with
-Pi linked from ``glibc/``; Pi is plain JavaScript). Each trial uses the variant matching its C library,
-as nvm would.
-"""
+"""Node + Pi, built once on the host and bind-mounted read-only into every trial."""
 
 from __future__ import annotations
 
@@ -67,9 +56,7 @@ def built_runtimes(root: Path) -> list[Path]:
 
 def require_runtime(root: Path, pi_version: str | None) -> Path:
     if not pi_version:
-        raise PiRuntimeError(
-            "The profile must pin pi_version (the Pi runtime is built per version)"
-        )
+        raise PiRuntimeError("The profile must pin pi_version (the Pi runtime is built per version)")
     path = runtime_dir(root, pi_version)
     if not (path / MANIFEST).is_file():
         raise PiRuntimeError(
@@ -102,13 +89,9 @@ def pi_package(pi_version: str) -> str:
     return _LEGACY_PI_PACKAGE if version < _PI_PACKAGE_RENAME_VERSION else _CURRENT_PI_PACKAGE
 
 
-def build_runtime(
-    root: Path, pi_version: str, *, force: bool = False, log=print
-) -> Path:
+def build_runtime(root: Path, pi_version: str, *, force: bool = False, log=print) -> Path:
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
-        raise PiRuntimeError(
-            "The Pi runtime must be built on linux x86_64 (the trial containers' platform)"
-        )
+        raise PiRuntimeError("The Pi runtime must be built on linux x86_64 (the trial containers' platform)")
     dest = runtime_dir(root, pi_version)
     if (dest / MANIFEST).is_file() and not force:
         log(f"Pi runtime {pi_version} already built: {dest}")
@@ -142,21 +125,13 @@ def build_runtime(
             ],
             env,
         )
-        installed = (
-            _run([str(glibc / "bin" / "pi"), "--version"], env)
-            .strip()
-            .splitlines()[-1]
-            .strip()
-        )
+        installed = _run([str(glibc / "bin" / "pi"), "--version"], env).strip().splitlines()[-1].strip()
         if installed != pi_version:
-            raise PiRuntimeError(
-                f"Installed Pi reports version {installed!r}, expected {pi_version!r}"
-            )
+            raise PiRuntimeError(f"Installed Pi reports version {installed!r}, expected {pi_version!r}")
 
         scope = package.split("/")[0]
-        (musl / "lib" / "node_modules" / scope).symlink_to(
-            Path("../../../glibc/lib/node_modules", scope)
-        )
+        # Pi is plain JavaScript, so the musl variant links to the glibc install.
+        (musl / "lib" / "node_modules" / scope).symlink_to(Path("../../../glibc/lib/node_modules", scope))
         (musl / "bin" / "pi").symlink_to((glibc / "bin" / "pi").readlink())
 
         manifest = {
@@ -178,14 +153,8 @@ def build_runtime(
 def _install_node(version: str, platform_name: str, dest: Path) -> None:
     dest.mkdir(parents=True)
     name = f"node-{version}-{platform_name}.tar.xz"
-    with urllib.request.urlopen(
-        f"{NODE_DIST}/{version}/SHASUMS256.txt", timeout=60
-    ) as response:
-        sums = {
-            line.split()[1]: line.split()[0]
-            for line in response.read().decode().splitlines()
-            if line.strip()
-        }
+    with urllib.request.urlopen(f"{NODE_DIST}/{version}/SHASUMS256.txt", timeout=60) as response:
+        sums = {line.split()[1]: line.split()[0] for line in response.read().decode().splitlines() if line.strip()}
     archive = dest / name
     urllib.request.urlretrieve(f"{NODE_DIST}/{version}/{name}", archive)
     if hashlib.sha256(archive.read_bytes()).hexdigest() != sums.get(name):
@@ -204,7 +173,5 @@ def _install_node(version: str, platform_name: str, dest: Path) -> None:
 def _run(cmd: list[str], env: dict[str, str]) -> str:
     result = subprocess.run(cmd, env=env, capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        raise PiRuntimeError(
-            f"{' '.join(cmd[:3])} ... failed:\n{(result.stderr or result.stdout).strip()[-2000:]}"
-        )
+        raise PiRuntimeError(f"{' '.join(cmd[:3])} ... failed:\n{(result.stderr or result.stdout).strip()[-2000:]}")
     return result.stdout

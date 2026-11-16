@@ -46,6 +46,7 @@ app.add_typer(profile_app, name="profile")
 app.add_typer(split_app, name="split")
 app.add_typer(runtime_app, name="runtime")
 
+
 @benchmarks_app.command("list")
 def benchmarks_list() -> None:
     for name, cls in sorted(BENCHMARKS.items()):

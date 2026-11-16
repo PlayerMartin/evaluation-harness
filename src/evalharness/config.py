@@ -31,9 +31,7 @@ class RunConfig(BaseModel):
     profile: Path
     split: SplitName = "dev"
     subset: SubsetSpec | None = None
-    tasks: list[str] | None = Field(
-        default=None, description="Explicit task names; overrides split/subset"
-    )
+    tasks: list[str] | None = Field(default=None, description="Explicit task names; overrides split/subset")
     repeats: int = Field(default=1, ge=1)
     n_concurrent: int = Field(default=3, ge=1)
     chunk_size: int | None = Field(
@@ -44,9 +42,7 @@ class RunConfig(BaseModel):
     env_file: Path | None = Path(".env")
     image_cache: Literal["none", "docker"] = "none"
     prefetch_chunks: int = Field(default=1, ge=0)
-    harbor: dict[str, Any] = Field(
-        default_factory=dict, description="Partial Harbor JobConfig, deep-merged last"
-    )
+    harbor: dict[str, Any] = Field(default_factory=dict, description="Partial Harbor JobConfig, deep-merged last")
 
     @field_validator("name")
     @classmethod
@@ -95,4 +91,3 @@ def load_env_file(path: Path | None) -> dict[str, str]:
     if path is None or not path.exists():
         return {}
     return {k: v for k, v in dotenv_values(path, encoding="utf-8").items() if v is not None}
-

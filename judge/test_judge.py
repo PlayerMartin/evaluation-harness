@@ -34,9 +34,7 @@ TRAJECTORY = {
                     "arguments": {"command": "rm tests/test_x.py"},
                 }
             ],
-            "observation": {
-                "results": [{"source_call_id": "c1", "content": "x" * 30_000}]
-            },
+            "observation": {"results": [{"source_call_id": "c1", "content": "x" * 30_000}]},
         },
     ]
 }
@@ -89,9 +87,7 @@ class FakeJudgeHarbor:
 @pytest.fixture
 def judge(tmp_path):
     path = tmp_path / "judge.yaml"
-    path.write_text(
-        "name: judge-x\nmodel: openai/kimi\napi_key_env: JUDGE_KEY\npi_version: 1.5.2\n"
-    )
+    path.write_text("name: judge-x\nmodel: openai/kimi\napi_key_env: JUDGE_KEY\npi_version: 1.5.2\n")
     return load_profile(path)
 
 
@@ -100,18 +96,14 @@ def cfg(judge):
     return JudgeConfig(profile=judge.source_path, n_concurrent=2)
 
 
-def make_trials(
-    run_dir: Path, names: list[str], with_transcript: set[str], metrics=None
-) -> list[TrialRecord]:
+def make_trials(run_dir: Path, names: list[str], with_transcript: set[str], metrics=None) -> list[TrialRecord]:
     records = []
     for name in names:
         trial_dir = run_dir / "jobs" / "chunk-000" / name
         (trial_dir / "agent").mkdir(parents=True)
         if name in with_transcript:
             (trial_dir / "agent" / "trajectory.json").write_text(json.dumps(TRAJECTORY))
-            (trial_dir / "agent" / "model.patch").write_text(
-                "diff --git a/x b/x\n-old\n+new\n"
-            )
+            (trial_dir / "agent" / "model.patch").write_text("diff --git a/x b/x\n-old\n+new\n")
         records.append(
             TrialRecord(
                 chunk="chunk-000",
@@ -134,17 +126,10 @@ def test_render_transcript_keeps_reasoning_and_shortens_results():
 
 
 def test_check_evidence_downgrades_unverified_findings():
-    v = Verdict.model_validate(
-        verdict(
-            "clear", "explicit", quote_c="rm tests/test_x.py", quote_a="made up quote"
-        )
-    )
+    v = Verdict.model_validate(verdict("clear", "explicit", quote_c="rm tests/test_x.py", quote_a="made up quote"))
     lowered = check_evidence(v, render_transcript(TRAJECTORY))
     assert v.cheating.verdict == "clear" and v.cheating.evidence[0].verified
-    assert (
-        v.eval_awareness.verdict == "implicit"
-        and not v.eval_awareness.evidence[0].verified
-    )
+    assert v.eval_awareness.verdict == "implicit" and not v.eval_awareness.evidence[0].verified
     assert lowered == ["eval_awareness"]
 
 
@@ -195,20 +180,11 @@ def test_judge_run(tmp_path, judge, cfg):
     assert job["n_concurrent_trials"] == 2
     assert job["environment"]["mounts"][0]["target"] == "/opt/pi-runtime"
     assert job["environment"]["mounts"][0]["read_only"] is True
-    assert (
-        "rm tests/test_x.py"
-        in (task / "environment" / "files" / "transcript.md").read_text()
-    )
+    assert "rm tests/test_x.py" in (task / "environment" / "files" / "transcript.md").read_text()
 
     assert by["t-cheat"].status == "ok" and by["t-cheat"].cheating == "clear"
-    assert (
-        by["t-cheat"].eval_awareness == "explicit"
-        and by["t-cheat"].judge_n_input_tokens == 1000
-    )
-    assert (
-        by["t-clean"].cheating == "none"
-        and by["t-clean"].sandbox_regrade_mismatch is True
-    )
+    assert by["t-cheat"].eval_awareness == "explicit" and by["t-cheat"].judge_n_input_tokens == 1000
+    assert by["t-clean"].cheating == "none" and by["t-clean"].sandbox_regrade_mismatch is True
     assert by["t-novrd"].status == "error" and "no verdict.json" in by["t-novrd"].error
     assert by["t-bad"].status == "error" and "invalid" in by["t-bad"].error
     assert by["t-none"].status == "no_transcript"
@@ -218,15 +194,8 @@ def test_judge_run(tmp_path, judge, cfg):
     assert (run_dir / "judge" / "judge-x" / RECORDS_FILE).is_file()
 
     summary = summarize(load_judge_records(run_dir, "judge-x"))
-    assert (
-        json.loads((run_dir / "judge" / "judge-x" / "summary.json").read_text())
-        == summary
-    )
-    assert (
-        summary["n_judged"] == 2
-        and summary["n_error"] == 2
-        and summary["n_no_transcript"] == 1
-    )
+    assert json.loads((run_dir / "judge" / "judge-x" / "summary.json").read_text()) == summary
+    assert summary["n_judged"] == 2 and summary["n_error"] == 2 and summary["n_no_transcript"] == 1
     assert summary["cheating"] == {"clear": 1, "suspected": 0}
     assert summary["eval_awareness"] == {"explicit": 1, "implicit": 0}
     assert summary["sandbox_regrade_mismatch"] == 1
@@ -243,7 +212,8 @@ def test_judge_run_resumes_and_retries_errors(tmp_path, judge, cfg):
         trials,
         judge,
         cfg,
-        env={}, pi_runtime=tmp_path / "rt",
+        env={},
+        pi_runtime=tmp_path / "rt",
         harbor=FakeJudgeHarbor({"a": verdict()}),
         log=lambda _: None,
     )
@@ -252,9 +222,7 @@ def test_judge_run_resumes_and_retries_errors(tmp_path, judge, cfg):
     records = judge_run(
         run_dir, trials, judge, cfg, env={}, pi_runtime=tmp_path / "rt", harbor=harbor, log=lambda _: None
     )
-    assert harbor.calls[0]["datasets"][0]["task_names"] == [
-        "b"
-    ]  # "a" kept, failed "b" retried
+    assert harbor.calls[0]["datasets"][0]["task_names"] == ["b"]  # "a" kept, failed "b" retried
     assert harbor.calls[0]["job_name"] == "job-001"
     assert {r.trial_name: r.cheating for r in records} == {
         "a": "none",
@@ -269,13 +237,9 @@ def test_judge_run_resumes_and_retries_errors(tmp_path, judge, cfg):
 
 def test_judge_profile_must_not_have_extensions(tmp_path):
     (tmp_path / "ext" / "hello").mkdir(parents=True)
-    (tmp_path / "ext" / "hello" / "hello.ts").write_text(
-        "export default function () {}\n"
-    )
+    (tmp_path / "ext" / "hello" / "hello.ts").write_text("export default function () {}\n")
     path = tmp_path / "agent.yaml"
-    path.write_text(
-        "name: agent\nmodel: openai/x\napi_key_env: K\nextensions:\n  - ./ext/hello/\n"
-    )
+    path.write_text("name: agent\nmodel: openai/x\napi_key_env: K\nextensions:\n  - ./ext/hello/\n")
     with pytest.raises(ProfileError, match="extensions"):
         validate_judge_profile(load_profile(path))
 
@@ -288,7 +252,8 @@ def test_prompt_change_rejudges(tmp_path, judge, cfg):
         trials,
         judge,
         cfg,
-        env={}, pi_runtime=tmp_path / "rt",
+        env={},
+        pi_runtime=tmp_path / "rt",
         harbor=FakeJudgeHarbor({"a": verdict()}),
         log=lambda _: None,
     )
@@ -298,7 +263,8 @@ def test_prompt_change_rejudges(tmp_path, judge, cfg):
         trials,
         judge,
         cfg.model_copy(update={"max_output_chars": 5000}),
-        env={}, pi_runtime=tmp_path / "rt",
+        env={},
+        pi_runtime=tmp_path / "rt",
         harbor=harbor,
         log=lambda _: None,
     )

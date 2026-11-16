@@ -1,9 +1,4 @@
-"""Dev/eval splits and seeded subsets.
-
-A split is created once per benchmark version and stored in
-``manifests/<benchmark>/<version>/split.json``. Commit it; never regenerate it,
-or dev-set tuning leaks into eval numbers.
-"""
+"""Fixed dev/eval splits and seeded subsets."""
 
 from __future__ import annotations
 
@@ -117,9 +112,7 @@ def save_split(split: Split, manifests_dir: Path, force: bool = False) -> Path:
 def load_split(manifests_dir: Path, benchmark: str, version: str) -> Split:
     path = split_path(manifests_dir, benchmark, version)
     if not path.exists():
-        raise SplitError(
-            f"No split for {benchmark}@{version}. Create one: evalharness split create {benchmark}"
-        )
+        raise SplitError(f"No split for {benchmark}@{version}. Create one: evalharness split create {benchmark}")
     return Split(**json.loads(path.read_text(encoding="utf-8")))
 
 

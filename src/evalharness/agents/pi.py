@@ -1,21 +1,4 @@
-"""Harbor's Pi agent plus user-configured extensions.
-
-Harbor's built-in ``Pi`` only passes its own internal extensions (max-turns,
-MCP adapter). This subclass adds the local extensions from an agent profile:
-
-* ``install()`` - no install: Node + Pi come from the host runtime mounted at ``/opt/pi-runtime``
-  (``evalharness runtime build``); fails if it's missing or the wrong version
-* ``configure()`` - uploads each extension folder, including its node_modules
-* ``build_cli_flags()`` - appends ``--extension <path>`` for each entry point
-
-Entry points are resolved and dependencies checked on the host when the
-profile loads (``ExtensionSpec``); nothing is installed in the container. Extensions live in
-``/opt/evalharness/pi-ext/<name>``, never inside the task repo, so they can't
-show up in the agent's diff.
-
-Loaded by Harbor via
-``import_path: evalharness.agents.pi:ConfiguredPi``.
-"""
+"""Harbor's Pi agent, run from the mounted Pi runtime with the profile's extensions."""
 
 from __future__ import annotations
 
@@ -39,7 +22,7 @@ RUNTIME_SETUP = (
     "if ldd --version 2>&1 | grep -qi musl || [ -f /etc/alpine-release ]; then libc=musl; else libc=glibc; fi; "
     f'bin={MOUNT_TARGET}/$libc/bin; export PATH="$bin:$PATH" && pi --version | tail -n 1 && '
     'mkdir -p "$HOME/.nvm" && '
-    "printf 'export PATH=%s:$PATH\\n' \"$bin\" > \"$HOME/.nvm/nvm.sh\""
+    'printf \'export PATH=%s:$PATH\\n\' "$bin" > "$HOME/.nvm/nvm.sh"'
 )
 
 
@@ -50,9 +33,7 @@ class ExtensionPayload(BaseModel):
 
     name: str
     host_path: str
-    entries: list[str] = Field(
-        min_length=1, description="Entry points relative to remote_dir"
-    )
+    entries: list[str] = Field(min_length=1, description="Entry points relative to remote_dir")
 
     @property
     def remote_dir(self) -> PurePosixPath:
@@ -93,16 +74,12 @@ class ConfiguredPi(Pi):
         if not self.options.extensions:
             return
         root = shlex.quote(str(REMOTE_EXT_ROOT))
-        await self.exec_as_root(
-            environment, command=f"mkdir -p {root} && chmod 777 {root}"
-        )
+        await self.exec_as_root(environment, command=f"mkdir -p {root} && chmod 777 {root}")
 
         entries: list[str] = []
         for ext in self.options.extensions:
             if not Path(ext.host_path).is_dir():
-                raise FileNotFoundError(
-                    f"Extension not found: {ext.host_path} ({ext.name!r})"
-                )
+                raise FileNotFoundError(f"Extension not found: {ext.host_path} ({ext.name!r})")
             await environment.upload_dir(ext.host_path, str(ext.remote_dir))
             entries += [str(ext.remote_dir / e) for e in ext.entries]
 
@@ -115,6 +92,7 @@ class ConfiguredPi(Pi):
         parts += [f"--extension {shlex.quote(p)}" for p in self._extension_entries]
         parts += [shlex.quote(a) for a in self.options.extra_args]
         return " ".join(p for p in parts if p)
+
 
 PATCH_CAPTURING_PI = "evalharness.agents.pi:PatchCapturingPi"
 PATCH_FILE = "model.patch"
@@ -138,9 +116,7 @@ CAPTURE_COMMAND = (
 
 class PatchCapturingPi(ConfiguredPi):
     @override
-    async def run(
-        self, instruction: str, environment: BaseEnvironment, context: AgentContext
-    ) -> None:
+    async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         try:
             await super().run(instruction, environment, context)
         finally:
@@ -148,13 +124,9 @@ class PatchCapturingPi(ConfiguredPi):
 
     async def capture_patch(self, environment: BaseEnvironment) -> None:
         try:
-            result = await environment.exec(
-                command=CAPTURE_COMMAND, user="root", timeout_sec=300
-            )
+            result = await environment.exec(command=CAPTURE_COMMAND, user="root", timeout_sec=300)
             if result.return_code != 0:
-                self.logger.warning(
-                    f"patch capture failed (exit {result.return_code}); see agent/{PATCH_FILE}.log"
-                )
+                self.logger.warning(f"patch capture failed (exit {result.return_code}); see agent/{PATCH_FILE}.log")
             self.logger.info(f"{PATCH_FILE} bytes: {(result.stdout or '').strip()}")
         except Exception as exc:  # noqa: BLE001 - never mask the trial outcome
             self.logger.warning(f"patch capture failed: {exc}")

@@ -109,7 +109,7 @@ def load_records(run_dir: Path) -> list[TrialRecord]:
 
 
 def summarize(records: list[TrialRecord]) -> dict[str, Any]:
-    """Scores over trials that have one, plus how many don't (errors, failed re-grades) and a mean that counts those as 0."""
+    """Unscored trials (errors, failed re-grades) are counted, not dropped."""
     ok = [r for r in records if r.status == "ok"]
     scored = [r.primary for r in ok if r.primary is not None]
     per_task: dict[str, list[float]] = {r.task_name: [] for r in records}

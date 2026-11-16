@@ -1,11 +1,4 @@
-"""The plugin interface every benchmark implements.
-
-A benchmark lives in ``src/evalharness/benchmarks/<name>/`` (or in an external
-package registered under the ``evalharness.benchmarks`` entry point group).
-Adding a benchmark = adding that folder; removing it = deleting the folder.
-
-Only ``prepare()`` is required. Everything else has a sensible default.
-"""
+"""The interface a benchmark implements; only ``prepare`` is required."""
 
 from __future__ import annotations
 
@@ -63,7 +56,6 @@ class Benchmark(ABC):
     primary_metric: ClassVar[str] = "reward"
     # "locked": the agent gets no general internet access (only the model API).
     agent_network: ClassVar[Literal["open", "locked"]] = "open"
-    # Harbor agent class. Benchmarks that need a variant (e.g. a locked-down Pi) override it.
     agent_import_path: ClassVar[str] = CONFIGURED_PI
 
     @abstractmethod

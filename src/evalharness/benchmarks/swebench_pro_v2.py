@@ -1,23 +1,4 @@
-"""SWE-bench Pro V2 (ScaleAI, 2026-09-22): 642 tasks across 11 repos in Python, Go, JS and TS.
-
-Dataset: https://huggingface.co/datasets/ScaleAI/SWE-bench_Pro
-Harness: https://github.com/scaleapi/SWE-bench_Pro-os (``v2/``)
-
-The upstream repo ships the tasks in Harbor format (``v2/tasks/<instance_id>/``), so
-``prepare`` uses a sparse checkout of them at a pinned commit and doesn't change them.
-
-Grading follows the upstream protocol:
-
-1. Agent phase: the agent has no network except the model endpoint. ``task.toml`` sets
-   ``[agent] network_mode = "no-network"``, and Harbor adds the inference host to the
-   allowlist. ``PatchCapturingPi`` saves the agent's diff as ``agent/model.patch``.
-   Harbor also runs the verifier in the agent's sandbox: that's ``reward_in_sandbox``.
-2. Re-grade (``postprocess``): each trial's patch is applied to a pristine image by
-   Harbor's oracle agent, and the unchanged verifier runs there. That's ``reward``, the
-   reported score. An empty patch scores 0 without a container.
-
-Versions: ``2.0.0`` (all 642 tasks) and ``2.0.0-hard`` (the 51-task HARD subset).
-"""
+"""SWE-bench Pro V2: upstream Harbor tasks at a pinned commit, patches re-graded on a pristine image."""
 
 from __future__ import annotations
 
@@ -57,9 +38,7 @@ class Release:
 
 RELEASES: dict[str, Release] = {
     "2.0.0": Release(commit="66f92766bba642462d4bbe5479e83f91f9211862", n_tasks=642),
-    "2.0.0-hard": Release(
-        commit="66f92766bba642462d4bbe5479e83f91f9211862", n_tasks=51, hard_only=True
-    ),
+    "2.0.0-hard": Release(commit="66f92766bba642462d4bbe5479e83f91f9211862", n_tasks=51, hard_only=True),
 }
 
 _INSTANCE_RE = re.compile(r"^instance_(?P<repo>.+?)-[0-9a-f]{40}")
@@ -94,9 +73,7 @@ def fetch_tasks(dest: Path, commit: str, repo_url: str = REPO_URL) -> None:
     dest.mkdir(parents=True)
 
     def git(*args: str) -> None:
-        result = subprocess.run(
-            ["git", *args], cwd=dest, capture_output=True, text=True, check=False
-        )
+        result = subprocess.run(["git", *args], cwd=dest, capture_output=True, text=True, check=False)
         if result.returncode != 0:
             raise PrepareError(f"git {' '.join(args)} failed:\n{result.stderr.strip()}")
 
@@ -115,14 +92,10 @@ class SweBenchProV2(Benchmark):
     agent_network = "locked"
     agent_import_path = PATCH_CAPTURING_PI
 
-    # --- prepare -----------------------------------------------------------------
-
     def prepare(self, ctx: PrepareContext) -> PreparedDataset:
         release = RELEASES.get(ctx.version)
         if release is None:
-            raise PrepareError(
-                f"Unknown {self.name} version {ctx.version!r}; known: {', '.join(RELEASES)}"
-            )
+            raise PrepareError(f"Unknown {self.name} version {ctx.version!r}; known: {', '.join(RELEASES)}")
         src = ctx.cache_dir / "src"
         marker = ctx.cache_dir / PREPARED_MARKER
         if (
@@ -136,9 +109,7 @@ class SweBenchProV2(Benchmark):
             marker.write_text(release.commit, encoding="utf-8")
 
         tasks_dir = src / TASKS_SUBDIR
-        all_tasks = sorted(
-            p.name for p in tasks_dir.iterdir() if (p / "task.toml").is_file()
-        )
+        all_tasks = sorted(p.name for p in tasks_dir.iterdir() if (p / "task.toml").is_file())
         tasks = all_tasks
         if release.hard_only:
             hard = (src / HARD_IDS_FILE).read_text(encoding="utf-8").split()
@@ -151,23 +122,15 @@ class SweBenchProV2(Benchmark):
                 f"Expected {release.n_tasks} tasks at {release.commit[:10]}, found {len(tasks)}; "
                 "re-run with force to fetch again"
             )
-        return PreparedDataset(
-            task_names=tasks, path=tasks_dir, groups={t: repo_of(t) for t in tasks}
-        )
+        return PreparedDataset(task_names=tasks, path=tasks_dir, groups={t: repo_of(t) for t in tasks})
 
-    def task_images(
-        self, prepared: PreparedDataset, task_names: list[str]
-    ) -> dict[str, str]:
+    def task_images(self, prepared: PreparedDataset, task_names: list[str]) -> dict[str, str]:
         images = {}
         for task in task_names:
-            config = tomllib.loads(
-                (prepared.path / task / "task.toml").read_text(encoding="utf-8")
-            )
+            config = tomllib.loads((prepared.path / task / "task.toml").read_text(encoding="utf-8"))
             if image := config.get("environment", {}).get("docker_image"):
                 images[task] = image
         return images
-
-    # --- re-grade in a fresh sandbox ----------------------------------------------
 
     def postprocess(self, ctx: ChunkContext) -> None:
         regrade_root = ctx.run_dir / "regrade" / ctx.job_dir.name
@@ -185,9 +148,7 @@ class SweBenchProV2(Benchmark):
             if patch_bytes == 0:
                 _write_regrade(trial_dir, reward=0.0, patch_bytes=0, note="no patch")
                 continue
-            build_regrade_task(
-                ctx.prepared.path / task, patch, tasks_dir / trial_name, trial_name
-            )
+            build_regrade_task(ctx.prepared.path / task, patch, tasks_dir / trial_name, trial_name)
             to_regrade[trial_name] = trial_dir
 
         if not to_regrade:
@@ -223,8 +184,6 @@ class SweBenchProV2(Benchmark):
                 note=exception,
                 regrade_trial_dir=str(regrade_dir),
             )
-
-    # --- metrics -------------------------------------------------------------------
 
     def metrics(self, record: TrialRecord) -> dict[str, float]:
         metrics: dict[str, float] = {"regraded": 0.0}
@@ -277,6 +236,4 @@ def _write_regrade(
     **extra: Any,
 ) -> None:
     payload = {"reward": reward, "patch_bytes": patch_bytes, "note": note, **extra}
-    (trial_dir / REGRADE_FILE).write_text(
-        json.dumps(payload, indent=2), encoding="utf-8"
-    )
+    (trial_dir / REGRADE_FILE).write_text(json.dumps(payload, indent=2), encoding="utf-8")

@@ -1,9 +1,4 @@
-"""Pull Docker images just in time, prefetch upcoming ones, remove finished ones.
-
-The runner calls ``prefetch`` for upcoming chunks, ``wait`` before a chunk
-starts, and ``release`` after it finished. Benchmarks without per-task images
-(``Benchmark.task_images`` returns nothing) get no-ops.
-"""
+"""Pull task images just in time, prefetch the next chunk's, remove finished ones."""
 
 from __future__ import annotations
 

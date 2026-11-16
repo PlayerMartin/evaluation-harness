@@ -1,18 +1,4 @@
-"""Agent profiles: one YAML file describes the Pi configuration under test.
-
-Example::
-
-    name: pi-sonnet
-    model: anthropic/claude-sonnet-5-5
-    api_key_env: ANTHROPIC_API_KEY
-    pi_version: 0.85.1
-    thinking: medium
-    extensions:
-      - ./extensions/plan-first/               # extension folder
-      - ./extensions/test-runner/
-      - source: ./extensions/budget/           # long form when settings are needed
-        env: { BUDGET_USD: "2.00" }
-"""
+"""Agent profiles: one YAML file describes the Pi configuration under test."""
 
 from __future__ import annotations
 
@@ -80,9 +66,7 @@ class ExtensionSpec(BaseModel):
 
     def check_exists(self) -> None:
         if not self.local_path.exists():
-            raise ProfileError(
-                f"Extension not found: {self.local_path} (source {self.source!r})"
-            )
+            raise ProfileError(f"Extension not found: {self.local_path} (source {self.source!r})")
         if not self.local_path.is_dir():
             raise ProfileError(
                 f"Extension {self.source!r} is a file; extensions must be folders, "
@@ -90,23 +74,13 @@ class ExtensionSpec(BaseModel):
             )
 
     def check_dependencies(self) -> None:
-        """The folder's package.json ``dependencies`` must already be in its node_modules.
-
-        Nothing is installed in the container, so extensions ship ready to run.
-        """
+        """Nothing is installed in the container, so package.json ``dependencies`` must be in node_modules."""
         root = self.local_path
         package_json = root / "package.json"
         if not package_json.is_file():
             return
-        deps = (
-            _read_package_json(package_json).get("dependencies")
-            or {}
-        )
-        missing = sorted(
-            d
-            for d in deps
-            if not (root / "node_modules" / d / "package.json").is_file()
-        )
+        deps = _read_package_json(package_json).get("dependencies") or {}
+        missing = sorted(d for d in deps if not (root / "node_modules" / d / "package.json").is_file())
         if missing:
             raise ProfileError(
                 f"Extension {root} is missing dependencies {', '.join(missing)}; "
@@ -114,11 +88,8 @@ class ExtensionSpec(BaseModel):
             )
 
     def entry_points(self) -> list[str]:
-        """Files Pi should load, relative to the extension folder.
-
-        Uses package.json ``pi.extensions``, then ``main``, then ``index.ts``/``index.js``,
-        then every top-level .ts/.js/.mjs file.
-        """
+        """Files Pi loads, relative to the folder: package.json ``pi.extensions``, else ``main``,
+        else ``index.ts``/``index.js``, else every top-level .ts/.js/.mjs file."""
         self.check_exists()
         root = self.local_path
         package_json = root / "package.json"
@@ -197,9 +168,7 @@ class AgentProfile(BaseModel):
             ext.entry_points()  # raises if the folder is missing or has nothing to load
             ext.check_dependencies()
             if ext.resolved_name in names:
-                raise ProfileError(
-                    f"Two extensions resolve to the name {ext.resolved_name!r}; set 'name' on one"
-                )
+                raise ProfileError(f"Two extensions resolve to the name {ext.resolved_name!r}; set 'name' on one")
             names.add(ext.resolved_name)
         for path in [self.prompt_template, *self.skills]:
             if path is not None and not path.exists():
@@ -211,17 +180,12 @@ class AgentProfile(BaseModel):
         for ext in self.extensions:
             for key, value in ext.env.items():
                 if key in env and env[key] != value:
-                    raise ProfileError(
-                        f"Env var {key!r} is set to different values by the profile/extensions"
-                    )
+                    raise ProfileError(f"Env var {key!r} is set to different values by the profile/extensions")
                 env[key] = value
         return env
 
     def content_hash(self) -> str:
-        """Hash of the profile *and* every local file it references.
-
-        Paths are hashed relative to the profile file, so moving the repo keeps the hash.
-        """
+        """Hash of the profile and every file it references; paths are relative, so moving the repo keeps it."""
         h = hashlib.sha256()
         data = self.model_dump(mode="json")
         if self.prompt_template is not None:
@@ -229,9 +193,7 @@ class AgentProfile(BaseModel):
         data["skills"] = [self._portable(p) for p in self.skills]
         h.update(json.dumps(data, sort_keys=True).encode())
         local_paths = [e.local_path for e in self.extensions]
-        local_paths += [
-            p for p in [self.prompt_template, *self.skills] if p is not None
-        ]
+        local_paths += [p for p in [self.prompt_template, *self.skills] if p is not None]
         for path in local_paths:
             _hash_path(h, path)
         return h.hexdigest()[:16]
@@ -286,9 +248,7 @@ def _expand(path: Path) -> list[Path]:
     for index in ("index.ts", "index.js"):
         if (path / index).is_file():
             return [path / index]
-    files = sorted(
-        p for p in path.iterdir() if p.is_file() and p.suffix in _EXT_SUFFIXES
-    )
+    files = sorted(p for p in path.iterdir() if p.is_file() and p.suffix in _EXT_SUFFIXES)
     if not files:
         raise ProfileError(f"No extension files in {path}")
     return files

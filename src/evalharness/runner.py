@@ -1,9 +1,4 @@
-"""Run one benchmark x profile: prepare -> select tasks -> Harbor jobs in chunks -> collect.
-
-Each chunk is a separate Harbor job (``runs/<run_id>/jobs/chunk-NNN``). A chunk
-is finished when its ``DONE`` marker exists; re-running with ``resume`` skips
-finished chunks and lets Harbor resume a half-finished one (same config, same dir).
-"""
+"""Run one benchmark x profile: prepare, select tasks, run Harbor jobs chunk by chunk, collect."""
 
 from __future__ import annotations
 
@@ -56,7 +51,6 @@ class RunPlan:
     chunks: list[list[str]]
     pi_runtime: Path
     warnings: list[str] = field(default_factory=list)
-
 
 
 def plan_run(
@@ -178,6 +172,7 @@ def execute(
         for index, chunk in enumerate(plan.chunks):
             job_name = f"chunk-{index:03d}"
             job_dir = plan.run_dir / "jobs" / job_name
+            # Resume skips chunks marked DONE; Harbor resumes a half-finished one from the same config and dir.
             done_marker = job_dir / "DONE"
             if done_marker.exists():
                 continue

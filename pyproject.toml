@@ -28,3 +28,12 @@ packages = ["src/evalharness"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "judge"]
 pythonpath = ["tests", "judge"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]
