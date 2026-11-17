@@ -90,7 +90,7 @@ def write_job(config: dict[str, Any], path: Path) -> None:
 
 
 def run_harbor_job(config_path: Path, env: dict[str, str]) -> None:
-    result = subprocess.run([_harbor_executable(), "jobs", "start", "-c", str(config_path)], check=False, env=env)
+    result = subprocess.run([harbor_executable(), "jobs", "start", "-c", str(config_path)], check=False, env=env)
     if result.returncode != 0:
         raise EvalHarnessError(f"harbor exited with code {result.returncode} for {config_path}")
 
@@ -119,7 +119,7 @@ def task_name(result: dict[str, Any]) -> str:
     return (result.get("task_name") or "").split("/")[-1]
 
 
-def _harbor_executable() -> str:
+def harbor_executable() -> str:
     scripts = Path(sys.executable).parent
     for name in ("harbor", "harbor.exe"):
         if (scripts / name).exists():

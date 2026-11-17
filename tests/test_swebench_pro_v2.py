@@ -253,3 +253,26 @@ def test_regrade_rename_only_touches_the_task_table(tmp_path):
     text = (tmp_path / "out" / "task.toml").read_text()
     assert 'name = "other"' in text and 'name = "x"' in text
     assert 'name = "swebench-pro-regrade/trial-1"' in text
+
+
+def test_first_run_fetches_the_tasks(tmp_path, profile_dir, fetches, monkeypatch):
+    from test_runner import fake_runtime
+
+    from evalharness.benchmarks import BENCHMARKS
+    from evalharness.config import load_run_config
+    from evalharness.runner import plan_run
+
+    root = tmp_path / "ws"
+    fake_runtime(root, "0.85.1")
+    run_yaml = tmp_path / "run.yaml"
+    run_yaml.write_text(yaml.safe_dump({
+        "name": "swe", "benchmark": "swebench-pro-v2", "version": "test",
+        "profile": str(profile_dir / "profile.yaml"), "split": "all", "env_file": None,
+    }))
+    cfg = load_run_config(run_yaml)
+
+    plan = plan_run(cfg, root, BENCHMARKS)
+    assert fetches == ["abc"]
+    assert plan.tasks == sorted(TASKS)
+    plan_run(cfg, root, BENCHMARKS)
+    assert fetches == ["abc"]  # cached
