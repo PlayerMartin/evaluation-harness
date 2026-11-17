@@ -252,3 +252,37 @@ def test_resume_rejects_a_different_benchmark_or_version(tmp_path, profile_dir, 
     other = load_run_config(write_run(tmp_path, profile_dir, **override))
     with pytest.raises(RunError, match="can't resume"):
         plan_run(other, ws, benchmarks, resume_run_id=plan.run_id)
+
+
+def test_profile_limits_and_thinking_budget_reach_the_agent(tmp_path, profile_dir, ws, benchmarks):
+    profile = profile_dir / "profile.yaml"
+    extra = "context_window: 1000\nmax_tokens: 500\nthinking_budget: true\nthinking:"
+    profile.write_text(profile.read_text().replace("thinking:", extra))
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    harbor = FakeHarbor()
+    execute(plan_run(cfg, ws, benchmarks), cfg, harbor=harbor, image_cache=RecordingCache(), log=lambda _: None)
+
+    kwargs = harbor.calls[0]["agents"][0]["kwargs"]
+    assert (kwargs["context_window"], kwargs["max_tokens"], kwargs["thinking_budget"]) == (1000, 500, True)
+
+
+def test_without_profile_limits_the_agent_gets_none(tmp_path, profile_dir, ws, benchmarks):
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    harbor = FakeHarbor()
+    execute(plan_run(cfg, ws, benchmarks), cfg, harbor=harbor, image_cache=RecordingCache(), log=lambda _: None)
+    assert not {"context_window", "max_tokens", "thinking_budget"} & harbor.calls[0]["agents"][0]["kwargs"].keys()
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_quiet_postprocess_waits_for_prefetches(tmp_path, profile_dir, ws, benchmarks, monkeypatch, quiet):
+    from fake_benchmark import FakeBenchmark
+
+    cache = RecordingCache()
+    monkeypatch.setattr(FakeBenchmark, "quiet_postprocess", quiet)
+    monkeypatch.setattr(FakeBenchmark, "postprocess", lambda self, ctx: cache.events.append(("postprocess",)))
+    cfg = load_run_config(write_run(tmp_path, profile_dir))
+    plan = plan_run(cfg, ws, benchmarks)
+    execute(plan, cfg, harbor=FakeHarbor(), image_cache=cache, log=lambda _: None)
+    first = cache.events[: cache.events.index(("postprocess",))]
+    upcoming = sorted(f"img/{t}" for t in plan.chunks[1])
+    assert (("wait", upcoming) in first) == quiet

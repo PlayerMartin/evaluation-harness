@@ -116,6 +116,10 @@ def summarize(records: list[TrialRecord]) -> dict[str, Any]:
     for r in ok:
         if r.primary is not None:
             per_task[r.task_name].append(r.primary)
+    values: dict[str, list[float]] = defaultdict(list)
+    for r in ok:
+        for key, value in r.metrics.items():
+            values[key].append(value)
     errors: dict[str, int] = defaultdict(int)
     for r in records:
         if r.status == "error":
@@ -131,6 +135,8 @@ def summarize(records: list[TrialRecord]) -> dict[str, Any]:
         "mean_primary": statistics.fmean(scored) if scored else None,
         "mean_primary_missing_as_0": sum(scored) / len(records) if records else None,
         # pass@k for binary rewards: share of all tasks solved in at least one attempt
+        # Each metric over the ok trials that report it; a metric a trial leaves out isn't counted as 0.
+        "metric_means": {k: statistics.fmean(v) for k, v in sorted(values.items())},
         "any_attempt_solved": (
             sum(1 for v in per_task.values() if v and max(v) >= 1.0) / len(per_task) if per_task else None
         ),

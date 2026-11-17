@@ -126,6 +126,19 @@ class AgentProfile(BaseModel):
     )
     pi_version: str | None = None
     thinking: ThinkingLevel | None = None
+    thinking_budget: bool = Field(
+        default=False,
+        description="The endpoint honours vLLM's thinking_token_budget request field. Pi then caps each reply's "
+        "thinking at its budget for the thinking level (16384 for high/xhigh/max), and the model has to answer",
+    )
+    context_window: int | None = Field(
+        default=None, gt=0, description="Custom endpoint's context window; Pi assumes 128k (scripts/probe_endpoint.py)"
+    )
+    max_tokens: int | None = Field(
+        default=None,
+        gt=0,
+        description="Custom endpoint's output limit, thinking included; Pi assumes 16384 (scripts/probe_endpoint.py)",
+    )
     max_turns: int | None = Field(default=None, ge=1)
     prompt_template: Path | None = None
     skills: list[Path] = Field(default_factory=list)
@@ -147,6 +160,13 @@ class AgentProfile(BaseModel):
         if value is True:
             raise ValueError("thinking must be a level such as 'off' or 'medium', not true")
         return value
+
+    @model_validator(mode="after")
+    def _budget_needs_thinking(self) -> AgentProfile:
+        # Pi sends the budget only alongside a thinking level, so without one the cap would silently do nothing.
+        if self.thinking_budget and self.thinking in (None, "off"):
+            raise ValueError("thinking_budget needs a thinking level other than off")
+        return self
 
     @field_validator("pi_version")
     @classmethod

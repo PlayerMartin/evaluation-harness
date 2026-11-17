@@ -32,11 +32,14 @@ def agent_config(profile: AgentProfile, import_path: str) -> dict[str, Any]:
     kwargs = {
         "version": profile.pi_version,
         "reasoning_effort": profile.thinking,
+        "thinking_budget": profile.thinking_budget or None,
         "max_turns": profile.max_turns,
         "model_api": profile.model_api,
         "prompt_template_path": str(profile.prompt_template) if profile.prompt_template else None,
         "extensions": extension_payloads(profile) or None,
         "extra_args": profile.extra_args or None,
+        "context_window": profile.context_window,
+        "max_tokens": profile.max_tokens,
     }
     config = {
         "import_path": import_path,

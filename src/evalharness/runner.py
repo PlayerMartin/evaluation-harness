@@ -199,6 +199,11 @@ def execute(
                 cache.wait(images([chunk]))
                 cache.prefetch(images(upcoming))
             harbor(config_path, env)
+            if cache and plan.benchmark.quiet_postprocess:
+                try:
+                    cache.wait(images(upcoming))
+                except EvalHarnessError as exc:
+                    log(f"warning: prefetch failed, retried with the next chunk: {exc}")
             plan.benchmark.postprocess(
                 ChunkContext(
                     run_dir=plan.run_dir,
@@ -208,6 +213,7 @@ def execute(
                     harbor=harbor,
                     n_concurrent=cfg.n_concurrent,
                     harbor_overrides=cfg.harbor,
+                    log=log,
                 )
             )
             write_chunk_records(plan.run_dir, job_name, collect_job(job_dir, plan.benchmark))

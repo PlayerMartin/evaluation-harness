@@ -116,6 +116,13 @@ def test_unquoted_thinking_off(tmp_path):
     assert load_profile(tmp_path / "p.yaml").thinking == "off"
 
 
+@pytest.mark.parametrize("thinking", ["", "thinking: off\n"])
+def test_thinking_budget_needs_a_thinking_level(tmp_path, thinking):
+    (tmp_path / "p.yaml").write_text(f"name: a\nmodel: p/m\nthinking_budget: true\n{thinking}")
+    with pytest.raises(ValueError, match="thinking_budget needs a thinking level"):
+        load_profile(tmp_path / "p.yaml")
+
+
 @pytest.mark.parametrize("version", ["latest", "../x", "1.5/2"])
 def test_pi_version_must_be_exact(tmp_path, version):
     (tmp_path / "p.yaml").write_text(f"name: a\nmodel: p/m\npi_version: '{version}'\n")

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import shlex
 from pathlib import Path, PurePosixPath
 from typing import override
 
-from harbor.agents.installed.pi import Pi, PiOptions
+from harbor.agents.installed.pi import _CUSTOM_PROVIDER, Pi, PiOptions
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 from pydantic import BaseModel, ConfigDict, Field
@@ -43,6 +44,9 @@ class ExtensionPayload(BaseModel):
 class ConfiguredPiOptions(PiOptions):
     extensions: list[ExtensionPayload] = Field(default_factory=list)
     extra_args: list[str] = Field(default_factory=list)
+    context_window: int | None = Field(default=None, gt=0)
+    max_tokens: int | None = Field(default=None, gt=0)
+    thinking_budget: bool = False
 
 
 class ConfiguredPi(Pi):
@@ -87,11 +91,67 @@ class ConfiguredPi(Pi):
         self.logger.info(f"Pi extensions: {entries}")
 
     @override
+    def _build_custom_models_json(self, access, model_id):
+        # Pi would otherwise assume a 128k context and 16384 output tokens, which a reasoning model can spend on thinking alone.
+        models_json = super()._build_custom_models_json(access, model_id)
+        if models_json is not None:
+            limits = {"contextWindow": self.options.context_window, "maxTokens": self.options.max_tokens}
+            for model in models_json["providers"][_CUSTOM_PROVIDER]["models"]:
+                model |= {k: v for k, v in limits.items() if v is not None}
+                if self.options.thinking_budget:
+                    # Tells Pi the endpoint's name for the thinking cap (vLLM's). Without it a reply that thinks
+                    # through all of maxTokens ends with no tool call, and Pi ends the run.
+                    model["compat"] = {"thinkingTokenBudgetField": "thinking_token_budget"}
+        return models_json
+
+    @override
+    def populate_context_post_run(self, context: AgentContext) -> None:
+        super().populate_context_post_run(context)
+        # Runs inside Harbor after the agent finishes, so these errors land in the trial's trial.log and the job log.
+        stops = output_limit_stops(self.logs_dir / "pi" / "sessions")
+        for stop in stops:
+            self.logger.error(f"Pi reply cut off by the output token limit: {stop}")
+        if stops:
+            context.metadata = (context.metadata or {}) | {"output_limit_stops": len(stops)}
+
+    @override
     def build_cli_flags(self) -> str:
         parts = [super().build_cli_flags()]
         parts += [f"--extension {shlex.quote(p)}" for p in self._extension_entries]
         parts += [shlex.quote(a) for a in self.options.extra_args]
         return " ".join(p for p in parts if p)
+
+
+def output_limit_stops(session_dir: Path) -> list[str]:
+    """One description per assistant reply in the latest Pi session that ended with stopReason "length"."""
+    sessions = sorted(session_dir.glob("*.jsonl"), key=lambda p: (p.stat().st_mtime_ns, p.name))
+    if not sessions:
+        return []
+    replies = []
+    for line in sessions[-1].read_text(errors="replace").splitlines():
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        message = entry.get("message") if isinstance(entry, dict) else None
+        if isinstance(message, dict) and message.get("role") == "assistant":
+            replies.append(message)
+
+    stops = []
+    for index, reply in enumerate(replies, start=1):
+        if reply.get("stopReason") != "length":
+            continue
+        kinds = {block.get("type") for block in reply.get("content") or [] if isinstance(block, dict)}
+        tokens = (reply.get("usage") or {}).get("output")
+        if "toolCall" in kinds:
+            outcome = "its tool calls were failed and the run continued"
+        elif index == len(replies):
+            outcome = "no tool call, so Pi ended the run here"
+        else:
+            outcome = "no tool call"
+        content = "thinking only" if kinds <= {"thinking"} else "+".join(sorted(k for k in kinds if k))
+        stops.append(f"reply {index}/{len(replies)}, {tokens} output tokens ({content}); {outcome}")
+    return stops
 
 
 PATCH_CAPTURING_PI = "evalharness.agents.pi:PatchCapturingPi"
@@ -102,11 +162,12 @@ PATCH_FILE = "model.patch"
 # model.patch.log, so an empty patch from a failed capture can be told apart from a real empty one.
 GIT = "git -c safe.directory='*'"
 CAPTURE_LOG = f"/logs/agent/{PATCH_FILE}.log"
+REPO_CANDIDATES = "/app /testbed /repos/*"  # /repos/<lib>: SWE-Opt images
 CAPTURE_COMMAND = (
-    "mkdir -p /logs/agent; "
-    f"repo=$({GIT} -C /app rev-parse --show-toplevel 2>/dev/null"
-    f" || {GIT} -C /testbed rev-parse --show-toplevel 2>/dev/null) "
-    f"|| {{ echo 'no git repo in /app or /testbed' > {CAPTURE_LOG}; exit 1; }}; "
+    "mkdir -p /logs/agent; repo=; "
+    f"for d in {REPO_CANDIDATES}; do "
+    f'repo=$({GIT} -C "$d" rev-parse --show-toplevel 2>/dev/null) && break; done; '
+    f'[ -n "$repo" ] || {{ echo "no git repo in {REPO_CANDIDATES}" > {CAPTURE_LOG}; exit 1; }}; '
     f'cd "$repo" || exit 1; '
     f"{{ {GIT} add -A && {GIT} diff --cached --binary > /logs/agent/{PATCH_FILE}; status=$?; "
     f"{GIT} reset -q; }} 2> {CAPTURE_LOG}; "

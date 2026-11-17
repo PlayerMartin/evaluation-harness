@@ -46,6 +46,7 @@ class ChunkContext:
     harbor: Callable[[Path, dict[str, str]], None]  # for postprocess steps that start their own Harbor job
     n_concurrent: int = 1
     harbor_overrides: dict[str, Any] = field(default_factory=dict)  # the run config's `harbor:`
+    log: Callable[[str], None] = print
 
 
 class Benchmark(ABC):
@@ -57,6 +58,8 @@ class Benchmark(ABC):
     # "locked": the agent gets no general internet access (only the model API).
     agent_network: ClassVar[Literal["open", "locked"]] = "open"
     agent_import_path: ClassVar[str] = CONFIGURED_PI
+    # True: no image pulls may run during postprocess (it measures performance).
+    quiet_postprocess: ClassVar[bool] = False
 
     @abstractmethod
     def prepare(self, ctx: PrepareContext) -> PreparedDataset:

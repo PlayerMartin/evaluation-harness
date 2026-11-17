@@ -1,4 +1,5 @@
 import asyncio
+import json
 import shutil
 from types import SimpleNamespace
 
@@ -9,6 +10,7 @@ from evalharness.agents.pi import (
     REMOTE_EXT_ROOT,
     RUNTIME_SETUP,
     ConfiguredPi,
+    output_limit_stops,
 )
 from evalharness.harbor import extension_payloads
 from evalharness.profile import load_profile
@@ -116,3 +118,55 @@ def test_patch_capture_reports_git_failures():
     assert "safe.directory" in CAPTURE_COMMAND
     assert "model.patch.log" in CAPTURE_COMMAND
     assert 'cd "$repo" || exit 1' in CAPTURE_COMMAND
+
+
+def models_json(tmp_path, monkeypatch, **options):
+    monkeypatch.setenv("CUSTOM_KEY", "sk-test")
+    agent = ConfiguredPi(
+        logs_dir=tmp_path / "logs",
+        model_name="openai/glm",
+        base_url="https://llm.example/v1",
+        model_api_key_name="CUSTOM_KEY",
+        model_api="openai-completions",
+        **options,
+    )
+    return agent._build_custom_models_json(agent.model_connection, "glm")
+
+
+def test_endpoint_limits_reach_pis_model_definition(tmp_path, monkeypatch):
+    models = models_json(tmp_path, monkeypatch, context_window=1048576, max_tokens=65536)
+    (model,) = models["providers"]["harbor-endpoint"]["models"]
+    assert model == {"id": "glm", "contextWindow": 1048576, "maxTokens": 65536}
+
+
+def test_thinking_budget_names_vllms_field_for_pi(tmp_path, monkeypatch):
+    models = models_json(tmp_path, monkeypatch, reasoning_effort="max", thinking_budget=True)
+    (model,) = models["providers"]["harbor-endpoint"]["models"]
+    assert model["compat"] == {"thinkingTokenBudgetField": "thinking_token_budget"}
+    assert model["reasoning"] is True
+
+
+def test_without_limits_pi_keeps_its_defaults(tmp_path, monkeypatch):
+    models = models_json(tmp_path, monkeypatch)
+    assert models["providers"]["harbor-endpoint"]["models"] == [{"id": "glm"}]
+
+
+def test_output_limit_stops_describe_each_cut_off_reply(tmp_path):
+    def reply(stop, *blocks, output=10):
+        content = [{"type": b} for b in blocks]
+        return {"type": "message", "message": {"role": "assistant", "stopReason": stop, "content": content, "usage": {"output": output}}}
+
+    lines = [
+        {"type": "session"},
+        {"type": "message", "message": {"role": "user", "content": "task"}},
+        reply("length", "thinking", "toolCall", output=500),
+        reply("toolUse", "toolCall"),
+        reply("length", "thinking", output=16384),
+    ]
+    (tmp_path / "s.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\nnot json\n")
+
+    assert output_limit_stops(tmp_path) == [
+        "reply 1/3, 500 output tokens (thinking+toolCall); its tool calls were failed and the run continued",
+        "reply 3/3, 16384 output tokens (thinking only); no tool call, so Pi ended the run here",
+    ]
+    assert output_limit_stops(tmp_path / "missing") == []
