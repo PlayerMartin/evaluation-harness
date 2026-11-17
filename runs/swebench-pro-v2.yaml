@@ -8,7 +8,7 @@ profile: ../profiles/cerit.yaml
 split: dev
 subset: { size: 10, seed: 0 }
 repeats: 5
-n_concurrent: 6
+n_concurrent: 4
 chunk_size: 10
 env_file: ../.env
 image_cache: docker # images are several GB each; pull per chunk, remove after
