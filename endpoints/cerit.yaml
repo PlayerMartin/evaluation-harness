@@ -1,0 +1,26 @@
+# e-infra (cerit) LLM endpoint. Facts about the server, shared by every agent that uses it.
+base_url: https://llm.ai.e-infra.cz/v1
+api: openai-completions
+api_key_env: E_INFRA_API_TOKEN
+# The key allows 3 parallel requests; agent runs and the judge share it, so don't run both at once.
+max_concurrency: 3
+
+models:
+  glm-5.3-flash:
+    # From the endpoint (python scripts/probe_endpoint.py). Pi assumes 128k / 16384 otherwise.
+    context_window: 1048576
+    # e-infra's proxy sets max_tokens: 64000 on forwarded requests (not verified as the hard cap). Without it Pi
+    # sends its own 16384, leaving little room for the answer after thinking.
+    max_tokens: 64000
+    reasoning: true
+    # vLLM honours thinking_token_budget: when a reply hits the cap for its thinking level, vLLM ends the thinking
+    # and the model has to answer or call a tool. Without it, a reply that thinks through all of max_tokens has no
+    # tool call, and Pi ends the run.
+    thinking_budget_field: thinking_token_budget
+  deepseek-v4.1-flash:
+    context_window: 1048576
+    max_tokens: 64000
+    reasoning: true
+    thinking_budget_field: thinking_token_budget
+  kimi-k3.1-pro:
+    reasoning: true

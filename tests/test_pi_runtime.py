@@ -2,9 +2,11 @@ import json
 
 import pytest
 
+from evalharness import pi_runtime
 from evalharness.pi_runtime import (
     NODE_VERSION,
     PiRuntimeError,
+    ensure_runtime,
     mount,
     pi_package,
     require_runtime,
@@ -13,8 +15,6 @@ from evalharness.pi_runtime import (
 
 
 def test_require_runtime(tmp_path):
-    with pytest.raises(PiRuntimeError, match="must pin pi_version"):
-        require_runtime(tmp_path, None)
     with pytest.raises(PiRuntimeError, match="evalharness runtime build 1.5.2"):
         require_runtime(tmp_path, "1.5.2")
     path = runtime_dir(tmp_path, "1.5.2")
@@ -37,11 +37,14 @@ def test_pinned_node_is_22():
 
 def test_mount_is_read_only_at_fixed_target(tmp_path):
     assert mount(tmp_path) == {
-        "type": "bind", "source": str(tmp_path.resolve()), "target": "/opt/pi-runtime", "read_only": True,
+        "type": "bind",
+        "source": str(tmp_path.resolve()),
+        "target": "/opt/pi-runtime",
+        "read_only": True,
     }
 
 
-def test_pi_package_follows_harbor_rename():
+def test_pi_package_follows_the_npm_rename():
     assert pi_package("0.70.0") == "@mariozechner/pi-coding-agent"
     assert pi_package("1.5.2") == "@earendil-works/pi-coding-agent"
 
@@ -52,3 +55,14 @@ def test_invalid_versions_are_rejected(tmp_path, version):
         runtime_dir(tmp_path, version)
     with pytest.raises(PiRuntimeError):
         pi_package("latest")
+
+
+def test_ensure_runtime_builds_only_when_needed(tmp_path, monkeypatch):
+    built = []
+    monkeypatch.setattr(pi_runtime, "build_runtime", lambda root, v, force, log: built.append((v, force)) or "new")
+    assert ensure_runtime(tmp_path, "1.5.2", log=lambda _: None) == "new"
+    assert built == [("1.5.2", True)]
+    path = runtime_dir(tmp_path, "1.5.2")
+    path.mkdir(parents=True)
+    (path / "runtime.json").write_text(json.dumps({"pi_version": "1.5.2", "node_version": NODE_VERSION}))
+    assert ensure_runtime(tmp_path, "1.5.2", log=lambda _: None) == path and len(built) == 1

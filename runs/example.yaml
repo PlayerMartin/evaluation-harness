@@ -1,12 +1,12 @@
-# Run config:  evalharness run runs/example.yaml [--dry-run]
+# Run file:  evalharness run runs/example.yaml [--dry-run]
 name: example
-benchmark: CHANGE_ME # see: evalharness benchmarks list
-profile: ../profiles/example.yaml
-split: dev # dev | eval | all
-subset: { size: 20, seed: 42 }
-repeats: 1
-n_concurrent: 3
-chunk_size: 10 # tasks per Harbor job
+benchmark: CHANGE_ME              # swebench-pro-v2 | swe-opt | terminal-bench
+filter: null                      # a task tag (e.g. hard51); null = the benchmark's default; all = no filter
+tasks: {split: dev, sample: 20, seed: 42}   # split: dev | eval | all; or names: [task, ...]
+agent: ../agents/glm-flash-high.yaml
+agent_overrides: {}               # merged into the agent file, e.g. {max_turns: 50}
+attempts: 1
+concurrency: 3                    # default and maximum: the endpoint's max_concurrency
+prefetch: 1                       # task images pulled ahead
+harbor: {}                        # extra Harbor TrialConfig layer, e.g. {timeout_multiplier: 0.5}
 env_file: ../.env
-image_cache: none # none | docker
-harbor: {} # partial Harbor JobConfig, merged last

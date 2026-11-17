@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Print what an endpoint reports about the model in a profile.
+"""Print what an endpoint reports about an agent's model, to fill in the endpoint file's model limits.
 
-Usage: uv run --with pyyaml --with python-dotenv python scripts/probe_endpoint.py [profile.yaml]
+Usage: uv run python scripts/probe_endpoint.py [agents/glm-flash-high.yaml]
 """
 
 import json
@@ -11,11 +11,14 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import yaml
 from dotenv import load_dotenv
 
+from evalharness.config import load_agent
+
 # A task the model thinks about for long, so a reasoning count at BUDGET means the endpoint cut it there.
-LONG_PROMPT = "Find all integer solutions (x, y) with |x|, |y| <= 50 of x^3 - 3xy^2 + y^3 = 37. Reply with just the list."
+LONG_PROMPT = (
+    "Find all integer solutions (x, y) with |x|, |y| <= 50 of x^3 - 3xy^2 + y^3 = 37. Reply with just the list."
+)
 BUDGET = 300
 
 
@@ -43,11 +46,12 @@ def find(listing, model_ids):
 
 
 def main():
-    profile = yaml.safe_load(Path(sys.argv[1] if len(sys.argv) > 1 else "profiles/cerit.yaml").read_text())
+    agent = load_agent(Path(sys.argv[1] if len(sys.argv) > 1 else "agents/glm-flash-high.yaml"))
+    endpoint = agent.endpoint_config
     load_dotenv()
-    key = os.environ.get(profile["api_key_env"]) or sys.exit(f"{profile['api_key_env']} is not set (env or .env)")
-    base_url, model = profile["base_url"], profile["model"].split("/", 1)[-1]
-    ids = {model, profile["model"]}
+    key = os.environ.get(endpoint.api_key_env) or sys.exit(f"{endpoint.api_key_env} is not set (env or .env)")
+    base_url, model = endpoint.base_url, agent.model
+    ids = {model, f"openai/{model}"}
 
     info = find(get(base_url, key, "/model/info"), ids) or {}
     listed = find(get(base_url, key, "/models"), ids) or {}

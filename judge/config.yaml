@@ -1,7 +1,7 @@
 # Judge config. Relative paths are relative to this file.
 # Usage:  uv run python judge/judge.py runs/<run_id> [--config judge/config.yaml]
 
-profile: cerit-judge.yaml
+agent: ../agents/kimi-judge.yaml
 n_concurrent: 3
 env_file: ../.env
 

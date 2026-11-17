@@ -15,11 +15,6 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from harbor.agents.installed.pi import (
-    _CURRENT_PI_PACKAGE,
-    _LEGACY_PI_PACKAGE,
-    _PI_PACKAGE_RENAME_VERSION,
-)
 from packaging.version import InvalidVersion, Version
 
 from evalharness import EvalHarnessError
@@ -29,6 +24,10 @@ MANIFEST = "runtime.json"
 NODE_VERSION = "v22.23.5"
 NODE_DIST = "https://nodejs.org/dist"
 VARIANTS = {"glibc": "linux-x64", "musl": "linux-x64-musl"}
+# Pi's npm package was renamed at 0.74.0.
+PI_PACKAGE = "@earendil-works/pi-coding-agent"
+LEGACY_PI_PACKAGE = "@mariozechner/pi-coding-agent"
+PI_PACKAGE_RENAME_VERSION = Version("0.74.0")
 
 
 class PiRuntimeError(EvalHarnessError):
@@ -54,9 +53,7 @@ def built_runtimes(root: Path) -> list[Path]:
     return sorted(p.parent for p in (root / ".cache" / "pi-runtime").glob(f"*/{MANIFEST}"))
 
 
-def require_runtime(root: Path, pi_version: str | None) -> Path:
-    if not pi_version:
-        raise PiRuntimeError("The profile must pin pi_version (the Pi runtime is built per version)")
+def require_runtime(root: Path, pi_version: str) -> Path:
     path = runtime_dir(root, pi_version)
     if not (path / MANIFEST).is_file():
         raise PiRuntimeError(
@@ -69,6 +66,15 @@ def require_runtime(root: Path, pi_version: str | None) -> Path:
             f"Rebuild it with: evalharness runtime build {pi_version} --force"
         )
     return path
+
+
+def ensure_runtime(root: Path, pi_version: str, log=print) -> Path:
+    """The built runtime for ``pi_version``; builds it (Node + Pi, a few minutes) when missing or outdated."""
+    try:
+        return require_runtime(root, pi_version)
+    except PiRuntimeError as exc:
+        log(f"{exc}; building it")
+        return build_runtime(root, pi_version, force=True, log=log)
 
 
 def read_manifest(path: Path) -> dict[str, Any]:
@@ -86,7 +92,7 @@ def mount(path: Path) -> dict[str, Any]:
 
 def pi_package(pi_version: str) -> str:
     version = Version(check_version(pi_version))
-    return _LEGACY_PI_PACKAGE if version < _PI_PACKAGE_RENAME_VERSION else _CURRENT_PI_PACKAGE
+    return LEGACY_PI_PACKAGE if version < PI_PACKAGE_RENAME_VERSION else PI_PACKAGE
 
 
 def build_runtime(root: Path, pi_version: str, *, force: bool = False, log=print) -> Path:

@@ -6,7 +6,7 @@ from evalharness.splits import (
     create_split,
     load_split,
     save_split,
-    subset,
+    split_path,
 )
 
 TASKS = [f"t{i:03d}" for i in range(100)]
@@ -35,10 +35,9 @@ def test_split_is_never_overwritten_silently(tmp_path):
     assert load_split(tmp_path, "b", "1") == split
 
 
-def test_subset_is_deterministic():
-    assert subset(TASKS, 10, seed=1) == subset(list(reversed(TASKS)), 10, seed=1)
-    assert subset(TASKS, 10, seed=1) != subset(TASKS, 10, seed=2)
-    assert subset(TASKS, 500, seed=1) == TASKS
+def test_split_is_keyed_by_benchmark_and_pin(tmp_path):
+    assert split_path(tmp_path, "b", "abc123") == tmp_path / "b@abc123" / "split.json"
+    assert create_split("b", "abc123", TASKS, 0.2, seed=0).pin == "abc123"
 
 
 def test_split_mismatch_is_reported():

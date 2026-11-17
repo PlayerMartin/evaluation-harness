@@ -1,15 +1,10 @@
-# Terminal-Bench 4.1 (CPU-only, 63 tasks):  evalharness run runs/terminal-bench.yaml [--dry-run]
-# Tasks are downloaded from the Harbor registry on the first run. Upstream agent timeout is 8 h per task;
+# Terminal-Bench 4.1 (CPU-only by default, 63 tasks):  evalharness run runs/terminal-bench.yaml [--dry-run]
+# Tasks are downloaded from the Harbor registry on first use. Upstream agent timeout is 8 h per task;
 # to shorten it, set e.g. `harbor: { timeout_multiplier: 0.25 }`.
 name: terminal-bench
 benchmark: terminal-bench
-version: 4.1.0-cpu
-profile: ../profiles/cerit.yaml
-split: dev
-subset: { size: 5, seed: 0 }
-repeats: 1
-n_concurrent: 3
-chunk_size: 10
+tasks: {split: dev, sample: 5, seed: 0}
+agent: ../agents/glm-flash-high.yaml
+attempts: 1
+concurrency: 3
 env_file: ../.env
-image_cache: docker # prebuilt images pinned by digest; pull per chunk, remove after
-harbor: {}

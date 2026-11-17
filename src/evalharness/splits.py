@@ -1,8 +1,7 @@
-"""Fixed dev/eval splits and seeded subsets."""
+"""Fixed dev/eval splits over a benchmark's whole task set (benchmark@pin); filters apply after the split."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import random
@@ -10,11 +9,9 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
 
 from evalharness import EvalHarnessError
-
-SplitName = Literal["dev", "eval", "all"]
+from evalharness.config import SplitName
 
 
 class SplitError(EvalHarnessError):
@@ -24,12 +21,11 @@ class SplitError(EvalHarnessError):
 @dataclass(frozen=True)
 class Split:
     benchmark: str
-    version: str
+    pin: str
     seed: int
     dev_fraction: float
     dev: list[str]
     eval: list[str]
-    task_set_sha: str
     created_at: str
     stratified: bool = False
 
@@ -41,13 +37,9 @@ class Split:
         return sorted([*self.dev, *self.eval])
 
 
-def task_set_sha(task_names: list[str]) -> str:
-    return hashlib.sha256("\n".join(sorted(task_names)).encode()).hexdigest()[:16]
-
-
 def create_split(
     benchmark: str,
-    version: str,
+    pin: str,
     task_names: list[str],
     dev_fraction: float,
     seed: int,
@@ -74,12 +66,11 @@ def create_split(
         )
     return Split(
         benchmark=benchmark,
-        version=version,
+        pin=pin,
         seed=seed,
         dev_fraction=dev_fraction,
         dev=sorted(dev_set),
         eval=sorted(n for n in task_names if n not in dev_set),
-        task_set_sha=task_set_sha(task_names),
         created_at=datetime.now(UTC).isoformat(timespec="seconds"),
         stratified=bool(groups),
     )
@@ -96,12 +87,12 @@ def _dev_quotas(sizes: dict[str, int], fraction: float, rng: random.Random) -> d
     return quotas
 
 
-def split_path(manifests_dir: Path, benchmark: str, version: str) -> Path:
-    return manifests_dir / benchmark / version / "split.json"
+def split_path(manifests_dir: Path, benchmark: str, pin: str) -> Path:
+    return manifests_dir / f"{benchmark}@{pin}" / "split.json"
 
 
 def save_split(split: Split, manifests_dir: Path, force: bool = False) -> Path:
-    path = split_path(manifests_dir, split.benchmark, split.version)
+    path = split_path(manifests_dir, split.benchmark, split.pin)
     if path.exists() and not force:
         raise SplitError(f"Split already exists: {path} (splits must stay fixed; use --force to replace)")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -109,27 +100,19 @@ def save_split(split: Split, manifests_dir: Path, force: bool = False) -> Path:
     return path
 
 
-def load_split(manifests_dir: Path, benchmark: str, version: str) -> Split:
-    path = split_path(manifests_dir, benchmark, version)
+def load_split(manifests_dir: Path, benchmark: str, pin: str) -> Split:
+    path = split_path(manifests_dir, benchmark, pin)
     if not path.exists():
-        raise SplitError(f"No split for {benchmark}@{version}. Create one: evalharness split create {benchmark}")
+        raise SplitError(f"No split for {benchmark}@{pin}. Create one: evalharness split create {benchmark}")
     return Split(**json.loads(path.read_text(encoding="utf-8")))
-
-
-def subset(task_names: list[str], size: int, seed: int) -> list[str]:
-    """Deterministic random subset; the same inputs always give the same tasks."""
-    pool = sorted(task_names)
-    if size >= len(pool):
-        return pool
-    return sorted(random.Random(seed).sample(pool, size))
 
 
 def check_split_matches(split: Split, task_names: list[str]) -> str | None:
     """Warn when the prepared tasks differ from the ones the split was made from."""
-    if split.task_set_sha == task_set_sha(task_names):
-        return None
     known = set(split.dev) | set(split.eval)
     current = set(task_names)
+    if known == current:
+        return None
     return (
         f"Prepared tasks differ from the split ({len(current - known)} new, "
         f"{len(known - current)} missing). New tasks are not in any split."

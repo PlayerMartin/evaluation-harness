@@ -1,0 +1,7 @@
+# GLM 5.3 Flash on cerit at the model's best effort.
+endpoint: ../endpoints/cerit.yaml
+model: glm-5.3-flash
+pi_version: 1.5.2
+thinking: max
+max_turns: 150
+extensions: []

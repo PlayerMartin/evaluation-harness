@@ -25,8 +25,8 @@ def test_logs_pull_progress():
     cache.wait([IMG])
     cache.close()
     assert ["pull", IMG] in calls
-    assert logs[0] == "image pulling: instance_a"
-    assert logs[1].startswith("image pulled: instance_a (")
+    assert logs[0] == "image pulling: repo:instance_a"
+    assert logs[1].startswith("image pulled: repo:instance_a (")
 
 
 def test_logs_cached_image_without_pulling():
@@ -34,7 +34,7 @@ def test_logs_cached_image_without_pulling():
     cache.wait([IMG])
     cache.close()
     assert not any(c[0] == "pull" for c in calls)
-    assert logs == ["image cached: instance_a"]
+    assert logs == ["image cached: repo:instance_a"]
 
 
 def test_logs_failed_pull():
@@ -46,7 +46,7 @@ def test_logs_failed_pull():
     else:
         raise AssertionError("expected RuntimeError")
     cache.close()
-    assert logs[-1] == "image pull FAILED: instance_a"
+    assert logs[-1] == "image pull FAILED: repo:instance_a"
 
 
 def test_failed_pull_is_retried_on_the_next_wait():
@@ -72,3 +72,19 @@ def test_missing_docker_is_a_clear_error(monkeypatch):
     with pytest.raises(RuntimeError, match="docker not found"):
         cache.wait(["img:a"])
     cache.close()
+
+
+def test_release_removes_pulled_images_but_never_preexisting_ones():
+    cache, calls, _ = make(present={"img:mine"})
+    cache.wait(["img:mine", "img:pulled"])
+    cache.release(["img:mine", "img:pulled"])
+    cache.close()
+    removed = [c[2] for c in calls if c[:2] == ["image", "rm"]]
+    assert removed == ["img:pulled"]
+
+
+def test_digest_pinned_images_log_repo_and_tag():
+    cache, _, logs = make(present={"ghcr.io/swe-opt/pandas-1:baseline@sha256:abc"})
+    cache.wait(["ghcr.io/swe-opt/pandas-1:baseline@sha256:abc"])
+    cache.close()
+    assert logs == ["image cached: pandas-1:baseline"]

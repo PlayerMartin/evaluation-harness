@@ -1,17 +1,13 @@
 # SWE-Opt (102 performance tasks):  evalharness run runs/swe-opt.yaml [--dry-run]
 # Score = `improved_rate`, the paper's mean of the runtime / peak / twmu "improved" rates; `metric_means` in
 # summary.json has each rate and the improvement factors (`<m>_factor`). Upstream's prompt gives the agent 50
-# turns, so the profile must set `max_turns: 50`. Grading pins one CPU core (upstream cpuset "2") and runs one trial
-# at a time after each chunk; don't run the judge or another run on this host meanwhile.
+# turns, so max_turns must be 50. After all agents finish, every trial is graded alone by upstream's
+# run_evaluation on one pinned CPU core; don't run the judge or another run on this host meanwhile.
 name: swe-opt
 benchmark: swe-opt
-version: 1.0.0
-profile: ../profiles/cerit-swe-opt.yaml
-split: dev
-subset: { size: 5, seed: 0 }
-repeats: 1
-n_concurrent: 3
-chunk_size: 5
+tasks: {split: dev, sample: 5, seed: 0}
+agent: ../agents/glm-flash-max.yaml
+agent_overrides: {max_turns: 50}
+attempts: 1
+concurrency: 3
 env_file: ../.env
-image_cache: docker # baseline images are several GB; pull per chunk, remove after
-harbor: {}

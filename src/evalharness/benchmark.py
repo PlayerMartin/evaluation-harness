@@ -1,97 +1,49 @@
-"""The interface a benchmark implements; only ``prepare`` is required."""
+"""What a benchmark module provides: plain data and functions, no base class."""
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Literal
-
-from evalharness.agents.pi import CONFIGURED_PI
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from evalharness.profile import AgentProfile
-    from evalharness.results import TrialRecord
+    from harbor.models.task.config import TaskConfig
+
+    from evalharness.config import Agent
 
 
 @dataclass(frozen=True)
-class PrepareContext:
-    version: str
-    cache_dir: Path  # writable, specific to this benchmark + version
-    force: bool = False
-
-
-@dataclass(frozen=True)
-class PreparedDataset:
-    """A directory of Harbor tasks."""
-
-    task_names: list[str]
-    path: Path
-    # Optional grouping (e.g. repo or language) used to stratify dev/eval splits.
-    groups: dict[str, str] = field(default_factory=dict)
-
-    def harbor_dataset(self, task_names: list[str]) -> dict[str, Any]:
-        return {"task_names": list(task_names), "path": str(self.path)}
-
-
-@dataclass(frozen=True)
-class ChunkContext:
-    """Handed to ``postprocess`` after Harbor finished one chunk."""
+class GradeContext:
+    """Handed to a benchmark's ``grade`` after every trial of a run has finished."""
 
     run_dir: Path
-    job_dir: Path
-    prepared: PreparedDataset
+    cache_dir: Path  # the benchmark's .cache/tasks/<name>@<pin> directory
+    trials: list[dict[str, Any]]  # trials.jsonl rows
     env: dict[str, str]
-    harbor: Callable[[Path, dict[str, str]], None]  # for postprocess steps that start their own Harbor job
-    n_concurrent: int = 1
-    harbor_overrides: dict[str, Any] = field(default_factory=dict)  # the run config's `harbor:`
     log: Callable[[str], None] = print
 
 
-class Benchmark(ABC):
-    name: ClassVar[str]
-    description: ClassVar[str] = ""
-    default_version: ClassVar[str]
-    # Key in the metrics dict that summaries report. Harbor's default reward key is "reward".
-    primary_metric: ClassVar[str] = "reward"
-    # "locked": the agent gets no general internet access (only the model API).
-    agent_network: ClassVar[Literal["open", "locked"]] = "open"
-    agent_import_path: ClassVar[str] = CONFIGURED_PI
-    # True: no image pulls may run during postprocess (it measures performance).
-    quiet_postprocess: ClassVar[bool] = False
+@dataclass(frozen=True)
+class Benchmark:
+    name: str
+    description: str
+    pin: str  # the task set's identity: splits and the task cache are keyed by it
+    expected_tasks: int
+    # (work_dir, tasks_dir): write one Harbor task dir per task into tasks_dir; work_dir is scratch space that is kept.
+    materialize: Callable[[Path, Path], None]
+    group: Callable[[str, TaskConfig], str] = lambda name, config: ""  # stratifies the dev/eval split
+    tags: Callable[[str, TaskConfig, Path], list[str]] = lambda name, config, work_dir: []
+    default_filter: str | None = None  # a tag; runs keep only tasks with it unless they set another filter
+    expected_tags: dict[str, int] = field(default_factory=dict)
+    primary_metric: str = "reward"
+    validate_agent: Callable[[Agent], list[str]] = lambda agent: []
+    # Optional second phase over all trials (e.g. timing); returns grades.jsonl rows keyed by "trial".
+    grade: Callable[[GradeContext], list[dict[str, Any]]] | None = None
+    # (trials.jsonl row, grade row or None) -> named metrics. Default: the verifier's rewards.
+    score: Callable[[dict[str, Any], dict[str, Any] | None], dict[str, float]] | None = None
+    task_format: str = "1"  # bump when materialize/transform output changes, so cached tasks are rebuilt
 
-    @abstractmethod
-    def prepare(self, ctx: PrepareContext) -> PreparedDataset:
-        """Produce Harbor task dirs. Must be idempotent."""
-
-    def prepare_cached(self, root: Path, version: str, force: bool = False) -> PreparedDataset:
-        cache_dir = root / ".cache" / "datasets" / self.name / version
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        return self.prepare(PrepareContext(version=version, cache_dir=cache_dir, force=force))
-
-    def harbor_overrides(self) -> dict[str, Any]:
-        """Partial Harbor JobConfig deep-merged into every job (env type, timeouts, ...)."""
-        return {}
-
-    def validate_profile(self, profile: AgentProfile) -> list[str]:
-        """Return reasons why this profile can't run on this benchmark (empty = ok)."""
-        errors: list[str] = []
-        if self.agent_network == "locked":
-            errors += [
-                f"Extension {e.source!r} needs network access, but {self.name} locks the network"
-                for e in profile.extensions
-                if e.needs_network
-            ]
-        return errors
-
-    def task_images(self, prepared: PreparedDataset, task_names: list[str]) -> dict[str, str]:
-        """task name -> Docker image, used by the image cache to prefetch and evict."""
-        return {}
-
-    def postprocess(self, ctx: ChunkContext) -> None:
-        """Optional second phase after a chunk (e.g. re-grading patches in a clean container)."""
-
-    def metrics(self, record: TrialRecord) -> dict[str, float]:
-        """Turn one trial into named metrics. Default: Harbor's verifier rewards as-is."""
-        return dict(record.rewards)
+    @property
+    def cache_key(self) -> str:
+        return f"{self.name}@{self.pin}+{self.task_format}"

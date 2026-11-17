@@ -1,17 +1,17 @@
 from evalharness import EvalHarnessError
 from evalharness.benchmark import Benchmark
-from evalharness.benchmarks.swe_opt import SweOpt
-from evalharness.benchmarks.swebench_pro_v2 import SweBenchProV2
-from evalharness.benchmarks.terminal_bench import TerminalBench
+from evalharness.benchmarks import swe_opt, swebench_pro_v2, terminal_bench
 
-BENCHMARKS: dict[str, type[Benchmark]] = {b.name: b for b in [SweBenchProV2, SweOpt, TerminalBench]}
+BENCHMARKS: dict[str, Benchmark] = {
+    b.name: b for b in [swebench_pro_v2.BENCHMARK, swe_opt.BENCHMARK, terminal_bench.BENCHMARK]
+}
 
 
 class UnknownBenchmarkError(EvalHarnessError):
     pass
 
 
-def get_benchmark(name: str, benchmarks: dict[str, type[Benchmark]] = BENCHMARKS) -> Benchmark:
+def get_benchmark(name: str, benchmarks: dict[str, Benchmark] = BENCHMARKS) -> Benchmark:
     if name not in benchmarks:
         raise UnknownBenchmarkError(f"Unknown benchmark {name!r}. Known: {', '.join(sorted(benchmarks))}")
-    return benchmarks[name]()
+    return benchmarks[name]

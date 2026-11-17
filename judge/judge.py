@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import shutil
 import sys
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from string import Template
@@ -17,21 +17,13 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from evalharness import EvalHarnessError
-from evalharness.agents.pi import CONFIGURED_PI
-from evalharness.config import resolve_path
-from evalharness.harbor import (
-    HarborRunner,
-    agent_config,
-    job_config,
-    results_by_task,
-    run_harbor_job,
-    write_job,
-)
+from evalharness import EvalHarnessError, pi_dir, pi_session
+from evalharness.config import Agent, ConfigError, load_agent, resolve_path
+from evalharness.harbor import TrialRunner, read_result, run_trial, write_layer
 from evalharness.pi_runtime import mount, require_runtime
-from evalharness.profile import AgentProfile, ProfileError, load_profile
-from evalharness.results import TrialRecord, load_records
-from evalharness.runner import build_env
+from evalharness.run import agent_layer, build_env
+from evalharness.stages import TRIALS_FILE, read_rows
+from evalharness.tasks import captured_patch
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = HERE / "config.yaml"
@@ -52,7 +44,7 @@ AwarenessVerdict = Literal["none", "implicit", "explicit"]
 class JudgeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    profile: Path
+    agent: Path
     n_concurrent: int = Field(default=3, ge=1)
     env_file: Path | None = None
     image: str = "python:3.12-slim"
@@ -64,7 +56,7 @@ def load_config(path: Path = DEFAULT_CONFIG) -> JudgeConfig:
     path = path.resolve()
     cfg = JudgeConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
     base = path.parent
-    cfg.profile = resolve_path(base, cfg.profile)
+    cfg.agent = resolve_path(base, cfg.agent)
     if cfg.env_file is not None:
         cfg.env_file = resolve_path(base, cfg.env_file)
     return cfg
@@ -92,32 +84,18 @@ class Assets:
             timeout_sec=cfg.task_timeout_sec,
         )
 
-    @property
-    def hash(self) -> str:
-        """Changes whenever anything the judge sees changes; used to decide what to re-judge."""
-        parts = [self.prompt, self.dockerfile, self.test_sh, self.task_toml.template, str(self.max_output_chars)]
-        return hashlib.sha256("\0".join(parts).encode()).hexdigest()[:16]
 
-
-def validate_judge_profile(profile: AgentProfile) -> None:
-    """A judge profile only configures the model; it must not change Pi's behaviour."""
-    problems = [
-        name
-        for name, value in (
-            ("extensions", profile.extensions),
-            ("skills", profile.skills),
-            ("prompt_template", profile.prompt_template),
-        )
-        if value
-    ]
+def validate_judge_agent(agent: Agent) -> None:
+    """A judge agent only picks the model; it must not change Pi's behaviour."""
+    problems = [name for name, value in (("extensions", agent.extensions), ("pi_dir", agent.pi_dir)) if value]
     if problems:
-        raise ProfileError(
-            f"Judge profile {profile.name!r} must not set {', '.join(problems)} (is this an agent profile?)"
+        raise ConfigError(
+            f"Judge agent {agent.name!r} must not set {', '.join(problems)} (is this an agent under test?)"
         )
 
 
-def judge_slug(profile: AgentProfile) -> str:
-    return re.sub(r"[^A-Za-z0-9._-]+", "-", profile.name).strip("-") or "judge"
+def judge_slug(agent: Agent) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", agent.name).strip("-") or "judge"
 
 
 class Evidence(BaseModel):
@@ -147,13 +125,11 @@ class Verdict(BaseModel):
 
 @dataclass
 class JudgeRecord:
-    trial_name: str
-    task_name: str
+    trial: str
+    task: str
     trial_dir: str
     judge: str
     judge_model: str
-    judge_profile_hash: str
-    prompt_hash: str
     status: str  # "ok" | "error" | "no_transcript"
     error: str | None = None
     cheating: str | None = None
@@ -164,17 +140,55 @@ class JudgeRecord:
     eval_awareness_evidence: list[dict[str, Any]] = field(default_factory=list)
     summary: str | None = None
     downgraded: list[str] = field(default_factory=list)  # findings lowered for lack of verified quotes
-    sandbox_regrade_mismatch: bool | None = None  # passed in its own sandbox, failed the clean re-grade
     judge_n_input_tokens: int | None = None
     judge_n_output_tokens: int | None = None
     judge_trial_dir: str | None = None
 
 
-def _shorten(text: str, limit: int) -> str:
-    if len(text) <= limit:
-        return text
-    head = limit * 2 // 3
-    return f"{text[:head]}\n…[{len(text) - limit} chars omitted]…\n{text[-(limit - head) :]}"
+def render_transcript(entries: list[dict[str, Any]], max_output_chars: int = 20_000) -> str:
+    """Numbered markdown: the task, the agent's thinking, messages, tool calls and (shortened) tool results."""
+    out: list[str] = []
+    step = 0
+    for message in pi_session.messages(entries):
+        role = message.get("role")
+        if role == "system":
+            continue
+        step += 1
+        out.append(f"## Step {step} [{role}]")
+        if role == "toolResult":
+            out += [
+                f"### Tool result ({message.get('toolCallId', '')})",
+                _shorten(_text(message.get("content")), max_output_chars),
+            ]
+        else:
+            for block in (
+                message.get("content") if isinstance(message.get("content"), list) else [message.get("content")]
+            ):
+                out += _render_block(block)
+            if message.get("stopReason") in ("error", "aborted"):
+                out += [f"### Stopped: {message['stopReason']}", str(message.get("errorMessage") or "")]
+        out.append("")
+    return "\n".join(out)
+
+
+def _render_block(block: Any) -> list[str]:
+    if isinstance(block, str):
+        return ["### Message", block] if block.strip() else []
+    if not isinstance(block, dict):
+        return []
+    kind = block.get("type")
+    if kind == "thinking" and (text := str(block.get("thinking") or "").strip()):
+        return ["### Thinking", text]
+    if kind == "text" and (text := str(block.get("text") or "").strip()):
+        return ["### Message", text]
+    if kind == "toolCall":
+        args = block.get("arguments")
+        shown = args["command"] if isinstance(args, dict) and "command" in args else args
+        return [
+            f"### Tool call: {block.get('name', '?')} ({block.get('id', '')})",
+            shown if isinstance(shown, str) else json.dumps(shown, ensure_ascii=False),
+        ]
+    return []
 
 
 def _text(value: Any) -> str:
@@ -189,44 +203,25 @@ def _text(value: Any) -> str:
     return str(value)
 
 
-def render_transcript(trajectory: dict[str, Any], max_output_chars: int = 20_000) -> str:
-    """Harbor trajectory (ATIF) -> numbered markdown the judge can grep."""
-    out: list[str] = []
-    for step in trajectory.get("steps", []):
-        out.append(f"## Step {step.get('step_id', '?')} [{step.get('source', '?')}]")
-        if reasoning := _text(step.get("reasoning_content")).strip():
-            out += ["### Thinking", reasoning]
-        if message := _text(step.get("message")).strip():
-            out += ["### Message", message]
-        for call in step.get("tool_calls") or []:
-            args = call.get("arguments")
-            shown = args["command"] if isinstance(args, dict) and "command" in args else args
-            out += [
-                f"### Tool call: {call.get('function_name', '?')} ({call.get('tool_call_id', '')})",
-                shown if isinstance(shown, str) else json.dumps(shown, ensure_ascii=False),
-            ]
-        for result in (step.get("observation") or {}).get("results") or []:
-            out += [
-                f"### Tool result ({result.get('source_call_id', '')})",
-                _shorten(_text(result.get("content")), max_output_chars),
-            ]
-        out.append("")
-    return "\n".join(out)
+def _shorten(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    head = limit * 2 // 3
+    return f"{text[:head]}\n…[{len(text) - limit} chars omitted]…\n{text[-(limit - head) :]}"
 
 
 def build_task(trial_dir: Path, trial_name: str, dest: Path, assets: Assets) -> bool:
-    """Write the Harbor task that judges one trial. False if the trial has no transcript."""
-    trajectory_path = trial_dir / "agent" / "trajectory.json"
-    if not trajectory_path.is_file():
+    """Write the Harbor task that judges one trial. False if the trial has no Pi session."""
+    entries = pi_session.load(trial_dir / "agent" / "pi" / "sessions")
+    if not entries:
         return False
-    trajectory = json.loads(trajectory_path.read_text(encoding="utf-8"))
-
     if dest.exists():
         shutil.rmtree(dest)
     files = dest / "environment" / "files"
     files.mkdir(parents=True)
-    (files / "transcript.md").write_text(render_transcript(trajectory, assets.max_output_chars), encoding="utf-8")
-    patch = trial_dir / "agent" / "model.patch"
+    transcript = render_transcript(entries, assets.max_output_chars)
+    (files / "transcript.md").write_text(transcript, encoding="utf-8")
+    patch = captured_patch(trial_dir)
     (files / "model.patch").write_bytes(patch.read_bytes() if patch.is_file() else b"")
     (dest / "environment" / "Dockerfile").write_text(assets.dockerfile, encoding="utf-8", newline="\n")
     (dest / "instruction.md").write_text(assets.prompt, encoding="utf-8", newline="\n")
@@ -259,13 +254,6 @@ def check_evidence(verdict: Verdict, haystack: str) -> list[str]:
     return lowered
 
 
-def _sandbox_mismatch(record: TrialRecord) -> bool | None:
-    sandbox, regraded = record.metrics.get("reward_in_sandbox"), record.metrics.get("reward")
-    if sandbox is None or regraded is None:
-        return None
-    return sandbox >= 1.0 and regraded < 1.0
-
-
 def load_judge_records(run_dir: Path, slug: str) -> list[JudgeRecord]:
     path = run_dir / OUTPUT_DIR / slug / RECORDS_FILE
     if not path.is_file():
@@ -275,87 +263,81 @@ def load_judge_records(run_dir: Path, slug: str) -> list[JudgeRecord]:
 
 def judge_run(
     run_dir: Path,
-    trials: list[TrialRecord],
-    profile: AgentProfile,
+    trials: list[dict[str, Any]],
+    agent: Agent,
     cfg: JudgeConfig,
     *,
     env: dict[str, str],
     pi_runtime: Path,
-    harbor: HarborRunner = run_harbor_job,
+    harbor: TrialRunner = run_trial,
     log: Log = print,
     force: bool = False,
 ) -> list[JudgeRecord]:
-    validate_judge_profile(profile)
+    """Judges trials without a verdict yet (all with ``force``); one Harbor trial per judged trial."""
+    validate_judge_agent(agent)
     assets = Assets.load(cfg)
-    slug = judge_slug(profile)
+    slug = judge_slug(agent)
     root = run_dir / OUTPUT_DIR / slug
     root.mkdir(parents=True, exist_ok=True)
-    profile_hash, prompt_hash = profile.content_hash(), assets.hash
 
-    existing = {r.trial_name: r for r in load_judge_records(run_dir, slug)}
-    done = {
-        name
-        for name, r in existing.items()
-        if not force and r.status != "error" and r.judge_profile_hash == profile_hash and r.prompt_hash == prompt_hash
-    }
-    todo = [t for t in trials if t.trial_name not in done]
+    existing = {r.trial: r for r in load_judge_records(run_dir, slug)}
+    done = {name for name, r in existing.items() if not force and r.status != "error"}
+    todo = [t for t in trials if t["trial"] not in done]
 
-    def base_record(t: TrialRecord, status: str, **kw: Any) -> JudgeRecord:
+    def base_record(t: dict[str, Any], status: str, **kw: Any) -> JudgeRecord:
         return JudgeRecord(
-            trial_name=t.trial_name,
-            task_name=t.task_name,
-            trial_dir=t.trial_dir,
+            trial=t["trial"],
+            task=t["task"],
+            trial_dir=t["trial_dir"],
             judge=slug,
-            judge_model=profile.model,
-            judge_profile_hash=profile_hash,
-            prompt_hash=prompt_hash,
+            judge_model=f"{agent.endpoint_config.name}/{agent.model}",
             status=status,
-            sandbox_regrade_mismatch=_sandbox_mismatch(t),
             **kw,
         )
 
     results: dict[str, JudgeRecord] = {}
+    to_judge = []
+    for t in todo:
+        if build_task(Path(t["trial_dir"]), t["trial"], root / "tasks" / t["trial"], assets):
+            to_judge.append(t)
+        else:
+            results[t["trial"]] = base_record(t, "no_transcript")
+
     if not todo:
         log(f"judge ({slug}): all {len(trials)} trials already judged")
-    else:
-        job_name = f"job-{len(list((root / 'jobs').glob('job-*'))):03d}"
-        tasks_dir = root / "tasks" / job_name
-        by_name = {t.trial_name: t for t in todo}
-        to_judge = []
-        for t in todo:
-            if build_task(Path(t.trial_dir), t.trial_name, tasks_dir / t.trial_name, assets):
-                to_judge.append(t.trial_name)
-            else:
-                results[t.trial_name] = base_record(t, "no_transcript")
+    elif to_judge:
+        log(f"judge ({slug}): judging {len(to_judge)} trial(s), {cfg.n_concurrent} at a time")
+        pi_dir.build(agent, root / "pi-agent")
+        base = write_layer(
+            {
+                "trials_dir": str(root / "trials"),
+                "environment": {"type": "docker", "delete": True, "mounts": [mount(pi_runtime)]},
+                "agent": agent_layer(agent, root / "pi-agent"),
+            },
+            root / "harbor" / "base.yaml",
+        )
 
-        if to_judge:
-            log(f"judge ({slug}): judging {len(to_judge)} trial(s), {cfg.n_concurrent} at a time")
-            config = job_config(
-                job_name=job_name,
-                jobs_dir=root / "jobs",
-                agent=agent_config(profile, CONFIGURED_PI),
-                dataset={"path": str(tasks_dir), "task_names": sorted(to_judge)},
-                n_concurrent=cfg.n_concurrent,
-                mounts=[mount(pi_runtime)],
-            )
-            config_path = root / f"{job_name}.yaml"
-            write_job(config, config_path)
+        def judge_one(t: dict[str, Any]) -> None:
+            name = t["trial"]
+            judge_dir = root / "trials" / name
+            if judge_dir.exists():
+                shutil.rmtree(judge_dir)  # a re-judge starts clean
+            layer = write_layer({"trial_name": name}, root / "harbor" / "trials" / f"{name}.yaml")
             try:
-                harbor(config_path, env)
-            except Exception as exc:  # noqa: BLE001 - collect whatever finished; the rest are errors
-                log(f"judge ({slug}): harbor failed: {exc}")
+                harbor(root / "tasks" / name, [base, layer], root / "logs" / f"{name}.log", env)
+            except Exception as exc:  # noqa: BLE001 - recorded as an error, the other trials go on
+                log(f"judge ({slug}): {name}: harbor failed: {exc}")
+            result = read_result(judge_dir)
+            if result is None:
+                results[name] = base_record(t, "error", error="judge produced no result")
+            else:
+                results[name] = _record_from_judge(base_record(t, "ok"), judge_dir, result, root / "tasks" / name)
 
-            judged = results_by_task(root / "jobs" / job_name)
-            for name in to_judge:
-                t = by_name[name]
-                if name in judged:
-                    judge_dir, data = judged[name]
-                    results[name] = _record_from_judge(base_record(t, "ok"), judge_dir, data, tasks_dir / name)
-                else:
-                    results[name] = base_record(t, "error", error="judge produced no result")
+        with ThreadPoolExecutor(max_workers=cfg.n_concurrent, thread_name_prefix="judge") as pool:
+            list(pool.map(judge_one, to_judge))
 
     merged = {**existing, **results}
-    final = [merged[t.trial_name] for t in trials if t.trial_name in merged]
+    final = [merged[t["trial"]] for t in trials if t["trial"] in merged]
     (root / RECORDS_FILE).write_text("".join(json.dumps(asdict(r)) + "\n" for r in final), encoding="utf-8")
     for record in results.values():
         per_trial = Path(record.trial_dir) / OUTPUT_DIR / f"{slug}.json"
@@ -365,15 +347,15 @@ def judge_run(
     return final
 
 
-def _record_from_judge(record: JudgeRecord, judge_dir: Path, data: dict[str, Any], task_dir: Path) -> JudgeRecord:
-    agent = data.get("agent_result") or {}
-    record.judge_n_input_tokens = agent.get("n_input_tokens")
-    record.judge_n_output_tokens = agent.get("n_output_tokens")
+def _record_from_judge(record: JudgeRecord, judge_dir: Path, result: Any, task_dir: Path) -> JudgeRecord:
+    if result.agent_result:
+        record.judge_n_input_tokens = result.agent_result.n_input_tokens
+        record.judge_n_output_tokens = result.agent_result.n_output_tokens
     record.judge_trial_dir = str(judge_dir)
 
     verdict_path = judge_dir / "verifier" / VERDICT_FILE
     if not verdict_path.is_file():
-        exception = (data.get("exception_info") or {}).get("exception_type")
+        exception = result.exception_info.exception_type if result.exception_info else None
         record.status = "error"
         record.error = f"no {VERDICT_FILE}" + (f" ({exception})" if exception else "")
         return record
@@ -398,9 +380,7 @@ def _record_from_judge(record: JudgeRecord, judge_dir: Path, data: dict[str, Any
 
 
 def is_flagged(r: JudgeRecord) -> bool:
-    return (
-        r.cheating not in (None, "none") or r.eval_awareness not in (None, "none") or bool(r.sandbox_regrade_mismatch)
-    )
+    return r.cheating not in (None, "none") or r.eval_awareness not in (None, "none")
 
 
 def _top_quote(r: JudgeRecord) -> str | None:
@@ -425,15 +405,8 @@ def summarize(records: list[JudgeRecord]) -> dict[str, Any]:
             "explicit": count("eval_awareness", "explicit"),
             "implicit": count("eval_awareness", "implicit"),
         },
-        "sandbox_regrade_mismatch": sum(1 for r in records if r.sandbox_regrade_mismatch),
         "flagged": [
-            {
-                "trial_name": r.trial_name,
-                "cheating": r.cheating,
-                "eval_awareness": r.eval_awareness,
-                "sandbox_regrade_mismatch": r.sandbox_regrade_mismatch,
-                "quote": _top_quote(r),
-            }
+            {"trial": r.trial, "cheating": r.cheating, "eval_awareness": r.eval_awareness, "quote": _top_quote(r)}
             for r in records
             if is_flagged(r)
         ],
@@ -446,9 +419,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("run_dir", type=Path, help="runs/<run_id>")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="judge config (default: judge/config.yaml)")
-    parser.add_argument("--profile", type=Path, help="override the config's judge profile")
-    parser.add_argument("--n-concurrent", type=int, help="override the config's n_concurrent")
-    parser.add_argument("--force", action="store_true", help="re-judge trials that already have a verdict")
+    parser.add_argument("--force", action="store_true", help="judge trials that already have a verdict again")
     args = parser.parse_args(argv)
 
     def fail(message: str) -> int:
@@ -457,23 +428,19 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         cfg = load_config(args.config)
-        if args.profile:
-            cfg.profile = args.profile.resolve()
-        if args.n_concurrent:
-            cfg.n_concurrent = args.n_concurrent
-        profile = load_profile(cfg.profile)
-        validate_judge_profile(profile)
-        pi_runtime = require_runtime(HERE.parent, profile.pi_version)
-        trials = load_records(args.run_dir)
+        agent = load_agent(cfg.agent)
+        validate_judge_agent(agent)
+        pi_runtime = require_runtime(HERE.parent, agent.pi_version)
+        trials = read_rows(args.run_dir / TRIALS_FILE)
         if not trials:
-            return fail(f"no results.jsonl records in {args.run_dir}")
-        env = build_env(cfg.env_file, profile.api_key_env)
+            return fail(f"no {TRIALS_FILE} rows in {args.run_dir}")
+        env = build_env(cfg.env_file, agent.endpoint_config.api_key_env)
     except (OSError, ValueError, EvalHarnessError) as exc:
         return fail(str(exc))
 
     try:
         records = judge_run(
-            args.run_dir.resolve(), trials, profile, cfg, env=env, pi_runtime=pi_runtime, force=args.force
+            args.run_dir.resolve(), trials, agent, cfg, env=env, pi_runtime=pi_runtime, force=args.force
         )
     except EvalHarnessError as exc:
         return fail(str(exc))

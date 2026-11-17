@@ -1,15 +1,10 @@
 # SWE-bench Pro V2:  evalharness run runs/swebench-pro-v2.yaml [--dry-run]
-# version: 2.0.0 (642 tasks) | 2.0.0-hard (HARD-51)
-# Score = `reward` (patch re-graded on a pristine image); `reward_in_sandbox` is reported alongside.
+# filter: hard51 for HARD-51. Score = `reward`: the agent's diff graded in a fresh container from the task image.
 name: swebench-pro-v2
 benchmark: swebench-pro-v2
-version: 2.0.0
-profile: ../profiles/cerit.yaml
-split: dev
-subset: { size: 10, seed: 0 }
-repeats: 5
-n_concurrent: 3
-chunk_size: 10
+tasks: {split: dev, sample: 10, seed: 0}
+agent: ../agents/glm-flash-high.yaml
+attempts: 5
+concurrency: 3
+prefetch: 2                       # images are several GB each; pulled ahead, removed after the task's last attempt
 env_file: ../.env
-image_cache: docker # images are several GB each; pull per chunk, remove after
-harbor: {}

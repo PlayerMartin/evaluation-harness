@@ -1,0 +1,8 @@
+# One-off check of the thinking cap: two Terminal-Bench tasks whose earlier trials ended on a thinking-only reply.
+name: thinking-cap-check
+benchmark: terminal-bench
+tasks: {names: [photonic-waveguide-routing, protein-autointerp-disulfide]}
+agent: ../agents/glm-flash-high.yaml
+concurrency: 2
+harbor: { timeout_multiplier: 0.125 }
+env_file: ../.env

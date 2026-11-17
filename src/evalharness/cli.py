@@ -9,14 +9,8 @@ import yaml
 from typer.core import TyperGroup
 
 from evalharness import EvalHarnessError
-from evalharness.benchmarks import BENCHMARKS, get_benchmark
-from evalharness.config import load_run_config
-from evalharness.harbor import agent_config
-from evalharness.pi_runtime import build_runtime, built_runtimes, read_manifest
-from evalharness.profile import load_profile
-from evalharness.results import load_records, summarize
-from evalharness.runner import execute, plan_run
-from evalharness.splits import create_split, load_split, save_split
+from evalharness.config import load_run
+from evalharness.run import build_env, execute, plan, write_run_files
 
 
 def _fail(message: str) -> None:
@@ -37,108 +31,31 @@ class _CleanErrors(TyperGroup):
 
 
 app = typer.Typer(cls=_CleanErrors, no_args_is_help=True, help="Run the Pi agent on benchmarks via Harbor.")
-benchmarks_app = typer.Typer(no_args_is_help=True, help="List benchmark plugins.")
-profile_app = typer.Typer(no_args_is_help=True, help="Inspect agent profiles.")
-split_app = typer.Typer(no_args_is_help=True, help="Create and show dev/eval splits.")
-runtime_app = typer.Typer(no_args_is_help=True, help="Build the Node + Pi runtime mounted into trials.")
-app.add_typer(benchmarks_app, name="benchmarks")
-app.add_typer(profile_app, name="profile")
-app.add_typer(split_app, name="split")
-app.add_typer(runtime_app, name="runtime")
 
 
-@benchmarks_app.command("list")
-def benchmarks_list() -> None:
-    for name, cls in sorted(BENCHMARKS.items()):
-        typer.echo(f"{name:24} {cls.default_version:12} {cls.description}")
-
-
-@profile_app.command("check")
-def profile_check(path: Path) -> None:
-    """Validate a profile and show what Harbor will receive."""
-    profile = load_profile(path)
-    typer.echo(f"profile: {profile.name}  hash: {profile.content_hash()}")
-    for ext in profile.extensions:
-        net = "  [needs network]" if ext.needs_network else ""
-        typer.echo(f"  extension {ext.resolved_name:20} {ext.source}{net}")
-    typer.echo("\nHarbor agent config:")
-    typer.echo(yaml.safe_dump(agent_config(profile, "<benchmark agent>"), sort_keys=False))
-
-
-@split_app.command("create")
-def split_create(
-    benchmark: str,
-    version: Annotated[str | None, typer.Option()] = None,
-    dev_fraction: Annotated[float, typer.Option()] = 0.2,
-    seed: Annotated[int, typer.Option()] = 0,
-    force: Annotated[bool, typer.Option(help="Replace an existing split")] = False,
-) -> None:
-    bench = get_benchmark(benchmark)
-    version = version or bench.default_version
-    prepared = bench.prepare_cached(Path.cwd(), version)
-    split = create_split(bench.name, version, prepared.task_names, dev_fraction, seed, prepared.groups or None)
-    path = save_split(split, Path("manifests"), force=force)
-    typer.echo(f"{path}: {len(split.dev)} dev / {len(split.eval)} eval")
-
-
-@split_app.command("show")
-def split_show(
-    benchmark: str,
-    version: Annotated[str | None, typer.Option()] = None,
-) -> None:
-    bench = get_benchmark(benchmark)
-    split = load_split(Path("manifests"), bench.name, version or bench.default_version)
-    typer.echo(
-        f"{split.benchmark}@{split.version}: {len(split.dev)} dev / {len(split.eval)} eval "
-        f"(seed {split.seed}, created {split.created_at})"
-    )
-
-
-@runtime_app.command("build")
-def runtime_build(
-    pi_version: Annotated[str | None, typer.Argument(help="Pi version, e.g. 1.5.2")] = None,
-    profile: Annotated[Path | None, typer.Option(help="Take the version from this profile")] = None,
-    force: Annotated[bool, typer.Option(help="Rebuild even if it exists")] = False,
-) -> None:
-    """Build the runtime for a Pi version (Node + Pi in .cache/pi-runtime/<version>)."""
-    version = pi_version or (load_profile(profile).pi_version if profile else None)
-    if not version:
-        _fail("Give a Pi version or a --profile that pins pi_version")
-    build_runtime(Path.cwd(), version, force=force, log=typer.echo)
-
-
-@runtime_app.command("show")
-def runtime_show() -> None:
-    """List built runtimes."""
-    built = built_runtimes(Path.cwd())
-    if not built:
-        typer.echo("No Pi runtimes built (evalharness runtime build <version>)")
-    for path in built:
-        m = read_manifest(path)
-        typer.echo(f"{m['pi_version']}: {m['pi_package']}, Node {m['node_version']}, built {m['built_at']}  {path}")
+@app.callback()
+def main() -> None:
+    """Everything is configured in files: runs/*.yaml, agents/*.yaml, endpoints/*.yaml."""
 
 
 @app.command()
 def run(
     config: Path,
-    dry_run: Annotated[bool, typer.Option(help="Write and validate Harbor configs without running")] = False,
-    resume: Annotated[str | None, typer.Option(help="Run id to resume")] = None,
-    force_prepare: Annotated[bool, typer.Option(help="Re-prepare the benchmark's tasks")] = False,
+    dry_run: Annotated[bool, typer.Option(help="Write the run files and validate them without running")] = False,
 ) -> None:
-    """Run a benchmark with an agent profile, as described by a run config YAML."""
-    cfg = load_run_config(config)
-    plan = plan_run(cfg, Path.cwd(), BENCHMARKS, resume_run_id=resume, force_prepare=force_prepare)
-    typer.echo(f"run {plan.run_id}: {len(plan.tasks)} tasks in {len(plan.chunks)} chunk(s)")
-    summary = execute(plan, cfg, dry_run=dry_run, log=typer.echo)
-    typer.echo(json.dumps(summary, indent=2))
+    """Run a benchmark with an agent, as described by a run file.
 
-
-@app.command()
-def summary(run_dir: Path) -> None:
-    """Summarize results of a run directory."""
-    if not (run_dir / "run.json").is_file():
-        _fail(f"{run_dir} is not a run directory (no run.json)")
-    typer.echo(json.dumps(summarize(load_records(run_dir)), indent=2))
+    Prepares the benchmark's tasks, its dev/eval split and the Pi runtime on first use."""
+    cfg = load_run(config)
+    root = Path.cwd()
+    p = plan(cfg, root, log=typer.echo)
+    env = build_env(cfg.env_file, None if dry_run else p.agent.endpoint_config.api_key_env)
+    write_run_files(p)
+    typer.echo(f"run {p.run_id}: {len(p.tasks)} tasks x {cfg.attempts} attempts -> {p.run_dir}")
+    if dry_run:
+        typer.echo(f"[dry-run] config snapshot: {p.run_dir / 'config.yaml'}")
+        return
+    typer.echo(json.dumps(execute(p, env, root=root, log=typer.echo), indent=2))
 
 
 if __name__ == "__main__":
