@@ -113,7 +113,7 @@ def ensure_split(manifests: Path, bench: Benchmark, infos: list[TaskInfo], log: 
     groups = {i.name: i.group for i in infos if i.group}
     split = create_split(bench.name, bench.pin, [i.name for i in infos], DEV_FRACTION, SPLIT_SEED, groups or None)
     path = save_split(split, manifests)
-    log(f"created {path} ({len(split.dev)} dev / {len(split.eval)} eval); commit it so the split stays fixed")
+    log(f"created {path} ({len(split.dev)} dev / {len(split.eval)} eval)")
     return split
 
 
