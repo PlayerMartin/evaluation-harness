@@ -8,7 +8,6 @@ dataset: swe-bench-pro-v2       # a prepared dataset
 split: dev                      # dev | eval
 repetitions: 3                  # trials per task
 concurrency: 3                  # attempts running at once
-retries: 2                      # extra attempts after an infrastructure error (default 2)
 endpoint:
   base_url: https://llm.ai.e-infra.cz/v1
   api: openai-completions       # Pi provider API type
@@ -29,12 +28,12 @@ agent:
 
 - **SETUP-1** A run setup is one self-contained YAML file. It MUST NOT include or reference other config files;
   extensions are its only external paths.
-- **SETUP-2** All fields are required except `retries`, `agent.max_turns` and `agent.extensions` (defaults above).
+- **SETUP-2** All fields are required except `agent.max_turns` and `agent.extensions` (defaults above).
 - **SETUP-3** An unknown key is an error.
 - **SETUP-4** Relative paths resolve against the setup file's directory.
 - **SETUP-5** `name` is usable in a directory name. Each new run gets `runs/<name>-<YYYYMMDD-HHMMSS>/` (local start
   time), so a setup can be run many times.
-- **SETUP-6** `split` ∈ {`dev`, `eval`}; `repetitions`, `concurrency` ≥ 1; `retries` ≥ 0.
+- **SETUP-6** `split` ∈ {`dev`, `eval`}; `repetitions`, `concurrency` ≥ 1.
 - **SETUP-7** The API key is read from the env variable `api_key_env`; `.env` in the project root is loaded if
   present, and the real environment wins over it. The key reaches the container only as an environment variable
   and MUST NOT appear in any file in the run dir.

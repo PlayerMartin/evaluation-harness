@@ -12,7 +12,13 @@ attempt's full logs. EvalHarness does no analysis itself.
     setup.yaml               exact copy of the run setup
     pi-agent/                Pi agent dir (AGENT-3)
     trials/<trial-id>/
-      attempt-<n>/           one Harbor trial: logs, Pi session, verifier output
+      attempt-<n>/           one Harbor trial (Harbor's trial dir):
+        harbor.log           Harbor's console output
+        result.json          Harbor's result; with trial.log and exception.txt, its log
+        pi-session.jsonl     Pi transcript (AGENT-14)
+        agent/               Pi's exit code and stderr (AGENT-15)
+        artifacts/           files collected after the agent phase (e.g. the patch)
+        verifier/            test output, reward.txt
       outcome.json           trial record, written once the trial has a final outcome
     results.jsonl            all trial records
     summary.json             counts and totals
@@ -30,7 +36,8 @@ attempt's full logs. EvalHarness does no analysis itself.
   `reward` is 1.0 (`passed`), 0.0 (`failed`) or `null` (`error`); the outcome is not stored separately. `error` is
   `"<class>: <message>"` (class from EXEC-6) for `error` trials, else `null`.
 - **RES-4** Token and turn counts come from `pi-session.jsonl` of the trial's last attempt (AGENT-14):
-  `turns` = number of model replies; `output_tokens` = sum of output tokens, thinking included; `input_tokens` = sum
+  `turns` = number of model replies, except `aborted` ones (the empty reply a turn-limit stop leaves);
+  `output_tokens` = sum of output tokens, thinking included; `input_tokens` = sum
   of all prompt tokens, cached or not (Pi `input + cacheRead + cacheWrite`); `cache_read_tokens` = the part served
   from cache (Pi `cacheRead`).
 - **RES-5** For an `error` trial, counts are filled in if its last attempt has a Pi session, else `null`.
@@ -46,6 +53,17 @@ attempt's full logs. EvalHarness does no analysis itself.
 
   `trials` = all planned trials (tasks × repetitions), finished or not. Totals sum the records, `null` as 0.
 - **RES-9** The summary has no rates, means or other statistics.
+- **RES-10** `runs/log.jsonl` gets one compact line at the end of every `run` invocation (new, resume, after
+  Ctrl-C), so one file shows which runs need attention:
+
+  ```json
+  {"time": "2026-12-05T18:02:11", "run": "glm-baseline-dev-20261205-101500", "invocation": "resume",
+   "interrupted": false, "trials": 135, "passed": 41, "failed": 88, "error": 4, "no_outcome": 2,
+   "rerun": ["<trial-id> <class>: <message>"], "warnings": ["<trial-id> <warning>"]}
+  ```
+
+  Counts as in `summary.json`; `no_outcome` = planned trials without an outcome; `rerun` = trials with an *infra*
+  error (EXEC-6); `warnings` from EXEC-20. A run needs attention if `rerun` or `no_outcome` is non-empty.
 
 ## Scenarios
 
@@ -53,7 +71,7 @@ attempt's full logs. EvalHarness does no analysis itself.
   trials`.
 - **Interrupted** (RES-6, 8, EXEC-16): stopped after 133 of 135 trials → 133 lines, `trials` = 135, counts sum to
   133.
-- **Retried** (RES-4, 7): attempt 1 `error`, attempt 2 `passed` → reward 1.0, counts from attempt 2 only,
+- **Re-run** (RES-4, 7): attempt 1 cancelled, attempt 2 `passed` on resume → reward 1.0, counts from attempt 2 only,
   `attempt-1/` kept.
 - **Error before agent** (RES-5): every attempt failed at image pull → `reward`, tokens, `turns` all `null`;
   `error` names the environment error.

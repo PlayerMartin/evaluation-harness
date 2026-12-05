@@ -26,14 +26,16 @@ The JS/TS tasks of SWE-bench Pro V2, graded so the agent cannot influence its ow
   (commits, new files and binaries included; git-ignored files excluded) as one patch into the attempt's
   artifacts. The agent can see and change `refs/base`; that only spoils its own patch.
 - **SBP-6** The verifier runs in a fresh container from the task image, applies the patch as upstream's
-  `v2/tooling/patch_replay.py` does (`git apply`, else `git apply --3way`, else `patch --fuzz=3`; an empty patch
-  applies nothing), then runs the upstream test script unchanged. Nothing from the agent's container but the patch reaches the verifier. The upstream script
-  resets test code files to base (by path: `test/`, `tests/`, `__tests__/`, `spec/`, `*.test.*`, `*.spec.*`, …) and
-  applies the benchmark's test patch. Fixtures, mocks, snapshots and test-runner config are not reset:
-  a known gap, accepted for the baseline; hardening comes only if trajectories show it exploited. A patch that
-  fails to apply gives reward 0.0 (`failed`).
-- **SBP-7** Only kept (JS/TS) tasks are transformed or checked beyond SBP-4. The transform expects each to have `[verifier] collect = []` (or none), no
-  `[verifier] environment_mode` and no `[environment.healthcheck]`; any other task fails `prepare` (PREP-6).
+  `v2/tooling/patch_replay.py` does (`git apply`, else `git apply --3way`, else `patch --fuzz=3`; a missing or
+  empty patch applies nothing, also when the collect hook failed), then runs the upstream test script unchanged.
+  Nothing from the agent's container but the patch reaches the verifier. The upstream script resets test code
+  files to base (by path: `test/`, `tests/`, `__tests__/`, `spec/`, `*.test.*`, `*.spec.*`, …) and applies the
+  benchmark's test patch. Fixtures, mocks, snapshots and test-runner config are not reset: a known gap, accepted
+  for the baseline; hardening comes only if trajectories show it exploited. A patch that fails to apply gives
+  reward 0.0 (`failed`).
+- **SBP-7** Only kept (JS/TS) tasks are transformed or checked beyond SBP-4. The transform expects each to have
+  `[verifier] collect = []` (or none), no `[verifier] environment_mode` and no `[environment.healthcheck]`; any
+  other task fails `prepare` (PREP-6).
 - **SBP-8** Beyond SBP-5–7 nothing in a task changes: instruction, image, timeouts, resources, network policy.
   (Upstream agent phases have no network, so with AGENT-13 the agent reaches only the model endpoint.)
 - **SBP-9** Stratum = repo (`org/repo`). With SPLIT-4 defaults the split is the Dev/Eval columns of SBP-2.

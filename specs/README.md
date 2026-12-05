@@ -12,7 +12,7 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [02-split.md](02-split.md) | Fixed dev/eval split | `SPLIT` |
 | [03-run-setup.md](03-run-setup.md) | The file describing an experiment | `SETUP` |
 | [04-pi-agent.md](04-pi-agent.md) | Pi inside a Harbor trial | `AGENT` |
-| [05-execution.md](05-execution.md) | Outcomes, retries, resume, interruption | `EXEC` |
+| [05-execution.md](05-execution.md) | Outcomes, resume, interruption | `EXEC` |
 | [06-results.md](06-results.md) | Trial records and summary | `RES` |
 | [benchmarks/swe-bench-pro-v2.md](benchmarks/swe-bench-pro-v2.md) | SWE-bench Pro V2 JS/TS adapter | `SBP` |
 | [open-questions.md](open-questions.md) | Undecided points | `Q` |
@@ -28,10 +28,13 @@ on the **dev** split, run the final harness once on the **eval** split.
 ## Interface
 
 ```
+evalharness build-pi                build the pinned Pi in .cache/pi-runtime/<version>/ (AGENT-2)
 evalharness prepare <benchmark>     build datasets/<benchmark>/
 evalharness run <setup.yaml>        new run in runs/<name>-<YYYYMMDD-HHMMSS>/
 evalharness run <run-dir>           resume that run
 ```
+
+Commands run from the project folder; `datasets/`, `runs/`, `.cache/` and `.env` are relative to it.
 
 ## Glossary
 
@@ -43,7 +46,7 @@ evalharness run <run-dir>           resume that run
 | Run setup | One YAML file that fully describes an experiment |
 | Run | One execution of a run setup, in its own run dir |
 | Trial | One task × one repetition |
-| Attempt | One try at a trial = one Harbor trial. More than one only after infrastructure errors |
+| Attempt | One try at a trial = one Harbor trial. More than one only after a cancelled attempt |
 | Reward | Harbor verifier's score: 1.0 solved, 0.0 not solved |
 
 ## Non-goals
@@ -55,4 +58,5 @@ evalharness run <run-dir>           resume that run
 - Image prefetching or cleanup.
 - Per-run Pi version, Pi from source, Pi files beyond AGENT-3, per-run extension options.
 - MCP. Execution anywhere but local Docker. Cross-process endpoint rate limiting.
+- Automatic retries. Stopping by any signal but Ctrl-C (closing the terminal leaves Harbor's containers running).
 - Two invocations on the same run dir at once.

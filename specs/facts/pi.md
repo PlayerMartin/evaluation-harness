@@ -3,7 +3,14 @@
 - `PI_CODING_AGENT_DIR` = agent dir. Pi writes `trust.json`, `auth.json`, `models-store.json` into it: must be
   writable.
 - Extensions auto-load from `extensions/x.ts`, `extensions/d/index.ts`, or `package.json` `pi.extensions`.
-- Turn limit as an extension: count `turn_end`, call `ctx.abort()` after N.
+- Turn limit as an extension: count `turn_end`, call `ctx.abort()` after N. The session then ends with N replies
+  plus one `aborted` reply (0 output tokens); exit code 0 (2026-12-05).
+- Exit codes in `--print` mode (2026-12-05): an extension that throws in a handler → `Extension error (...)` on
+  stderr, run continues, exit 0; one that calls `process.exit(n)` → exit n; one that fails to load → exit 1, no
+  session.
+- `errorMessage` of a failed request: `"<status>: <body>"` (e.g. `429: {...}`); connection failures have no status:
+  `"Connection error."` plus the cause (source read 2026-12-05).
+- Each reply records `provider`, `model`, `api`.
 - Session jsonl: each assistant message has `stopReason` and `usage` (`input`, `output`, `cacheRead`, `cacheWrite`,
   `reasoning`, `totalTokens`, `cost`).
 - `openai-completions` usage mapping: `cacheRead` = `prompt_tokens_details.cached_tokens` (fallbacks

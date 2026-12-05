@@ -11,6 +11,12 @@
 - SWE-bench Pro with separate verifier + patch collect: oracle 1.0 on 21/21 tasks (all 11 repos), no-op 0.0.
 - `[environment.healthcheck]` runs in the agent container after start, before agent setup, repeated until exit 0
   (else the trial fails after `retries`, default 3) (source read 2026-12-05).
+- Collect hooks are best-effort: a failing or timed-out hook is only a warning in `trial.log` (source read
+  2026-12-05).
+- The verifier ignores the test script's exit code; only the reward file counts (source read 2026-12-05).
+- Signals to `harbor trials start` (2026-12-05): SIGINT (Ctrl-C) → trial cancelled, `CancelledError` in
+  `result.json`, containers removed. SIGHUP (terminal closed) → Harbor dies at once, no `result.json`, the
+  container and the agent in it keep running. A shell's background jobs start with SIGINT ignored.
 - Verifier reward goes to `/logs/verifier/reward.txt`. The agent sees `instruction.md`, never `solution/`/`tests/`.
 - Custom agent: subclass `BaseInstalledAgent` (options model; mount host dirs; copy dirs with `upload_dir`). Its
   `MODEL_CONNECTION` is `None`, so the endpoint must be in `agent.extra_allowed_hosts`.

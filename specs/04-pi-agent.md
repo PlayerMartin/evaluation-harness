@@ -6,12 +6,12 @@ exactly the Pi agent dir built for the run.
 ## Requirements
 
 - **AGENT-1** One Pi version is pinned for the whole project; every run and benchmark uses it.
-- **AGENT-2** Pi is built once on the host and made available read-only in the trial container; never installed
-  during a trial.
+- **AGENT-2** Pi is built once on the host by `evalharness build-pi` and made available read-only in the trial
+  container; never installed during a trial. `run` fails before any trial if it isn't built.
 - **AGENT-3** A new run builds `<run-dir>/pi-agent/` (what `PI_CODING_AGENT_DIR` points to), containing only:
-  - `models.json`: a provider from `endpoint` (API key as an env variable reference) and a model from `model`
-    (`id`, context window, `max_tokens`, reasoning on);
-  - `settings.json`: that provider and model as default, `thinking` as default thinking level;
+  - `models.json`: one provider with id `endpoint`, built from the setup's `endpoint` (API key as an env variable
+    reference), and a model from `model` (`id`, context window, `max_tokens`, reasoning on);
+  - `settings.json`: provider `endpoint` and the model as default, `thinking` as default thinking level;
   - a copy of each extension in `agent.extensions`, at `extensions/<basename>`;
   - the turn-limit extension if `agent.max_turns` is set (AGENT-10).
 
@@ -33,8 +33,11 @@ exactly the Pi agent dir built for the run.
   verbatim. EvalHarness adds no prompt text.
 - **AGENT-13** The agent phase uses the task's network policy, plus the hostname of `endpoint.base_url` as the only
   extra allowed host.
-- **AGENT-14** Pi's session (one jsonl per attempt) is saved as `attempt-<n>/pi-session.jsonl`; it is the source
-  of token and turn counts (RES-4).
+- **AGENT-14** Pi's session is the transcript: system prompt, task prompt, every reply with its thinking and tool
+  calls, every tool result. One jsonl per attempt, saved as `attempt-<n>/pi-session.jsonl`; it is the source of
+  token and turn counts (RES-4) and of transcript analysis.
+- **AGENT-15** Pi's exit code and stderr are saved as `attempt-<n>/agent/pi-exit-code` and `agent/pi-stderr.txt`
+  (EXEC-6, EXEC-20). No exit code means Harbor stopped Pi (agent timeout).
 
 ## Scenarios
 
@@ -43,6 +46,6 @@ exactly the Pi agent dir built for the run.
 - **Local reproduction** (AGENT-4): finished run → `PI_CODING_AGENT_DIR=<run-dir>/pi-agent pi` on the host starts
   with the same model, thinking level and extensions.
 - **Name clash** (AGENT-8): extensions `a/tools` and `b/tools` → `run` fails before any trial, naming the clash.
-- **Turn limit** (AGENT-10, 11): `max_turns: 5`, task unsolved in 5 turns → session has exactly 5 model replies, the
+- **Turn limit** (AGENT-10, 11): `max_turns: 5`, task unsolved in 5 turns → `turns` = 5 (RES-4), Pi exits 0, the
   verifier grades what's left, the prompt never mentions a limit.
 - **No network** (AGENT-13): agent phase without network → connecting to any host but the endpoint fails.
