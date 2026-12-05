@@ -22,9 +22,13 @@ The JS/TS tasks of SWE-bench Pro V2, graded so the agent cannot influence its ow
   filtered out.
 - **SBP-5** Before agent setup, an `[environment.healthcheck]` records the repo's `HEAD` as `refs/base`
   (`git update-ref refs/base HEAD`); upstream data can't supply it (the task id's sha isn't in the image's repo).
+  It also adds every file untracked at that point to `.git/info/exclude` (anchored paths): images ship such files
+  (NodeBB: Redis data in `appendonlydir/`), and the fresh verifier container has them too. It sets a repo-local
+  git identity (`user.name` `agent`, `user.email` `agent@localhost`): no image has one, so `git commit` would fail.
   After the agent phase, a `[[verifier.collect]]` hook collects all of the agent's changes against `refs/base`
-  (commits, new files and binaries included; git-ignored files excluded) as one patch into the attempt's
-  artifacts. The agent can see and change `refs/base`; that only spoils its own patch.
+  (commits, new files and binaries included; git-ignored and excluded files left out) as one patch into the
+  attempt's artifacts. The agent can see and change `refs/base`, the exclude list and the identity; that only
+  spoils its own patch.
 - **SBP-6** The verifier runs in a fresh container from the task image, applies the patch as upstream's
   `v2/tooling/patch_replay.py` does (`git apply`, else `git apply --3way`, else `patch --fuzz=3`; a missing or
   empty patch applies nothing, also when the collect hook failed), then runs the upstream test script unchanged.

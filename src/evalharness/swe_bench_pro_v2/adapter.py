@@ -24,7 +24,14 @@ TEST_WRAPPER = Path(__file__).with_name("test.sh")
 # SBP-5: the images keep the repo in /app or /testbed, as the upstream test script assumes.
 REPO_DIR = "cd /app 2>/dev/null || cd /testbed || exit 1"
 GIT = "git -c safe.directory='*'"
-HEALTHCHECK = f"{REPO_DIR}; {GIT} update-ref refs/base HEAD"
+# Files untracked at the start come with the image (NodeBB ships Redis data in /app) and are in the verifier's
+# fresh container too; as part of the patch they would make it fail to apply.
+# No image has a git identity, so the agent's `git commit` would fail; repo-local, so not part of the patch.
+HEALTHCHECK = (
+    f"{REPO_DIR}; {GIT} update-ref refs/base HEAD && "
+    f"{GIT} config user.name agent && {GIT} config user.email agent@localhost && "
+    f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude"
+)
 COLLECT = (
     f"{REPO_DIR}; mkdir -p /logs/artifacts && "
     f"{GIT} add -A && {GIT} diff --cached --binary refs/base > /logs/artifacts/model.patch"

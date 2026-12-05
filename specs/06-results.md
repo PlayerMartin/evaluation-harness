@@ -13,6 +13,7 @@ attempt's full logs. EvalHarness does no analysis itself.
     pi-agent/                Pi agent dir (AGENT-3)
     trials/<trial-id>/
       attempt-<n>/           one Harbor trial (Harbor's trial dir):
+        harbor-config.yaml   the config passed to `harbor trials start -c`
         harbor.log           Harbor's console output
         result.json          Harbor's result; with trial.log and exception.txt, its log
         pi-session.jsonl     Pi transcript (AGENT-14)

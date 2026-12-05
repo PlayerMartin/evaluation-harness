@@ -23,4 +23,6 @@
 - Agent phase `no-network` + `extra_allowed_hosts`: endpoint reachable; GitHub, PyPI, raw IPs blocked. `docker exec`
   into the container inherits the lock.
 - `environment.delete: true` removes only images Harbor built (`--rmi local`), not pulled ones.
+- The trial dir also gets `config.json` and `lock.json`; artifacts land in `artifacts/logs/artifacts/` (e.g.
+  `model.patch`). Config `mounts` apply to the agent container only, never the separate verifier (2026-12-05).
 - `dataset.toml` references registry packages (`org/name` + digest): unusable for local splits.

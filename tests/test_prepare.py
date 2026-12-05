@@ -163,13 +163,17 @@ def test_split_drift_on_prepare(upstream: Path, tmp_path: Path) -> None:
 
 
 def test_transform(upstream: Path, tmp_path: Path) -> None:
-    """SBP-5..8: healthcheck records refs/base, collect hook diffs against it, separate verifier, wrapper test.sh."""
+    """SBP-5..8: healthcheck records refs/base, sets a git identity and excludes untracked files; collect hook diffs
+    against refs/base; separate verifier; wrapper test.sh."""
     datasets = tmp_path / "datasets"
     run_prepare(upstream, datasets)
     task_id = task_ids(REPO_SIZES)[0]
     task = datasets / NAME / "tasks" / task_id
     doc = tomlkit.parse((task / "task.toml").read_text(encoding="utf-8")).unwrap()
-    assert doc["environment"]["healthcheck"]["command"].endswith("update-ref refs/base HEAD")
+    healthcheck = doc["environment"]["healthcheck"]["command"]
+    assert "update-ref refs/base HEAD && " in healthcheck
+    assert "config user.name agent && " in healthcheck and "config user.email agent@localhost && " in healthcheck
+    assert healthcheck.endswith("ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude")
     assert doc["verifier"]["environment_mode"] == "separate"
     [collect] = doc["verifier"]["collect"]
     assert "diff --cached --binary refs/base > /logs/artifacts/model.patch" in collect["command"]

@@ -4,7 +4,8 @@
   writable.
 - Extensions auto-load from `extensions/x.ts`, `extensions/d/index.ts`, or `package.json` `pi.extensions`.
 - Turn limit as an extension: count `turn_end`, call `ctx.abort()` after N. The session then ends with N replies
-  plus one `aborted` reply (0 output tokens); exit code 0 (2026-12-05).
+  plus one `aborted` reply (0 output tokens); exit code 0 with `--print --mode json`, but 1 (`This operation was
+  aborted` on stderr) with plain `--print` (2026-12-05, real trial).
 - Exit codes in `--print` mode (2026-12-05): an extension that throws in a handler → `Extension error (...)` on
   stderr, run continues, exit 0; one that calls `process.exit(n)` → exit n; one that fails to load → exit 1, no
   session.

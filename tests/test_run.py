@@ -1,0 +1,267 @@
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+import yaml
+
+from evalharness import EvalHarnessError
+from evalharness.pi_build import pi_dir
+from evalharness.run import run
+
+FAKE_HARBOR = Path(__file__).with_name("fake_harbor.py")
+TASKS = {"dev": ["t-a", "t-b"], "eval": ["t-c"]}
+KEY = "secret-key-value-123"
+SETUP = {
+    "name": "smoke",
+    "dataset": "bench",
+    "split": "dev",
+    "repetitions": 2,
+    "concurrency": 2,
+    "endpoint": {"base_url": "https://llm.example/v1", "api": "openai-completions", "api_key_env": "E_KEY"},
+    "model": {"id": "glm-5.3-flash", "context_window": 1000000, "max_tokens": 64000, "thinking": "high"},
+}
+TRIALS = ["t-a__r1", "t-a__r2", "t-b__r1", "t-b__r2"]
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    """A project folder: prepared dataset, built Pi, a fake `harbor` on PATH, a setup file."""
+    dataset = tmp_path / "datasets" / "bench"
+    all_tasks = sorted(TASKS["dev"] + TASKS["eval"])
+    for task in all_tasks:
+        (dataset / "tasks" / task).mkdir(parents=True)
+    index = "".join(json.dumps({"id": t, "stratum": "s"}) + "\n" for t in all_tasks)
+    (dataset / "index.jsonl").write_text(index, encoding="utf-8")
+    split = {"dev_fraction": 0.3, "seed": 0, "dev": TASKS["dev"], "eval": TASKS["eval"]}
+    (dataset / "split.json").write_text(json.dumps(split), encoding="utf-8")
+    (pi_dir(tmp_path / ".cache") / "bin").mkdir(parents=True)
+    (pi_dir(tmp_path / ".cache") / "bin" / "pi").write_text("", encoding="utf-8")
+    harbor = tmp_path / "bin" / "harbor"
+    harbor.parent.mkdir()
+    harbor.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_HARBOR}" "$@"\n', encoding="utf-8")
+    harbor.chmod(0o755)
+    write_setup(tmp_path, SETUP)
+    scenarios(tmp_path, {})
+    return tmp_path
+
+
+def write_setup(project: Path, data: dict[str, object]) -> Path:
+    path = project / "setup.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return path
+
+
+def scenarios(project: Path, by_trial: dict[str, object]) -> None:
+    (project / "scenarios.json").write_text(json.dumps(by_trial), encoding="utf-8")
+
+
+def environ(project: Path) -> dict[str, str]:
+    return {
+        "E_KEY": KEY,
+        "FAKE_HARBOR_SCENARIOS": str(project / "scenarios.json"),
+        "PATH": f"{project / 'bin'}:{os.environ['PATH']}",
+    }
+
+
+def start(project: Path, target: Path, env: dict[str, str] | None = None) -> None:
+    run(
+        target,
+        project / "runs",
+        project / "datasets",
+        project / ".cache",
+        project / ".env",
+        [str(project / "bin" / "harbor")],
+        env if env is not None else environ(project),
+    )
+
+
+def the_run_dir(project: Path) -> Path:
+    (run_dir,) = [p for p in (project / "runs").iterdir() if p.is_dir()]
+    return run_dir
+
+
+def lines(path: Path) -> list[dict[str, object]]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_complete(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """EXEC-1, EXEC-4, RES-1, RES-6, RES-8, RES-10: every trial once, records in order, summary and log line."""
+    start(project, project / "setup.yaml")
+    run_dir = the_run_dir(project)
+    assert run_dir.name.startswith("smoke-")
+    assert (run_dir / "setup.yaml").read_text(encoding="utf-8") == (project / "setup.yaml").read_text(encoding="utf-8")
+    assert (run_dir / "pi-agent" / "models.json").is_file()
+    attempt = run_dir / "trials" / "t-a__r1" / "attempt-1"
+    assert (attempt / "pi-session.jsonl").is_file() and (attempt / "harbor.log").is_file()
+    assert [r["trial_id"] for r in lines(run_dir / "results.jsonl")] == TRIALS
+    summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+    assert summary == {
+        "trials": 4,
+        "passed": 4,
+        "failed": 0,
+        "error": 0,
+        "input_tokens": 4 * 300,
+        "cache_read_tokens": 4 * 100,
+        "output_tokens": 4 * 50,
+        "turns": 8,
+    }
+    (entry,) = lines(project / "runs" / "log.jsonl")
+    assert {k: entry[k] for k in ("run", "invocation", "interrupted", "no_outcome", "rerun", "warnings")} == {
+        "run": run_dir.name,
+        "invocation": "new",
+        "interrupted": False,
+        "no_outcome": 0,
+        "rerun": [],
+        "warnings": [],
+    }
+    printed = capsys.readouterr().out.splitlines()
+    assert sorted(line for line in printed if line.startswith("t-")) == [f"{t} passed" for t in TRIALS]
+    assert printed[-1].startswith("finished ") and "4 passed, 0 failed, 0 error, 0 without outcome of 4" in printed[-1]
+
+
+def test_errors_listed(project: Path) -> None:
+    """EXEC-6, EXEC-9, EXEC-20, RES-10: error trials count as neither; infra errors in rerun; warnings logged."""
+    scenarios(
+        project,
+        {
+            "t-a__r1": {"result": False},
+            "t-a__r2": {"replies": [["length", "", 64000]], "reward": 0.0},
+            "t-b__r1": {"reward": 0.0},
+            "t-b__r2": {"stderr": "Extension error (x.ts): boom\n"},
+        },
+    )
+    start(project, project / "setup.yaml")
+    run_dir = the_run_dir(project)
+    summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
+    assert (summary["passed"], summary["failed"], summary["error"]) == (1, 1, 2)
+    (entry,) = lines(project / "runs" / "log.jsonl")
+    assert entry["rerun"] == ["t-a__r1 harbor: Harbor wrote no result.json (see harbor.log)"]
+    assert entry["warnings"] == ["t-b__r2 Pi: Extension error (x.ts): boom"]
+
+
+def test_resume(project: Path) -> None:
+    """EXEC-12, EXEC-17: resume runs exactly the trials without outcome; their new attempt follows the cancelled one."""
+    cancelled = {"exception": "CancelledError", "reward": None}
+    scenarios(
+        project,
+        {
+            "t-a__r1": {"replies": [["error", "503: down", 0]], "reward": 0.0},
+            "t-a__r2": [cancelled, {}],
+            "t-b__r1": [cancelled, {"reward": 0.0}],
+        },
+    )
+    start(project, project / "setup.yaml")
+    run_dir = the_run_dir(project)
+    assert [r["trial_id"] for r in lines(run_dir / "results.jsonl")] == ["t-a__r1", "t-b__r2"]
+
+    start(project, run_dir)
+    records = {r["trial_id"]: r for r in lines(run_dir / "results.jsonl")}
+    assert list(records) == TRIALS
+    assert records["t-a__r1"]["error"] == "provider: 503: down"  # not re-run
+    assert sorted(p.name for p in (run_dir / "trials" / "t-a__r1").iterdir()) == ["attempt-1", "outcome.json"]
+    assert sorted(p.name for p in (run_dir / "trials" / "t-a__r2").iterdir()) == [
+        "attempt-1",
+        "attempt-2",
+        "outcome.json",
+    ]
+    assert [e["invocation"] for e in lines(project / "runs" / "log.jsonl")] == ["new", "resume"]
+
+
+def test_re_run(project: Path) -> None:
+    """RES-4, RES-7: attempt 1 cancelled, attempt 2 passed -> reward 1.0, counts from attempt 2 only, attempt-1 kept."""
+    scenarios(project, {"t-a__r1": [{"exception": "CancelledError", "replies": [["stop", "", 999]]}, {}]})
+    start(project, project / "setup.yaml")
+    run_dir = the_run_dir(project)
+    start(project, run_dir)
+    record = json.loads((run_dir / "trials" / "t-a__r1" / "outcome.json").read_text(encoding="utf-8"))
+    assert (record["reward"], record["output_tokens"]) == (1.0, 50)
+    assert (run_dir / "trials" / "t-a__r1" / "attempt-1" / "pi-session.jsonl").is_file()
+
+
+def test_edited_setup(project: Path) -> None:
+    """EXEC-11: setup file edited after the run started -> resume uses the copy in the run dir."""
+    start(project, project / "setup.yaml")
+    run_dir = the_run_dir(project)
+    write_setup(project, {**SETUP, "repetitions": 5})
+    start(project, run_dir)
+    assert json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))["trials"] == 4
+
+
+def test_run_twice(project: Path) -> None:
+    """SETUP-5, EXEC-10: the same setup run twice -> two run dirs."""
+    start(project, project / "setup.yaml")
+    time.sleep(1.1)
+    start(project, project / "setup.yaml")
+    assert len([p for p in (project / "runs").iterdir() if p.is_dir()]) == 2
+
+
+def test_no_secret_on_disk(project: Path) -> None:
+    """SETUP-7: the key reaches Harbor only through its environment; no file in the run dir holds it."""
+    start(project, project / "setup.yaml")
+    for path in the_run_dir(project).rglob("*"):
+        if path.is_file():
+            assert KEY not in path.read_text(encoding="utf-8", errors="replace"), path
+
+
+def test_typo(project: Path) -> None:
+    """SETUP-3, SETUP-10: key `repetitons` -> run fails before any trial, naming the key."""
+    write_setup(project, {**SETUP, "repetitons": 3})
+    with pytest.raises(EvalHarnessError, match="repetitons"):
+        start(project, project / "setup.yaml")
+    assert not (project / "runs").exists()
+
+
+def test_missing_key(project: Path) -> None:
+    """SETUP-7, SETUP-10: api_key_env set neither in env nor .env -> run fails before any trial, naming it."""
+    env = environ(project)
+    del env["E_KEY"]
+    with pytest.raises(EvalHarnessError, match="E_KEY"):
+        start(project, project / "setup.yaml", env)
+    assert not (project / "runs").exists()
+
+
+def test_drift(project: Path) -> None:
+    """SPLIT-7: split lists a task missing from the index -> run fails before any trial, naming the task."""
+    split = {"dev_fraction": 0.3, "seed": 0, "dev": ["t-a", "t-b", "t-x"], "eval": ["t-c"]}
+    (project / "datasets" / "bench" / "split.json").write_text(json.dumps(split), encoding="utf-8")
+    with pytest.raises(EvalHarnessError, match="t-x"):
+        start(project, project / "setup.yaml")
+    assert not (project / "runs").exists()
+
+
+def test_task_dir_missing(project: Path) -> None:
+    """EXEC-18: a selected task dir is missing -> run fails before any trial."""
+    (project / "datasets" / "bench" / "tasks" / "t-b").rmdir()
+    with pytest.raises(EvalHarnessError, match="t-b"):
+        start(project, project / "setup.yaml")
+
+
+def test_interrupt(project: Path) -> None:
+    """EXEC-14, EXEC-15, EXEC-16, RES-6: Ctrl-C with 2 attempts running -> no new attempt, those 2 trials have no
+    outcome, results cover the finished one."""
+    wait = {"wait_for_ctrl_c": True}
+    scenarios(project, {"t-a__r2": wait, "t-b__r1": wait, "t-b__r2": wait})
+    env = {**os.environ, **environ(project)}
+    command = [sys.executable, "-m", "evalharness.cli", "run", "setup.yaml"]
+    process = subprocess.Popen(command, cwd=project, env=env, start_new_session=True, stdout=subprocess.PIPE, text=True)
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        started = list((project / "runs").glob("*/trials/*/attempt-1/agent"))
+        if len(started) == 3:  # t-a__r1 finished, t-a__r2 and t-b__r1 waiting
+            break
+        time.sleep(0.05)
+    os.killpg(process.pid, signal.SIGINT)  # what the terminal does on Ctrl-C
+    stdout, _ = process.communicate(timeout=30)
+    assert process.returncode == 0
+    run_dir = the_run_dir(project)
+    assert [r["trial_id"] for r in lines(run_dir / "results.jsonl")] == ["t-a__r1"]
+    assert not (run_dir / "trials" / "t-b__r2").exists()
+    assert not (run_dir / "trials" / "t-a__r2" / "outcome.json").exists()
+    (entry,) = lines(project / "runs" / "log.jsonl")
+    assert (entry["interrupted"], entry["no_outcome"]) == (True, 3)
+    assert stdout.splitlines()[-1].startswith("interrupted ")
