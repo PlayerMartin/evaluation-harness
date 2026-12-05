@@ -13,4 +13,9 @@
   (SETUP-8): both models exit 0 with `stop`.
 - Max effort, no budget: glm-5.3-flash and deepseek-v4.1-flash think a median ~39k tokens, so thinking-only replies
   can hit `max_tokens` 64000 (2026-12-04).
-- `max_tokens` up to 1M accepted; honouring >64k unverified.
+- `max_completion_tokens` 1,000,000 with a ~20k-token prompt and `reasoning_effort: max`: HTTP 200 for glm-5.3-flash
+  and deepseek-v4.1-flash (2026-12-05). Whether a reply really runs past 64k tokens is unverified.
+- Context window of glm-5.3-flash and deepseek-v4.1-flash: 1,048,576 tokens (2026-12-05). The server rejects a
+  longer prompt with HTTP 400 `This model's maximum context length is 1048576 tokens`; `/v1/models` and
+  `/v1/model/info` report `max_input_tokens` and `max_output_tokens` 1048576. The docs' model table
+  (docs.cerit-sc.cz/en/docs/ai-as-a-service/llm-models) says Context 1M, Max output 64k for both.

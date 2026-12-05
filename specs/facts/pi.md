@@ -21,6 +21,8 @@
 - `stopReason`: `stop`/`end` → `stop`, `length` → `length`, `tool_calls` → `toolUse`, other finish reasons and failed
   requests → `error`, cancelled → `aborted`.
 - Pi retries provider requests itself before ending a reply as `error`.
+- `maxTokens` = `contextWindow` = 1,000,000 → Pi sends `max_completion_tokens` 994,406: it lowers the cap so prompt +
+  reply fit the context window (captured request, 2026-12-05).
 - A reply without a tool call ends the run (`stop`); so does a `length` cut, even a thinking-only reply.
 - A thinking budget is sent only if model compat sets `thinkingTokenBudgetField` (default: none). Pi's `high`
   budget is 16384; `xhigh` is clamped to `high`.
