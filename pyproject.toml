@@ -30,6 +30,7 @@ pythonpath = ["tests"]
 
 [tool.ruff]
 line-length = 120
+extend-exclude = ["archive"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
