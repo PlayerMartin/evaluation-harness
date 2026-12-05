@@ -1,8 +1,0 @@
-{
-  "files": [
-    "server/agents/lastfm/agent.go",
-    "server/agents/lastfm/client.go",
-    "server/agents/lastfm/agent_test.go",
-    "server/agents/lastfm/client_test.go"
-  ]
-}

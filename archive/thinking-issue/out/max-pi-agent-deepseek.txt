@@ -1,8 +1,0 @@
-### max-pi-agent-deepseek: uv run python thinking-issue/pi_probe.py --agent agents/deepseek-flash-max.yaml --no-budget --mode agent --out thinking-issue/out/max-pi-agent
-agent=agents/deepseek-flash-max.yaml model=deepseek-v4.1-flash thinking=max no_budget=True mode=agent -> /home/martin/evalharness/thinking-issue/out/max-pi-agent
-deepseek-v4.1-flash  agent   max-nobudget instance_future-architect__vuls-abd80417728b turns= 2 think_tokens=[25667, 0] out_tokens=[25741, 34] text_chars=[0, 111] tools=[['write'], []] last_stop=stop answer.json=written 700s exit=0
-deepseek-v4.1-flash  agent   max-nobudget instance_ansible__ansible-0fd88717c953b92ed8 turns= 2 think_tokens=[37833, 0] out_tokens=[37916, 31] text_chars=[0, 99] tools=[['write'], []] last_stop=stop answer.json=written 1047s exit=0
-deepseek-v4.1-flash  agent   max-nobudget instance_NodeBB__NodeBB-2657804c1fb6b84dc76a turns= 1 think_tokens=[64000] out_tokens=[64000] text_chars=[0] tools=[[]] last_stop=length answer.json=MISSING 1586s exit=0
-deepseek-v4.1-flash  agent   max-nobudget instance_navidrome__navidrome-89b12b34bea568 turns= 2 think_tokens=[31158, 0] out_tokens=[31341, 19] text_chars=[0, 80] tools=[['write'], []] last_stop=stop answer.json=written 681s exit=0
-deepseek-v4.1-flash  agent   max-nobudget instance_flipt-io__flipt-9d25c18b79bc7829a6f turns= 4 think_tokens=[44407, None, None, 0] out_tokens=[44835, 0, 0, 8] text_chars=[0, 0, 0, 23] tools=[['write'], [], [], []] last_stop=stop answer.json=written 1060s exit=0
-deepseek-v4.1-flash  agent   max-nobudget instance_protonmail__webclients-c8117f446c3d turns= 2 think_tokens=[18648, 0] out_tokens=[18738, 8] text_chars=[0, 23] tools=[['write'], []] last_stop=stop answer.json=written 419s exit=0

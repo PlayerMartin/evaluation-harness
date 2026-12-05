@@ -1,6 +1,0 @@
-{
-  "files": [
-    "packages/shared/lib/authentication/persistedSessionHelper.ts",
-    "applications/drive/src/app/store/_api/usePublicSession.ts"
-  ]
-}

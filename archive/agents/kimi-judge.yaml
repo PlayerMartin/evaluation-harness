@@ -1,5 +1,0 @@
-# The judge's model (judge/config.yaml). A judge agent only picks the model: no extensions, no pi_dir.
-endpoint: ../endpoints/cerit.yaml
-model: kimi-k3.1-pro
-pi_version: 1.5.2
-max_turns: 150
