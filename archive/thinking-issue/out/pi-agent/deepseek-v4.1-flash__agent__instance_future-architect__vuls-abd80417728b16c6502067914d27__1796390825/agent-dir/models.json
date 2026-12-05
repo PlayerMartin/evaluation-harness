@@ -1,0 +1,20 @@
+{
+  "providers": {
+    "cerit": {
+      "baseUrl": "http://127.0.0.1:39069/v1/deepseek-v4.1-flash__agent__instance_future-architect__vuls-abd80417728b16c6502067914d27__1796390825",
+      "apiKey": "$E_INFRA_API_TOKEN",
+      "api": "openai-completions",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash",
+          "contextWindow": 1048576,
+          "maxTokens": 64000,
+          "reasoning": true,
+          "compat": {
+            "thinkingTokenBudgetField": "thinking_token_budget"
+          }
+        }
+      ]
+    }
+  }
+}

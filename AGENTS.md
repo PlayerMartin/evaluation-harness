@@ -1,0 +1,63 @@
+# AGENTS.md
+
+`specs/` defines **what** to build; this file defines **how**.
+
+## Rules
+
+- Implement exactly the spec. Unclear or wrong spec → ask, don't guess. Behaviour changes start in the spec.
+- Keep it stupid simple: the simplest code that meets the spec wins, even if longer.
+- Code reads top to bottom: any flow is followable via plain function calls, no layers or indirection.
+- Abstract only on the second use: one implementation = no interface, base class, factory or option.
+- Commit only when asked.
+
+## Python 3.12
+
+- Use: module-level functions, `pathlib`, f-strings, `json`, `subprocess`, `ThreadPoolExecutor`, `argparse`,
+  early returns.
+- Entities are `@dataclass(frozen=True)` and may hold logic closely tied to their own data (rich domain model):
+  methods and `@property` that compute from their fields, without I/O. No stateful service objects.
+- LINQ-style is fine: comprehensions, `sum`/`any`/`all`/`min`/`max`/`sorted` with `key=`. No nested
+  comprehensions or chains that read inside out; use a `for` loop instead.
+- Avoid: inheritance, ABCs, Protocols (sole exception: the Harbor agent subclass); decorators beyond `@dataclass`,
+  `@property` and pytest's; metaclasses, descriptors, dunder magic; dynamic imports, registries, entry points;
+  global mutable state, monkeypatching, `functools` tricks, walrus; `asyncio` (unless Harbor's agent interface
+  requires it); `shell=True`.
+- Style: PEP 8 names (`snake_case`, `PascalCase` classes, `UPPER_CASE` constants); absolute imports; type hints on
+  all signatures and fields, modern syntax (`list[str]`, `X | None`), no `Any` where a real type exists;
+  `encoding="utf-8"` on every text read and write.
+- Dependencies: stdlib + `pyyaml`, `tomlkit`, `python-dotenv`, `harbor`. New ones need user approval.
+
+## Design
+
+- Pure logic (split, outcome classification, token sums, setup checks) has no I/O; I/O stays at the edges.
+- Data is passed as arguments; no hidden state or singletons. Names use spec terms (trial, attempt, outcome,
+  stratum, run dir).
+
+## Harbor
+
+- Attempt = subprocess `harbor trials start -c <config.yaml>`, output logged into the attempt dir; results read
+  from Harbor's trial dir.
+- The Harbor command is a parameter (default `["harbor"]`) so tests can substitute a fake.
+
+## Errors and output
+
+- Expected failures raise `EvalHarnessError` naming the file, key or task. Validate everything before the first
+  trial. The CLI prints the message and exits 1, no traceback.
+- Broad `except` only at the attempt boundary, where it becomes an infrastructure error (EXEC-6).
+- `print` only: one line per finished trial, one summary line. No logging framework, colours, progress bars.
+- `outcome.json`/`summary.json` with `indent=2`, `results.jsonl` one compact line per record. Write to a temp file,
+  then `os.replace`.
+
+## Comments
+
+Why, never what. Module docstring: one line max. Cite spec rules where implemented: `# EXEC-6: ...`.
+
+## Tests
+
+- `pytest`; one `test_<scenario>` per spec scenario, requirement IDs in the docstring.
+- No network, Docker or real Harbor: `tmp_path` + a fake Harbor script writing what a real trial writes.
+- Real Harbor smoke run (one task, one repetition) is manual.
+
+## Done means
+
+`uv run ruff format && uv run ruff check && uv run pyright && uv run pytest` all pass.

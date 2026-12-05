@@ -1,0 +1,20 @@
+{
+  "providers": {
+    "cerit": {
+      "baseUrl": "http://127.0.0.1:39017/v1/glm-5.3-flash__agent__instance_protonmail__webclients-c8117f446c3d1d7e117adc6e0e46__1796392048",
+      "apiKey": "$E_INFRA_API_TOKEN",
+      "api": "openai-completions",
+      "models": [
+        {
+          "id": "glm-5.3-flash",
+          "contextWindow": 1048576,
+          "maxTokens": 64000,
+          "reasoning": true,
+          "compat": {
+            "thinkingTokenBudgetField": "thinking_token_budget"
+          }
+        }
+      ]
+    }
+  }
+}

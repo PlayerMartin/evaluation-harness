@@ -1,0 +1,6 @@
+{
+  "files": [
+    "src/user/email.js",
+    "test/user.js"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "providers": {
+    "cerit": {
+      "baseUrl": "http://127.0.0.1:39069/v1/deepseek-v4.1-flash__agent__instance_NodeBB__NodeBB-04998908ba6721d64eba79ae3b65a351dcfb__1796391572",
+      "apiKey": "$E_INFRA_API_TOKEN",
+      "api": "openai-completions",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash",
+          "contextWindow": 1048576,
+          "maxTokens": 64000,
+          "reasoning": true,
+          "compat": {
+            "thinkingTokenBudgetField": "thinking_token_budget"
+          }
+        }
+      ]
+    }
+  }
+}

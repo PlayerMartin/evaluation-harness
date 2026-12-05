@@ -1,0 +1,58 @@
+{
+ "request": {
+  "model": "glm-5.3-flash",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You will be given a repository name and a task description. You do NOT have access to the code. From your knowledge of the repository, name every file that has to be modified (or created) to implement the task. Do not include test files (tests, test data, fixtures, test helpers).\n\nAnswer with only a JSON object of this form and nothing else:\n{\"files\": [\"path/relative/to/repo/root.ext\", \"...\"]}"
+   },
+   {
+    "role": "user",
+    "content": "Repository: navidrome/navidrome\n\n<task_description>\n## Title: Last.fm artist information is empty or wrong for some artists\n\n### Description\nArtist information served from Last.fm is missing or incorrect for a subset of the artists in a library, while the rest of the collection behaves normally. For an affected artist the biography comes back as unavailable, the similar artists and the top songs lists come back empty, and in some cases the artist name itself is reported as a placeholder instead of the real name. The affected artists are tagged from MusicBrainz, their artist and album artist tags agree with each other, and the MusicBrainz identifier that is sent to Last.fm does resolve to the right artist when it is looked up by hand, so the metadata stored in the library is not the cause. Other servers reading the same library through the same client return the correct biography, similar artists and top songs for exactly those artists. Behind the symptom, Last.fm answers such a lookup in one of two ways. It either returns an error body carrying an error code and an accompanying message saying that the artist could not be found, or it returns a successful body in which the artist name is a placeholder rather than a real name. Neither answer is recognised as a failed lookup: the placeholder name and the empty lists are passed on as if they were the artist's real information, so the lookup overwrites a biography, an image or a set of tags that is already available with empty or placeholder values, and the artist ends up with less information than before it ran.\n</task_description>"
+   }
+  ],
+  "max_tokens": 64000,
+  "reasoning_effort": "high",
+  "thinking_token_budget": 16384
+ },
+ "response": {
+  "id": "chatcmpl-a29a574ff5c7c02c",
+  "created": 1796390214,
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "system_fingerprint": "vllm-0.34.0-tp4-ep-f30a6647",
+  "choices": [
+   {
+    "finish_reason": "stop",
+    "index": 0,
+    "message": {
+     "content": "{\"files\": [\"agents/lastfm/lastfm.go\"]}",
+     "role": "assistant",
+     "reasoning_content": "The task: Last.fm agent in navidrome. Files: agents/lastfm/lastfm.go, possibly agents/lastfm/lastfm_test.go (excluded). Also agents/agents.go maybe? The fix likely in agents/lastfm/lastfm.go \u2014 checking error code 6 and placeholder name \"(unknown artist)\" or similar.\n\nFiles to modify: agents/lastfm/lastfm.go. Possibly also core stuff? The description mentions overwriting existing biography etc. The fix is in lastfm agent. Maybe also agents/listenbrainz? No, lastfm only.\n\nI'll answer with agents/lastfm/lastfm.go.",
+     "provider_specific_fields": {
+      "reasoning": "The task: Last.fm agent in navidrome. Files: agents/lastfm/lastfm.go, possibly agents/lastfm/lastfm_test.go (excluded). Also agents/agents.go maybe? The fix likely in agents/lastfm/lastfm.go \u2014 checking error code 6 and placeholder name \"(unknown artist)\" or similar.\n\nFiles to modify: agents/lastfm/lastfm.go. Possibly also core stuff? The description mentions overwriting existing biography etc. The fix is in lastfm agent. Maybe also agents/listenbrainz? No, lastfm only.\n\nI'll answer with agents/lastfm/lastfm.go.",
+      "refusal": null
+     }
+    },
+    "provider_specific_fields": {
+     "token_ids": null,
+     "weight_versions": null,
+     "stop_reason": 154827,
+     "routed_experts": null
+    }
+   }
+  ],
+  "usage": {
+   "completion_tokens": 148,
+   "prompt_tokens": 418,
+   "total_tokens": 566,
+   "completion_tokens_details": {
+    "reasoning_tokens": 133
+   },
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "created_cache_tokens": 0
+   }
+  }
+ }
+}

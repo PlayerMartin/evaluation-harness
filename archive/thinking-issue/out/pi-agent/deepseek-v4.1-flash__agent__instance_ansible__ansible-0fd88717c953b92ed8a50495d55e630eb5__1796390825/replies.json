@@ -1,0 +1,18 @@
+[
+ {
+  "stop": "toolUse",
+  "output_tokens": 16467,
+  "thinking_chars": 68300,
+  "text": "",
+  "tools": [
+   "write"
+  ]
+ },
+ {
+  "stop": "stop",
+  "output_tokens": 9,
+  "thinking_chars": 0,
+  "text": "Saved answer to `answer.json`.",
+  "tools": []
+ }
+]

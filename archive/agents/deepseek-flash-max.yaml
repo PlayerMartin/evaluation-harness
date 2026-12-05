@@ -1,0 +1,8 @@
+# DeepSeek V4.1 Flash on cerit. Pi caps the thinking of each reply at 16384 tokens for high (the endpoint
+# enforces the cap through the model's thinking_budget_field).
+endpoint: ../endpoints/cerit.yaml
+model: deepseek-v4.1-flash
+pi_version: 1.5.2
+thinking: max
+max_turns: 150
+extensions: []

@@ -1,0 +1,20 @@
+{
+  "providers": {
+    "cerit": {
+      "baseUrl": "http://127.0.0.1:39017/v1/glm-5.3-flash__agent__instance_NodeBB__NodeBB-2657804c1fb6b84dc76ad3b18ecf061aaab5__1796391969",
+      "apiKey": "$E_INFRA_API_TOKEN",
+      "api": "openai-completions",
+      "models": [
+        {
+          "id": "glm-5.3-flash",
+          "contextWindow": 1048576,
+          "maxTokens": 64000,
+          "reasoning": true,
+          "compat": {
+            "thinkingTokenBudgetField": "thinking_token_budget"
+          }
+        }
+      ]
+    }
+  }
+}

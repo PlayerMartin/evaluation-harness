@@ -1,0 +1,20 @@
+{
+  "providers": {
+    "cerit": {
+      "baseUrl": "http://127.0.0.1:42929/v1/deepseek-v4.1-flash__agent__max-nobudget__instance_protonmail__webclients-c8117f446c3d1d7e117adc6e0e46__1796398984",
+      "apiKey": "$E_INFRA_API_TOKEN",
+      "api": "openai-completions",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash",
+          "contextWindow": 1048576,
+          "maxTokens": 64000,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "max": "max"
+          }
+        }
+      ]
+    }
+  }
+}

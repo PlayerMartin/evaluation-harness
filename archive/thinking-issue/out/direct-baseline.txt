@@ -1,0 +1,18 @@
+### direct-baseline: python3 thinking-issue/direct_probe.py --out thinking-issue/out/direct-baseline
+effort=high budget=16384 max_tokens=64000 -> thinking-issue/out/direct-baseline
+deepseek-v4.1-flash    instance_ansible__ansible-0fd88717c953b92ed8a504 think= 13306 answer=    19 cut=no  finish=stop   answer=clean    317s  think_end="t's final answer only one file. Need only JSON nothing else."
+deepseek-v4.1-flash    instance_future-architect__vuls-abd80417728b16c6 think= 16384 answer=    19 cut=YES finish=stop   answer=clean    391s  think_end="d. I recall Vuls uses `rpm -qa --qf '%{NAME} %{VERSION} %{RE"
+deepseek-v4.1-flash    instance_NodeBB__NodeBB-2657804c1fb6b84dc76ad3b1 think= 16384 answer=    31 cut=YES finish=stop   answer=clean    410s  think_end='\n\nMaybe final answer expected from a specific PR with files:'
+deepseek-v4.1-flash    instance_navidrome__navidrome-89b12b34bea5687c70 think= 10279 answer=    16 cut=no  finish=stop   answer=clean    253s  think_end="/agents/lastfm/client.go` only. If wrong, less. Let's final."
+deepseek-v4.1-flash    instance_protonmail__webclients-c8117f446c3d1d7e think= 10393 answer=    34 cut=no  finish=stop   answer=clean    246s  think_end="might be `.tsx`? I'll assume `.ts`.\n\nLet's answer only JSON."
+deepseek-v4.1-flash    instance_flipt-io__flipt-9d25c18b79bc7829a6fb08e think= 16384 answer=    90 cut=YES finish=stop   answer=clean    413s  think_end=':\n```\nfunc (s *Server) EvaluateFlag(ctx context.Context, r *'
+glm-5.3-flash          instance_NodeBB__NodeBB-2657804c1fb6b84dc76ad3b1 think=   338 answer=    17 cut=no  finish=stop   answer=clean     10s  think_end='c/api/topics.js`. Possibly also `src/controllers/topics.js`.'
+glm-5.3-flash          instance_ansible__ansible-0fd88717c953b92ed8a504 think=   119 answer=    15 cut=no  finish=stop   answer=clean      2s  think_end='up. The fix modified lib/ansible/plugins/lookup/password.py.'
+glm-5.3-flash          instance_future-architect__vuls-abd80417728b16c6 think=   395 answer=    18 cut=no  finish=stop   answer=clean      9s  think_end=". I'll go with scanner/redhat.go and scanner/redhat_base.go."
+glm-5.3-flash          instance_flipt-io__flipt-9d25c18b79bc7829a6fb08e think=   900 answer=    68 cut=no  finish=stop   answer=clean     14s  think_end='. Also "internal/ofrep/evaluation.go"? I\'ll keep it focused.'
+glm-5.3-flash          instance_navidrome__navidrome-89b12b34bea5687c70 think=   133 answer=    15 cut=no  finish=stop   answer=clean      9s  think_end=" No, lastfm only.\n\nI'll answer with agents/lastfm/lastfm.go."
+glm-5.3-flash          instance_protonmail__webclients-c8117f446c3d1d7e think=   896 answer=    44 cut=no  finish=stop   answer=clean     16s  think_end="tsx`? Hmm.\n\nI'll provide a reasonable set. Answer JSON only."
+glm-5.3-flash          instance_NodeBB__NodeBB-04998908ba6721d64eba79ae think=   591 answer=    17 cut=no  finish=stop   answer=clean     12s  think_end='ith src/user/email.js and src/controllers/authentication.js.'
+glm-5.3-flash          instance_NodeBB__NodeBB-7b8bffd763e2155cf88f3ebc think=  1085 answer=    11 cut=no  finish=stop   answer=clean     21s  think_end="uid) {...},\n\t...\n};\n```\n\nI'll answer with `src/api/util.js`."
+deepseek-v4.1-flash    instance_NodeBB__NodeBB-7b8bffd763e2155cf88f3ebc think= 16384 answer=    55 cut=YES finish=stop   answer=clean    399s  think_end='e(200, res, token);\n};\n```\nIf generateToken returns `{ token'
+deepseek-v4.1-flash    instance_NodeBB__NodeBB-04998908ba6721d64eba79ae think= 16384 answer=    31 cut=YES finish=stop   answer=clean    425s  think_end='med"; if they change email within interval, no confirmation?'

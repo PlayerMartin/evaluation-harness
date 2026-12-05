@@ -1,0 +1,1 @@
+{"files": ["lib/ansible/plugins/lookup/password.py", "test/units/plugins/lookup/test_password.py"]}

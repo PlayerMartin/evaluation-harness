@@ -1,0 +1,19 @@
+# Pi 1.5.2 (verified 2026-11-17, source read 2026-12-05)
+
+- `PI_CODING_AGENT_DIR` = agent dir. Pi writes `trust.json`, `auth.json`, `models-store.json` into it: must be
+  writable.
+- Extensions auto-load from `extensions/x.ts`, `extensions/d/index.ts`, or `package.json` `pi.extensions`.
+- Turn limit as an extension: count `turn_end`, call `ctx.abort()` after N.
+- Session jsonl: each assistant message has `stopReason` and `usage` (`input`, `output`, `cacheRead`, `cacheWrite`,
+  `reasoning`, `totalTokens`, `cost`).
+- `openai-completions` usage mapping: `cacheRead` = `prompt_tokens_details.cached_tokens` (fallbacks
+  `prompt_cache_hit_tokens`, `cached_tokens`); `cacheWrite` = `prompt_tokens_details.cache_write_tokens` only;
+  `input` = `prompt_tokens − cacheRead − cacheWrite`; `output` = `completion_tokens` (incl. thinking); `reasoning` =
+  `completion_tokens_details.reasoning_tokens`.
+- `stopReason`: `stop`/`end` → `stop`, `length` → `length`, `tool_calls` → `toolUse`, other finish reasons and failed
+  requests → `error`, cancelled → `aborted`.
+- Pi retries provider requests itself before ending a reply as `error`.
+- A reply without a tool call ends the run (`stop`); so does a `length` cut, even a thinking-only reply.
+- A thinking budget is sent only if model compat sets `thinkingTokenBudgetField` (default: none). Pi's `high`
+  budget is 16384; `xhigh` is clamped to `high`.
+- Never give a host-run Pi bash/read tools near benchmark data: DeepSeek searched the host for gold patches.

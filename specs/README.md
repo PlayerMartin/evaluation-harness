@@ -1,0 +1,58 @@
+# EvalHarness specification
+
+EvalHarness measures a Pi coding agent configuration on a benchmark. It runs each task in Harbor and records, per
+trial, whether the task was solved and how many tokens and turns it took. It serves harness engineering: iterate
+on the **dev** split, run the final harness once on the **eval** split.
+
+## Files
+
+| File | Capability | Prefix |
+|---|---|---|
+| [01-prepare.md](01-prepare.md) | Upstream benchmark → local Harbor dataset | `PREP` |
+| [02-split.md](02-split.md) | Fixed dev/eval split | `SPLIT` |
+| [03-run-setup.md](03-run-setup.md) | The file describing an experiment | `SETUP` |
+| [04-pi-agent.md](04-pi-agent.md) | Pi inside a Harbor trial | `AGENT` |
+| [05-execution.md](05-execution.md) | Outcomes, retries, resume, interruption | `EXEC` |
+| [06-results.md](06-results.md) | Trial records and summary | `RES` |
+| [benchmarks/swe-bench-pro-v2.md](benchmarks/swe-bench-pro-v2.md) | SWE-bench Pro V2 JS/TS adapter | `SBP` |
+| [open-questions.md](open-questions.md) | Undecided points | `Q` |
+| [facts/](facts/) | Verified behaviour of Harbor, Pi and the cerit endpoint | — |
+
+## Conventions
+
+- MUST / MUST NOT / SHOULD / MAY as in RFC 2119.
+- Requirement IDs are stable: never reused or renumbered. A dropped requirement is marked *Removed*.
+- Scenarios read *given → when → then* and cite the requirements they verify.
+- A behaviour change starts as a change to these files.
+
+## Interface
+
+```
+evalharness prepare <benchmark>     build datasets/<benchmark>/
+evalharness run <setup.yaml>        new run in runs/<name>-<YYYYMMDD-HHMMSS>/
+evalharness run <run-dir>           resume that run
+```
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| Adapter | Benchmark-specific filter + conversion of upstream tasks into Harbor task dirs |
+| Dataset | Output of `prepare`: task dirs, task index, split |
+| Stratum | Key a task is grouped by for splitting (e.g. repo) |
+| Run setup | One YAML file that fully describes an experiment |
+| Run | One execution of a run setup, in its own run dir |
+| Trial | One task × one repetition |
+| Attempt | One try at a trial = one Harbor trial. More than one only after infrastructure errors |
+| Reward | Harbor verifier's score: 1.0 solved, 0.0 not solved |
+
+## Non-goals
+
+- Statistics or analysis (pass@k, means, CIs, run comparison). A separate phase reads the trial records.
+- Grading outside the Harbor verifier. Non-binary rewards.
+- LLM judging of trajectories.
+- Dry runs. Runs over hand-picked tasks: a run always covers a whole split.
+- Image prefetching or cleanup.
+- Per-run Pi version, Pi from source, Pi files beyond AGENT-3, per-run extension options.
+- MCP. Execution anywhere but local Docker. Cross-process endpoint rate limiting.
+- Two invocations on the same run dir at once.

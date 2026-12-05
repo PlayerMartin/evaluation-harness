@@ -1,0 +1,18 @@
+# Harbor 0.26 (verified 2026-11-17)
+
+- `harbor trials start -c a.yaml -c b.yaml` merges configs in order; with `-c`, `--trial-name` is ignored, so set
+  `trial_name` in the YAML.
+- `harbor task start-env` applies no network policy and by default (`--all`) uploads `solution/` and `tests/`; use
+  only with `--no-all`, for inspection.
+- `harbor lint` validates a task dir.
+- `[verifier] environment_mode = "separate"`: verifier runs in a fresh container from the task image.
+- `[[verifier.collect]]` hooks run in the agent container after the agent phase; files written to `/logs/artifacts/`
+  reach the verifier. Upstream SWE-bench Pro has `collect = []`, which must be removed first.
+- SWE-bench Pro with separate verifier + patch collect: oracle 1.0 on 21/21 tasks (all 11 repos), no-op 0.0.
+- Verifier reward goes to `/logs/verifier/reward.txt`. The agent sees `instruction.md`, never `solution/`/`tests/`.
+- Custom agent: subclass `BaseInstalledAgent` (options model; mount host dirs; copy dirs with `upload_dir`). Its
+  `MODEL_CONNECTION` is `None`, so the endpoint must be in `agent.extra_allowed_hosts`.
+- Agent phase `no-network` + `extra_allowed_hosts`: endpoint reachable; GitHub, PyPI, raw IPs blocked. `docker exec`
+  into the container inherits the lock.
+- `environment.delete: true` removes only images Harbor built (`--rmi local`), not pulled ones.
+- `dataset.toml` references registry packages (`org/name` + digest): unusable for local splits.

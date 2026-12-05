@@ -1,0 +1,20 @@
+[
+ {
+  "stop": "toolUse",
+  "output_tokens": 2521,
+  "reasoning_tokens": 2100,
+  "thinking_chars": 7959,
+  "text": "",
+  "tools": [
+   "write"
+  ]
+ },
+ {
+  "stop": "stop",
+  "output_tokens": 192,
+  "reasoning_tokens": 0,
+  "thinking_chars": 0,
+  "text": "Saved the answer to `answer.json`.\n\n**Diagnosis:** In `agents/lastfm/lastfm_agent.go`, the Last.fm artist lookup treats both of Last.fm's \"artist not found\" outcomes as success:\n1. An error body with error code 6 (\"The artist you supplied could not be found\") isn't mapped to `agents.ErrNotFound`.\n2. A \"successful\" body with a placeholder artist name (e.g. `Unknown Artist`) and empty bio/similar/top-tracks is passed through as real data.\n\nEither way the agent overwrites existing bio/image/tags with empty or placeholder values. The fix is to translate error code 6 via `errors.As(..., *lastfm.Error)` into `agents.ErrNotFound`, and reject placeholder/empty artist results likewise, only applying updates when a genuine artist record comes back. Tests added in `agents/lastfm/lastfm_agent_test.go` cover both failure bodies.",
+  "tools": []
+ }
+]

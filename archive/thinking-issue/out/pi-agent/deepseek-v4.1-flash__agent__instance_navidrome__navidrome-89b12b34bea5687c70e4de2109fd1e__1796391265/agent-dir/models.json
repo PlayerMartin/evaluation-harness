@@ -1,0 +1,20 @@
+{
+  "providers": {
+    "cerit": {
+      "baseUrl": "http://127.0.0.1:39069/v1/deepseek-v4.1-flash__agent__instance_navidrome__navidrome-89b12b34bea5687c70e4de2109fd1e__1796391265",
+      "apiKey": "$E_INFRA_API_TOKEN",
+      "api": "openai-completions",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash",
+          "contextWindow": 1048576,
+          "maxTokens": 64000,
+          "reasoning": true,
+          "compat": {
+            "thinkingTokenBudgetField": "thinking_token_budget"
+          }
+        }
+      ]
+    }
+  }
+}

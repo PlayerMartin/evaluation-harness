@@ -1,0 +1,10 @@
+[
+ {
+  "stop": "length",
+  "output_tokens": 64000,
+  "reasoning_tokens": 64000,
+  "thinking_chars": 242636,
+  "text": "",
+  "tools": []
+ }
+]

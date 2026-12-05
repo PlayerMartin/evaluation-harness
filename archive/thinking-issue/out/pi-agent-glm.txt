@@ -1,0 +1,10 @@
+### pi-agent-glm: uv run python thinking-issue/pi_probe.py --agent agents/glm-flash-high.yaml --mode agent --out thinking-issue/out/pi-agent
+agent=agents/glm-flash-high.yaml model=glm-5.3-flash thinking=high mode=agent -> /home/martin/evalharness/thinking-issue/out/pi-agent
+glm-5.3-flash        agent   instance_NodeBB__NodeBB-2657804c1fb6b84dc76a turns= 2 think_tokens=[1171, 0] out_tokens=[1331, 63] text_chars=[717, 323] tools=[['write'], []] last_stop=stop answer.json=written 22s exit=0
+glm-5.3-flash        agent   instance_flipt-io__flipt-9d25c18b79bc7829a6f turns= 2 think_tokens=[181, 0] out_tokens=[376, 185] text_chars=[472, 842] tools=[['write'], []] last_stop=stop answer.json=written 12s exit=0
+glm-5.3-flash        agent   instance_navidrome__navidrome-89b12b34bea568 turns= 2 think_tokens=[2100, 0] out_tokens=[2521, 192] text_chars=[0, 827] tools=[['write'], []] last_stop=stop answer.json=written 46s exit=0
+glm-5.3-flash        agent   instance_future-architect__vuls-abd80417728b turns= 2 think_tokens=[6763, 5] out_tokens=[6790, 230] text_chars=[0, 949] tools=[['write'], []] last_stop=stop answer.json=written 111s exit=0
+glm-5.3-flash        agent   instance_protonmail__webclients-c8117f446c3d turns= 2 think_tokens=[1371, 4] out_tokens=[1875, 92] text_chars=[1134, 408] tools=[['write'], []] last_stop=stop answer.json=written 35s exit=0
+glm-5.3-flash        agent   instance_NodeBB__NodeBB-7b8bffd763e2155cf88f turns= 2 think_tokens=[363, 0] out_tokens=[390, 121] text_chars=[0, 564] tools=[['write'], []] last_stop=stop answer.json=written 8s exit=0
+glm-5.3-flash        agent   instance_ansible__ansible-0fd88717c953b92ed8 turns= 2 think_tokens=[9687, 4] out_tokens=[10874, 128] text_chars=[737, 564] tools=[['write'], []] last_stop=stop answer.json=written 190s exit=0
+glm-5.3-flash        agent   instance_NodeBB__NodeBB-04998908ba6721d64eba turns= 2 think_tokens=[7004, 0] out_tokens=[7216, 83] text_chars=[865, 432] tools=[['write'], []] last_stop=stop answer.json=written 140s exit=0
