@@ -9,6 +9,8 @@
 - `[[verifier.collect]]` hooks run in the agent container after the agent phase; files written to `/logs/artifacts/`
   reach the verifier. Upstream SWE-bench Pro has `collect = []`, which must be removed first.
 - SWE-bench Pro with separate verifier + patch collect: oracle 1.0 on 21/21 tasks (all 11 repos), no-op 0.0.
+- `[environment.healthcheck]` runs in the agent container after start, before agent setup, repeated until exit 0
+  (else the trial fails after `retries`, default 3) (source read 2026-12-05).
 - Verifier reward goes to `/logs/verifier/reward.txt`. The agent sees `instruction.md`, never `solution/`/`tests/`.
 - Custom agent: subclass `BaseInstalledAgent` (options model; mount host dirs; copy dirs with `upload_dir`). Its
   `MODEL_CONNECTION` is `None`, so the endpoint must be in `agent.extra_allowed_hosts`.
