@@ -1,0 +1,76 @@
+"""A prepared dataset on disk: datasets/<benchmark>/{tasks/, index.jsonl, split.json}."""
+
+import json
+from pathlib import Path
+
+from evalharness import EvalHarnessError
+from evalharness.files import write_atomic
+from evalharness.split import Split, Task, split_problems
+
+
+def index_path(dataset_dir: Path) -> Path:
+    return dataset_dir / "index.jsonl"
+
+
+def split_path(dataset_dir: Path) -> Path:
+    return dataset_dir / "split.json"
+
+
+def tasks_dir(dataset_dir: Path) -> Path:
+    return dataset_dir / "tasks"
+
+
+def index_text(tasks: list[Task]) -> str:
+    # PREP-7: sorted by id.
+    lines = [json.dumps({"id": t.id, "stratum": t.stratum}) for t in sorted(tasks, key=lambda t: t.id)]
+    return "".join(line + "\n" for line in lines)
+
+
+def split_text(split: Split) -> str:
+    data = {"dev_fraction": split.dev_fraction, "seed": split.seed, "dev": list(split.dev), "eval": list(split.eval)}
+    return json.dumps(data, indent=2) + "\n"
+
+
+def read_index(dataset_dir: Path) -> list[str]:
+    """The task ids in index.jsonl."""
+    path = index_path(dataset_dir)
+    if not path.is_file():
+        raise EvalHarnessError(f"{path} not found; run `evalharness prepare {dataset_dir.name}` first")
+    ids = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        try:
+            ids.append(str(json.loads(line)["id"]))
+        except (ValueError, KeyError, TypeError) as exc:
+            raise EvalHarnessError(f"{path}:{number}: invalid task row ({exc})") from exc
+    return ids
+
+
+def read_split(dataset_dir: Path) -> Split:
+    path = split_path(dataset_dir)
+    if not path.is_file():
+        raise EvalHarnessError(f"{path} not found; run `evalharness prepare {dataset_dir.name}` first")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return Split(
+            dev_fraction=float(data["dev_fraction"]),
+            seed=int(data["seed"]),
+            dev=tuple(str(t) for t in data["dev"]),
+            eval=tuple(str(t) for t in data["eval"]),
+        )
+    except (ValueError, KeyError, TypeError) as exc:
+        raise EvalHarnessError(f"{path}: invalid split ({exc})") from exc
+
+
+def check_split(split: Split, index_ids: list[str], dataset_dir: Path) -> None:
+    problems = split_problems(split, index_ids)
+    if problems:
+        details = "\n  ".join(problems)
+        raise EvalHarnessError(f"{split_path(dataset_dir)} disagrees with {index_path(dataset_dir)}:\n  {details}")
+
+
+def write_index(dataset_dir: Path, tasks: list[Task]) -> None:
+    write_atomic(index_path(dataset_dir), index_text(tasks))
+
+
+def write_split(dataset_dir: Path, split: Split) -> None:
+    write_atomic(split_path(dataset_dir), split_text(split))
