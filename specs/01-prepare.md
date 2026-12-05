@@ -27,6 +27,7 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
 - **PREP-11** `prepare` creates `split.json` only if it doesn't exist (SPLIT-6).
 - **PREP-12** `prepare` MUST NOT pull or build task images.
 - **PREP-13** `index.jsonl` and `split.json` are versioned with the project; `tasks/` is not (regenerable, PREP-9).
+- **PREP-14** `prepare` then builds the pinned Pi (AGENT-2), unless that version is already built.
 
 ## Scenarios
 

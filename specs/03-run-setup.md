@@ -16,10 +16,10 @@ model:
   id: glm-5.3-flash
   context_window: 1000000
   max_tokens: 64000             # per model reply
-  thinking: high                # off | minimal | low | medium | high | xhigh
+  thinking: high                # off | low | high | xhigh | max
 agent:
-  max_turns: 150                # default: no limit
   extensions:                   # default: none
+    - ../src/evalharness/extensions/turn_limit.ts   # built-in (AGENT-10)
     - ../extensions/my-extension
     - ../extensions/single-file.ts
 ```
@@ -28,7 +28,7 @@ agent:
 
 - **SETUP-1** A run setup is one self-contained YAML file. It MUST NOT include or reference other config files;
   extensions are its only external paths.
-- **SETUP-2** All fields are required except `agent.max_turns` and `agent.extensions` (defaults above).
+- **SETUP-2** All fields are required except `agent.extensions` (default above).
 - **SETUP-3** An unknown key is an error.
 - **SETUP-4** Relative paths resolve against the setup file's directory.
 - **SETUP-5** `name` is usable in a directory name. Each new run gets `runs/<name>-<YYYYMMDD-HHMMSS>/` (local start
@@ -37,8 +37,9 @@ agent:
 - **SETUP-7** The API key is read from the env variable `api_key_env`; `.env` in the project root is loaded if
   present, and the real environment wins over it. The key reaches the container only as an environment variable
   and MUST NOT appear in any file in the run dir.
-- **SETUP-8** `thinking` is passed to Pi as its thinking level. No separate thinking budget is sent, so `max_tokens`
-  is the only limit on a reply.
+- **SETUP-8** `thinking` is passed to Pi as its thinking level and reaches the endpoint verbatim as
+  `reasoning_effort` (`off` as `none`), via the model's `thinkingLevelMap`. Only levels every cerit model accepts
+  are allowed (facts/cerit.md). No separate thinking budget is sent, so `max_tokens` is the only limit on a reply.
 - **SETUP-9** The setup MUST NOT set the Pi version (AGENT-1), task timeouts, resources or network policy.
 - **SETUP-10** The whole setup, including the extension checks of AGENT-8, is validated before any trial starts.
 

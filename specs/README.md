@@ -28,8 +28,7 @@ on the **dev** split, run the final harness once on the **eval** split.
 ## Interface
 
 ```
-evalharness build-pi                build the pinned Pi in .cache/pi-runtime/<version>/ (AGENT-2)
-evalharness prepare <benchmark>     build datasets/<benchmark>/
+evalharness prepare <benchmark>     build datasets/<benchmark>/ and the pinned Pi in .cache/pi-runtime/<version>/
 evalharness run <setup.yaml>        new run in runs/<name>-<YYYYMMDD-HHMMSS>/
 evalharness run <run-dir>           resume that run
 ```

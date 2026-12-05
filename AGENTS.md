@@ -16,16 +16,20 @@
   early returns.
 - Entities are `@dataclass(frozen=True)` and may hold logic closely tied to their own data (rich domain model):
   methods and `@property` that compute from their fields, without I/O. No stateful service objects.
+- Exception: input files we validate (the run setup) are pydantic `BaseModel`s with
+  `ConfigDict(extra="forbid", frozen=True)`, whose types and `Field` constraints replace hand-written checks. Same
+  rules otherwise: no validators beyond `Field`/`Annotated` constraints, logic only as `@property` or methods.
 - LINQ-style is fine: comprehensions, `sum`/`any`/`all`/`min`/`max`/`sorted` with `key=`. No nested
   comprehensions or chains that read inside out; use a `for` loop instead.
-- Avoid: inheritance, ABCs, Protocols (sole exception: the Harbor agent subclass); decorators beyond `@dataclass`,
+- Avoid: inheritance, ABCs, Protocols (sole exceptions: the Harbor agent subclass and pydantic
+  `BaseModel`, see above); decorators beyond `@dataclass`,
   `@property` and pytest's; metaclasses, descriptors, dunder magic; dynamic imports, registries, entry points;
   global mutable state, monkeypatching, `functools` tricks, walrus; `asyncio` (unless Harbor's agent interface
   requires it); `shell=True`.
 - Style: PEP 8 names (`snake_case`, `PascalCase` classes, `UPPER_CASE` constants); absolute imports; type hints on
   all signatures and fields, modern syntax (`list[str]`, `X | None`), no `Any` where a real type exists;
   `encoding="utf-8"` on every text read and write.
-- Dependencies: stdlib + `pyyaml`, `tomlkit`, `python-dotenv`, `harbor`. New ones need user approval.
+- Dependencies: stdlib + `pyyaml`, `tomlkit`, `python-dotenv`, `pydantic`, `harbor`. New ones need user approval.
 
 ## Design
 

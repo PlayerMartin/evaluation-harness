@@ -62,7 +62,7 @@ recorded, never retried automatically.
 ## Scenarios
 
 - **Solved** (EXEC-5): agent fixes the task, verifier gives 1.0 → `passed`.
-- **Turn limit** (EXEC-5, AGENT-11): hits `max_turns` with a wrong patch, reward 0.0 → `failed`, not `error`.
+- **Turn limit** (EXEC-5, AGENT-11): hits the turn limit with a wrong patch, reward 0.0 → `failed`, not `error`.
 - **Provider error** (EXEC-6): session ended on HTTP 503 after Pi's retries, verifier gave 0.0 → `error`
   (`provider`).
 - **Thinking-only reply** (EXEC-6, 12): a reply spends all of `max_tokens` on thinking, Pi ends → `error`

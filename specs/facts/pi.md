@@ -23,4 +23,8 @@
 - A reply without a tool call ends the run (`stop`); so does a `length` cut, even a thinking-only reply.
 - A thinking budget is sent only if model compat sets `thinkingTokenBudgetField` (default: none). Pi's `high`
   budget is 16384; `xhigh` is clamped to `high`.
+- `openai-completions` thinking level → `reasoning_effort` (captured requests, 2026-12-05): without
+  `thinkingLevelMap`, `off` sends no field, `minimal`/`low`/`medium`/`high` are sent as is, `xhigh` and `max` are
+  sent as `high`. A mapped value is sent verbatim (`off` too, if a string); `null` makes a level unsupported, and
+  an unsupported level is clamped to the next supported one up.
 - Never give a host-run Pi bash/read tools near benchmark data: DeepSeek searched the host for gold patches.

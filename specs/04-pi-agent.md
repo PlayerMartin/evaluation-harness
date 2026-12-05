@@ -6,14 +6,15 @@ exactly the Pi agent dir built for the run.
 ## Requirements
 
 - **AGENT-1** One Pi version is pinned for the whole project; every run and benchmark uses it.
-- **AGENT-2** Pi is built once on the host by `evalharness build-pi` and made available read-only in the trial
-  container; never installed during a trial. `run` fails before any trial if it isn't built.
+- **AGENT-2** `evalharness prepare` builds `.cache/pi-runtime/<version>/`: the official Node v22.23.5 linux-x64
+  build, checksum-verified, and Pi installed with its npm; the host needs no Node. In the trial
+  container it is mounted read-only and Pi runs on that Node, never the image's (too old: NodeBB has v18); nothing
+  is installed during a trial. `run` fails before any trial if it isn't built.
 - **AGENT-3** A new run builds `<run-dir>/pi-agent/` (what `PI_CODING_AGENT_DIR` points to), containing only:
   - `models.json`: one provider with id `endpoint`, built from the setup's `endpoint` (API key as an env variable
     reference), and a model from `model` (`id`, context window, `max_tokens`, reasoning on);
   - `settings.json`: provider `endpoint` and the model as default, `thinking` as default thinking level;
-  - a copy of each extension in `agent.extensions`, at `extensions/<basename>`;
-  - the turn-limit extension if `agent.max_turns` is set (AGENT-10).
+  - a copy of each extension in `agent.extensions`, at `extensions/<basename>`.
 
   Every other Pi setting (compaction, retries, tools) is Pi's default.
 - **AGENT-4** The agent dir works on the host as is: `PI_CODING_AGENT_DIR=<run-dir>/pi-agent pi` starts the same
@@ -23,11 +24,14 @@ exactly the Pi agent dir built for the run.
 - **AGENT-7** An extension is a directory (`index.ts`, or `package.json` declaring `pi.extensions`) or a single
   `.ts` file, loaded by Pi's own discovery.
 - **AGENT-8** Every extension path exists; no two extensions share a basename (compared without `.ts`).
-- **AGENT-9** Extensions are self-contained (needed npm packages inside their directory) and copied as is.
-  EvalHarness installs nothing and doesn't interpret them.
-- **AGENT-10** A turn is one model reply plus the tool calls it makes. With `agent.max_turns` set, a built-in
-  extension ends the Pi run when that many turns have completed, adding no prompt text. This is a normal end,
-  never an EXEC-6 error.
+- **AGENT-9** Extensions are self-contained (needed npm packages inside their directory, as the container has no
+  internet) and copied with every symlink replaced by what it points to, so a `node_modules` linked from elsewhere
+  works too. A symlink to nothing fails `run` before any trial, naming the extension. EvalHarness installs nothing
+  and doesn't interpret them.
+- **AGENT-10** A turn is one model reply plus the tool calls it makes. The built-in extension
+  `src/evalharness/extensions/turn_limit.ts` ends the Pi run when 100 turns (a constant in the file) have completed,
+  adding no prompt text. A setup uses it by listing it in `agent.extensions`, like any extension (default: no
+  limit). Its end is a normal end, never an EXEC-6 error.
 - **AGENT-11** A run ended by the turn limit is graded like any finished run (EXEC-5).
 - **AGENT-12** Pi runs non-interactively in the task's working directory with the task instruction as the prompt,
   verbatim. EvalHarness adds no prompt text.
@@ -46,6 +50,6 @@ exactly the Pi agent dir built for the run.
 - **Local reproduction** (AGENT-4): finished run → `PI_CODING_AGENT_DIR=<run-dir>/pi-agent pi` on the host starts
   with the same model, thinking level and extensions.
 - **Name clash** (AGENT-8): extensions `a/tools` and `b/tools` → `run` fails before any trial, naming the clash.
-- **Turn limit** (AGENT-10, 11): `max_turns: 5`, task unsolved in 5 turns → `turns` = 5 (RES-4), Pi exits 0, the
+- **Turn limit** (AGENT-10, 11): turn limit listed, task unsolved in 100 turns → `turns` = 100 (RES-4), Pi exits 0, the
   verifier grades what's left, the prompt never mentions a limit.
 - **No network** (AGENT-13): agent phase without network → connecting to any host but the endpoint fails.
