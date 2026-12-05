@@ -2,6 +2,9 @@
 
 - `harbor trials start -c a.yaml -c b.yaml` merges configs in order; with `-c`, `--trial-name` is ignored, so set
   `trial_name` in the YAML.
+- The trial dir is always `trials_dir / trial_name`, and `trial_name` is the Docker Compose project name
+  (`<trial_name>__env`, `<trial_name>__verifier__...`). Concurrent trials with the same `trial_name` recreate each
+  other's containers.
 - `harbor task start-env` applies no network policy and by default (`--all`) uploads `solution/` and `tests/`; use
   only with `--no-all`, for inspection.
 - `harbor lint` validates a task dir.

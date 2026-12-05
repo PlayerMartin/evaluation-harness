@@ -1,6 +1,7 @@
-"""One attempt = one `harbor trials start` into `trials/<trial-id>/attempt-<n>/` (EXEC-2, RES-1)."""
+"""One attempt = one `harbor trials start` into `trials/<trial-id>/attempt-<n>-<token>/` (EXEC-2, RES-1)."""
 
 import re
+import secrets
 import subprocess
 from pathlib import Path
 
@@ -9,25 +10,28 @@ import yaml
 from evalharness.pi_agent import IMPORT_PATH, RUNTIME_MOUNT
 from evalharness.run_setup import Setup
 
-ATTEMPT_DIR = re.compile(r"attempt-(\d+)")
+ATTEMPT_DIR = re.compile(r"attempt-(\d+)-[0-9a-f]{8}")
 
 
-def attempt_numbers(trial_dir: Path) -> list[int]:
+def attempt_dirs(trial_dir: Path) -> dict[int, Path]:
+    """Attempt dirs by number."""
     if not trial_dir.is_dir():
-        return []
+        return {}
     matches = [ATTEMPT_DIR.fullmatch(p.name) for p in trial_dir.iterdir() if p.is_dir()]
-    return sorted(int(m.group(1)) for m in matches if m)
+    return {int(m.group(1)): trial_dir / m.group(0) for m in matches if m}
 
 
 def next_attempt_dir(trial_dir: Path) -> Path:
     """EXEC-17: one above the highest existing attempt, cancelled ones included."""
-    return trial_dir / f"attempt-{max(attempt_numbers(trial_dir), default=0) + 1}"
+    number = max(attempt_dirs(trial_dir), default=0) + 1
+    # EXEC-17: the dir name is Harbor's trial_name, which names the Docker Compose projects, so it must be unique.
+    return trial_dir / f"attempt-{number}-{secrets.token_hex(4)}"
 
 
 def last_attempt_dir(trial_dir: Path) -> Path | None:
-    """RES-7: the highest attempt-<n>."""
-    numbers = attempt_numbers(trial_dir)
-    return trial_dir / f"attempt-{numbers[-1]}" if numbers else None
+    """RES-7: the attempt with the highest number."""
+    dirs = attempt_dirs(trial_dir)
+    return dirs[max(dirs)] if dirs else None
 
 
 def harbor_config(

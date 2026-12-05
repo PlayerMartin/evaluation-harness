@@ -20,7 +20,7 @@ def main() -> None:
     config = yaml.safe_load(Path(sys.argv[sys.argv.index("-c") + 1]).read_text(encoding="utf-8"))
     trial_dir = Path(config["trials_dir"]) / config["trial_name"]
     trial_id = Path(config["trials_dir"]).name
-    attempt = int(config["trial_name"].removeprefix("attempt-"))
+    attempt = int(config["trial_name"].split("-")[1])
     scenarios = json.loads(Path(os.environ["FAKE_HARBOR_SCENARIOS"]).read_text(encoding="utf-8"))
     scenario = scenarios.get(trial_id, {})
     if isinstance(scenario, list):

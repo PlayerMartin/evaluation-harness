@@ -38,9 +38,9 @@ exactly the Pi agent dir built for the run.
 - **AGENT-13** The agent phase uses the task's network policy, plus the hostname of `endpoint.base_url` as the only
   extra allowed host.
 - **AGENT-14** Pi's session is the transcript: system prompt, task prompt, every reply with its thinking and tool
-  calls, every tool result. One jsonl per attempt, saved as `attempt-<n>/pi-session.jsonl`; it is the source of
+  calls, every tool result. One jsonl per attempt, saved as `attempt-<n>-<token>/pi-session.jsonl`; it is the source of
   token and turn counts (RES-4) and of transcript analysis.
-- **AGENT-15** Pi's exit code and stderr are saved as `attempt-<n>/agent/pi-exit-code` and `agent/pi-stderr.txt`
+- **AGENT-15** Pi's exit code and stderr are saved as `attempt-<n>-<token>/agent/pi-exit-code` and `agent/pi-stderr.txt`
   (EXEC-6, EXEC-20). No exit code means Harbor stopped Pi (agent timeout).
 
 ## Scenarios

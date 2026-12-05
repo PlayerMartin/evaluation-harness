@@ -12,7 +12,7 @@ attempt's full logs. EvalHarness does no analysis itself.
     setup.yaml               exact copy of the run setup
     pi-agent/                Pi agent dir (AGENT-3)
     trials/<trial-id>/
-      attempt-<n>/           one Harbor trial (Harbor's trial dir):
+      attempt-<n>-<token>/   one Harbor trial (Harbor's trial dir, EXEC-17):
         harbor-config.yaml   the config passed to `harbor trials start -c`
         harbor.log           Harbor's console output
         result.json          Harbor's result; with trial.log and exception.txt, its log
@@ -44,7 +44,8 @@ attempt's full logs. EvalHarness does no analysis itself.
 - **RES-5** For an `error` trial, counts are filled in if its last attempt has a Pi session, else `null`.
 - **RES-6** `results.jsonl` holds one record per trial with a final outcome, in EXEC-4 order, rebuilt from the
   `outcome.json` files at the end of every invocation.
-- **RES-7** A trial's files are in `trials/<trial_id>/`; its last attempt is the highest `attempt-<n>`.
+- **RES-7** A trial's files are in `trials/<trial_id>/`; its last attempt is the `attempt-<n>-<token>` with the
+  highest `<n>`.
 - **RES-8** `summary.json`, computed from `results.jsonl` and rebuilt with it:
 
   ```json
@@ -73,6 +74,6 @@ attempt's full logs. EvalHarness does no analysis itself.
 - **Interrupted** (RES-6, 8, EXEC-16): stopped after 133 of 135 trials → 133 lines, `trials` = 135, counts sum to
   133.
 - **Re-run** (RES-4, 7): attempt 1 cancelled, attempt 2 `passed` on resume → reward 1.0, counts from attempt 2 only,
-  `attempt-1/` kept.
+  `attempt-1-<token>/` kept.
 - **Error before agent** (RES-5): every attempt failed at image pull → `reward`, tokens, `turns` all `null`;
   `error` names the environment error.

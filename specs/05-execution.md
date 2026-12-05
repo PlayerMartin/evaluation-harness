@@ -50,7 +50,9 @@ recorded, never retried automatically.
 - **EXEC-11** `run <run-dir>` resumes using the setup copy in the run dir, never the original file.
 - **EXEC-12** On resume, trials with no outcome run again; all others, `error` included, are skipped. A manual
   re-run of an `error` trial: delete its `outcome.json`, then resume.
-- **EXEC-17** A new attempt is numbered one above the highest existing `attempt-<n>` dir, cancelled ones included.
+- **EXEC-17** A new attempt is numbered one above the highest existing `<n>` of the `attempt-<n>-<token>` dirs,
+  cancelled ones included. `<token>` is 8 random hex chars, new per attempt: the dir name is Harbor's `trial_name`,
+  which names the attempt's Docker Compose projects, so it must be unique across concurrent trials and runs.
 - **EXEC-13** Resume trusts the run dir; it does not check whether tasks, extensions or Pi changed.
 
 ### Interruption

@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -85,19 +86,30 @@ def the_run_dir(project: Path) -> Path:
     return run_dir
 
 
+def the_attempt(trial_dir: Path, number: int) -> Path:
+    (attempt,) = trial_dir.glob(f"attempt-{number}-*")
+    return attempt
+
+
+def entry_names(trial_dir: Path) -> list[str]:
+    return sorted(re.sub(r"-[0-9a-f]{8}$", "-<token>", p.name) for p in trial_dir.iterdir())
+
+
 def lines(path: Path) -> list[dict[str, object]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
 def test_complete(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """EXEC-1, EXEC-4, RES-1, RES-6, RES-8, RES-10: every trial once, records in order, summary and log line."""
+    """EXEC-1, EXEC-4, EXEC-17, RES-1, RES-6, RES-8, RES-10: every trial once, records in order, attempt dir names
+    unique across trials, summary and log line."""
     start(project, project / "setup.yaml")
     run_dir = the_run_dir(project)
     assert run_dir.name.startswith("smoke-")
     assert (run_dir / "setup.yaml").read_text(encoding="utf-8") == (project / "setup.yaml").read_text(encoding="utf-8")
     assert (run_dir / "pi-agent" / "models.json").is_file()
-    attempt = run_dir / "trials" / "t-a__r1" / "attempt-1"
+    attempt = the_attempt(run_dir / "trials" / "t-a__r1", 1)
     assert (attempt / "pi-session.jsonl").is_file() and (attempt / "harbor.log").is_file()
+    assert len({p.name for p in run_dir.glob("trials/*/attempt-*")}) == len(TRIALS)
     assert [r["trial_id"] for r in lines(run_dir / "results.jsonl")] == TRIALS
     summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
     assert summary == {
@@ -163,12 +175,8 @@ def test_resume(project: Path) -> None:
     records = {r["trial_id"]: r for r in lines(run_dir / "results.jsonl")}
     assert list(records) == TRIALS
     assert records["t-a__r1"]["error"] == "provider: 503: down"  # not re-run
-    assert sorted(p.name for p in (run_dir / "trials" / "t-a__r1").iterdir()) == ["attempt-1", "outcome.json"]
-    assert sorted(p.name for p in (run_dir / "trials" / "t-a__r2").iterdir()) == [
-        "attempt-1",
-        "attempt-2",
-        "outcome.json",
-    ]
+    assert entry_names(run_dir / "trials" / "t-a__r1") == ["attempt-1-<token>", "outcome.json"]
+    assert entry_names(run_dir / "trials" / "t-a__r2") == ["attempt-1-<token>", "attempt-2-<token>", "outcome.json"]
     assert [e["invocation"] for e in lines(project / "runs" / "log.jsonl")] == ["new", "resume"]
 
 
@@ -180,7 +188,7 @@ def test_re_run(project: Path) -> None:
     start(project, run_dir)
     record = json.loads((run_dir / "trials" / "t-a__r1" / "outcome.json").read_text(encoding="utf-8"))
     assert (record["reward"], record["output_tokens"]) == (1.0, 50)
-    assert (run_dir / "trials" / "t-a__r1" / "attempt-1" / "pi-session.jsonl").is_file()
+    assert (the_attempt(run_dir / "trials" / "t-a__r1", 1) / "pi-session.jsonl").is_file()
 
 
 def test_edited_setup(project: Path) -> None:
@@ -251,7 +259,7 @@ def test_interrupt(project: Path) -> None:
     process = subprocess.Popen(command, cwd=project, env=env, start_new_session=True, stdout=subprocess.PIPE, text=True)
     deadline = time.time() + 30
     while time.time() < deadline:
-        started = list((project / "runs").glob("*/trials/*/attempt-1/agent"))
+        started = list((project / "runs").glob("*/trials/*/attempt-1-*/agent"))
         if len(started) == 3:  # t-a__r1 finished, t-a__r2 and t-b__r1 waiting
             break
         time.sleep(0.05)
