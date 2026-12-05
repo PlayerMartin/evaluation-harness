@@ -11,10 +11,10 @@ from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
 IMPORT_PATH = "evalharness.pi_agent:PiAgent"
-RUNTIME_MOUNT = PurePosixPath("/opt/evalharness-pi")  # AGENT-2: .cache/pi-runtime/<version>/, read-only
+RUNTIME_MOUNT = PurePosixPath("/opt/pi")  # AGENT-2: .cache/pi-runtime/<version>/, read-only
 # AGENT-2: Pi runs on the runtime's Node, never on the image's, which the agent's tools keep using.
 PI = f"{RUNTIME_MOUNT}/bin/node {RUNTIME_MOUNT}/bin/pi"
-AGENT_DIR = PurePosixPath("/tmp/evalharness-pi-agent")
+AGENT_DIR = PurePosixPath("/tmp/pi-agent")
 # /logs/agent is the attempt's agent/ dir on the host.
 SESSIONS_DIR = PurePosixPath("/logs/agent/sessions")
 EXIT_CODE = PurePosixPath("/logs/agent/pi-exit-code")
