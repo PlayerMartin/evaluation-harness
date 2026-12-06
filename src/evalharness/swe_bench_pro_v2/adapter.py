@@ -50,7 +50,9 @@ def fetch(dest: Path, url: str, commit: str) -> Path:
         ["checkout", "-q", "FETCH_HEAD"],
     ]
     for args in steps:
-        result = subprocess.run(["git", *args], cwd=dest, capture_output=True, text=True, check=False)
+        # PREP-15: Git for Windows defaults to core.autocrlf=true, which would check out CRLF task files.
+        git = ["git", "-c", "core.autocrlf=false", *args]
+        result = subprocess.run(git, cwd=dest, capture_output=True, text=True, check=False)
         if result.returncode != 0:
             raise EvalHarnessError(f"git {' '.join(args)} failed for {url}:\n{result.stderr.strip()}")
     return dest / TASKS_SUBDIR
@@ -102,7 +104,7 @@ def transform(task_dir: Path) -> None:
     verifier["collect"].append({"command": COLLECT, "timeout_sec": COLLECT_TIMEOUT_SEC})
     environment = doc.setdefault("environment", tomlkit.table())
     environment["healthcheck"] = {"command": HEALTHCHECK}
-    toml_path.write_text(tomlkit.dumps(doc), encoding="utf-8")
+    toml_path.write_text(tomlkit.dumps(doc), encoding="utf-8", newline="\n")  # PREP-15
 
     # SBP-6: the upstream script runs unchanged, after the wrapper applied the patch.
     test_sh.rename(test_sh.with_name(UPSTREAM_TEST))

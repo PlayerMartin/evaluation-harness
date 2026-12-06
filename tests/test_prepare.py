@@ -112,6 +112,16 @@ def test_re_prepare(upstream: Path, tmp_path: Path) -> None:
     assert split_path(dataset).stat().st_mtime_ns == split_mtime
 
 
+def test_windows_checkout(upstream: Path, tmp_path: Path) -> None:
+    """PREP-15: no task file and no index line contains CRLF. On Windows this runs with Git's default
+    core.autocrlf=true, which made every task file CRLF."""
+    datasets = tmp_path / "datasets"
+    run_prepare(upstream, datasets)
+    dataset = datasets / NAME
+    crlf = [path for path, data in tree_bytes(dataset).items() if b"\r\n" in data]
+    assert crlf == []
+
+
 def test_protected(upstream: Path, tmp_path: Path) -> None:
     """SPLIT-6: existing split.json -> prepare -> file unchanged, even if made with other parameters."""
     datasets = tmp_path / "datasets"

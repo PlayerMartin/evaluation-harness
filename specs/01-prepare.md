@@ -28,6 +28,9 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
 - **PREP-12** `prepare` MUST NOT pull or build task images.
 - **PREP-13** `index.jsonl` and `split.json` are versioned with the project; `tasks/` is not (regenerable, PREP-9).
 - **PREP-14** `prepare` then builds the pinned Pi (AGENT-2), unless that version is already built.
+- **PREP-15** The dataset is byte-identical on Linux and Windows: task files keep upstream's line endings (LF),
+  whatever the host's git `core.autocrlf`, and files `prepare` writes use LF. Task files run in Linux containers,
+  where a CRLF test patch doesn't apply.
 
 ## Scenarios
 
@@ -38,3 +41,4 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
 - **Shape change** (PREP-6): an upstream task the adapter doesn't expect → `prepare` fails naming the task; no
   dataset written.
 - **Wrong count** (PREP-5): filter keeps a different number → `prepare` fails reporting expected and actual.
+- **Windows checkout** (PREP-15): host git with `core.autocrlf=true` → no task file contains CRLF.

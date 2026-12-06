@@ -8,7 +8,12 @@
 - Harbor starts an attempt with `docker compose up`, which pulls a missing image: an image removed between attempts
   costs a pull, not a failed trial.
 - Docker VMM keeps everything in `%LOCALAPPDATA%\Docker\vm-data\DockerDesktop.raw`, a sparse file (0.02 GB on disk
-  when empty). Whether it shrinks after images are deleted: unverified.
+  when empty). It shrinks when images are deleted: on disk it stays about Docker's own total (`docker system df`).
+- The containerd image store keeps the compressed download and the unpacked image: on disk an image takes ~3.1× its
+  compressed size (protonmail: 5.1–5.4 GB download → 15.7–16.6 GB).
+- Dev split task images: 70 GB of unique compressed layers (126 GB if nothing were shared), so ~215 GB on disk to
+  keep them all; protonmail alone is 53 GB of it. Images of one repo share base layers; protonmail and NodeBB each
+  have two bases, so less.
 
 ## Mounts
 
