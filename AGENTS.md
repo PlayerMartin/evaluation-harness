@@ -41,7 +41,7 @@
 
 - Attempt = subprocess `harbor trials start -c <config.yaml>`, output logged into the attempt dir; results read
   from Harbor's trial dir.
-- The Harbor command is a parameter (default `["harbor"]`) so tests can substitute a fake.
+- The Harbor and Docker commands are parameters (default `["harbor"]`, `["docker"]`) so tests can substitute fakes.
 
 ## Errors and output
 

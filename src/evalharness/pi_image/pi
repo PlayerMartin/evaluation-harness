@@ -1,0 +1,8 @@
+#!/bin/sh
+# AGENT-2: Pi on the image's own Node: musl in Alpine containers, glibc elsewhere.
+# The musl loader's --library-path, unlike LD_LIBRARY_PATH, doesn't reach the processes Pi starts.
+runtime=$(dirname "$0")
+if [ -e /lib/ld-musl-x86_64.so.1 ]; then
+  exec /lib/ld-musl-x86_64.so.1 --library-path "$runtime/musl/lib" "$runtime/musl/bin/node" "$runtime/musl/bin/pi" "$@"
+fi
+exec "$runtime/glibc/bin/node" "$runtime/glibc/bin/pi" "$@"

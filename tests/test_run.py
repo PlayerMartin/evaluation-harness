@@ -11,10 +11,11 @@ import pytest
 import yaml
 
 from evalharness import EvalHarnessError
-from evalharness.pi_build import pi_dir
+from evalharness.pi_image import PI_IMAGE
 from evalharness.run import run
 
 FAKE_HARBOR = Path(__file__).with_name("fake_harbor.py")
+FAKE_DOCKER = Path(__file__).with_name("fake_docker.py")
 TASKS = {"dev": ["t-a", "t-b"], "eval": ["t-c"]}
 KEY = "secret-key-value-123"
 SETUP = {
@@ -31,7 +32,8 @@ TRIALS = ["t-a__r1", "t-a__r2", "t-b__r1", "t-b__r2"]
 
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
-    """A project folder: prepared dataset, built Pi, a fake `harbor` on PATH, a setup file."""
+    """A project folder: prepared dataset, built Pi image, a setup file, and fake `harbor` and `docker` on PATH,
+    for the tests that run the CLI itself."""
     dataset = tmp_path / "datasets" / "bench"
     all_tasks = sorted(TASKS["dev"] + TASKS["eval"])
     for task in all_tasks:
@@ -40,12 +42,16 @@ def project(tmp_path: Path) -> Path:
     (dataset / "index.jsonl").write_text(index, encoding="utf-8")
     split = {"dev_fraction": 0.3, "seed": 0, "dev": TASKS["dev"], "eval": TASKS["eval"]}
     (dataset / "split.json").write_text(json.dumps(split), encoding="utf-8")
-    (pi_dir(tmp_path / ".cache") / "bin").mkdir(parents=True)
-    (pi_dir(tmp_path / ".cache") / "bin" / "pi").write_text("", encoding="utf-8")
+    (tmp_path / "docker").mkdir()
+    (tmp_path / "docker" / "images.json").write_text(json.dumps([PI_IMAGE]), encoding="utf-8")
     harbor = tmp_path / "bin" / "harbor"
     harbor.parent.mkdir()
     harbor.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_HARBOR}" "$@"\n', encoding="utf-8")
     harbor.chmod(0o755)
+    docker = tmp_path / "bin" / "docker"
+    state = tmp_path / "docker"
+    docker.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_DOCKER}" "{state}" "$@"\n', encoding="utf-8")
+    docker.chmod(0o755)
     write_setup(tmp_path, SETUP)
     scenarios(tmp_path, {})
     return tmp_path
@@ -65,7 +71,7 @@ def environ(project: Path) -> dict[str, str]:
     return {
         "E_KEY": KEY,
         "FAKE_HARBOR_SCENARIOS": str(project / "scenarios.json"),
-        "PATH": f"{project / 'bin'}:{os.environ['PATH']}",
+        "PATH": f"{project / 'bin'}{os.pathsep}{os.environ['PATH']}",
     }
 
 
@@ -74,9 +80,9 @@ def start(project: Path, target: Path, env: dict[str, str] | None = None) -> Non
         target,
         project / "runs",
         project / "datasets",
-        project / ".cache",
         project / ".env",
-        [str(project / "bin" / "harbor")],
+        [sys.executable, str(FAKE_HARBOR)],
+        [sys.executable, str(FAKE_DOCKER), str(project / "docker")],
         env if env is not None else environ(project),
     )
 
@@ -100,8 +106,8 @@ def lines(path: Path) -> list[dict[str, object]]:
 
 
 def test_complete(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """EXEC-1, EXEC-4, EXEC-17, RES-1, RES-6, RES-8, RES-10: every trial once, records in order, attempt dir names
-    unique across trials, summary and log line."""
+    """AGENT-2, EXEC-1, EXEC-4, EXEC-17, RES-1, RES-6, RES-8, RES-10: every trial once, with the Pi image mounted,
+    records in order, attempt dir names unique across trials, summary and log line."""
     start(project, project / "setup.yaml")
     run_dir = the_run_dir(project)
     assert run_dir.name.startswith("smoke-")
@@ -109,6 +115,10 @@ def test_complete(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert (run_dir / "pi-agent" / "models.json").is_file()
     attempt = the_attempt(run_dir / "trials" / "t-a__r1", 1)
     assert (attempt / "pi-session.jsonl").is_file() and (attempt / "harbor.log").is_file()
+    config = yaml.safe_load((attempt / "harbor-config.yaml").read_text(encoding="utf-8"))
+    assert config["environment"]["mounts"] == [  # AGENT-2
+        {"type": "image", "source": PI_IMAGE, "target": "/opt/pi", "read_only": True}
+    ]
     assert len({p.name for p in run_dir.glob("trials/*/attempt-*")}) == len(TRIALS)
     assert [r["trial_id"] for r in lines(run_dir / "results.jsonl")] == TRIALS
     summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
@@ -252,6 +262,8 @@ def test_task_dir_missing(project: Path) -> None:
 def test_interrupt(project: Path) -> None:
     """EXEC-14, EXEC-15, EXEC-16, RES-6: Ctrl-C with 2 attempts running -> no new attempt, those 2 trials have no
     outcome, results cover the finished one."""
+    if sys.platform == "win32":
+        pytest.skip("Ctrl-C to a process group is POSIX-only; on Windows it is checked by a manual smoke run")
     wait = {"wait_for_ctrl_c": True}
     scenarios(project, {"t-a__r2": wait, "t-b__r1": wait, "t-b__r2": wait})
     env = {**os.environ, **environ(project)}

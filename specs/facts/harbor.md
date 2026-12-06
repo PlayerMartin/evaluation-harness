@@ -20,11 +20,20 @@
 - Signals to `harbor trials start` (2026-12-05): SIGINT (Ctrl-C) → trial cancelled, `CancelledError` in
   `result.json`, containers removed. SIGHUP (terminal closed) → Harbor dies at once, no `result.json`, the
   container and the agent in it keep running. A shell's background jobs start with SIGINT ignored.
+- Harbor reads task files without an encoding (`instruction.md` in `models/task/task.py`): on Windows that's cp1252,
+  so a UTF-8 instruction crashes Harbor before the trial (`UnicodeDecodeError`, no `result.json`) or, worse, reaches
+  the agent garbled. With `PYTHONUTF8=1` it reads UTF-8 (2026-12-06). Dev split: 11 of 45 instructions aren't ASCII.
+- Ctrl-C in a Windows console (2026-12-06): every Harbor attached to it cancels its trial (`CancelledError` in
+  `result.json`) and removes its containers, as with SIGINT on Linux. In the parent Python process, Ctrl-C can't
+  interrupt the main thread while it blocks on a future or lock, only during `time.sleep`.
 - Verifier reward goes to `/logs/verifier/reward.txt`. The agent sees `instruction.md`, never `solution/`/`tests/`.
 - Custom agent: subclass `BaseInstalledAgent` (options model; mount host dirs; copy dirs with `upload_dir`). Its
   `MODEL_CONNECTION` is `None`, so the endpoint must be in `agent.extra_allowed_hosts`.
 - Agent phase `no-network` + `extra_allowed_hosts`: endpoint reachable; GitHub, PyPI, raw IPs blocked. `docker exec`
   into the container inherits the lock.
+- Agent setup (`install`) runs under the environment's network policy; Harbor switches to the agent-phase policy
+  only for the agent run. Upstream SWE-bench Pro: environment `public`, agent `no-network`, verifier `public`
+  (source read 2026-12-06).
 - `environment.delete: true` removes only images Harbor built (`--rmi local`), not pulled ones.
 - The trial dir also gets `config.json` and `lock.json`; artifacts land in `artifacts/logs/artifacts/` (e.g.
   `model.patch`). Config `mounts` apply to the agent container only, never the separate verifier (2026-12-05).

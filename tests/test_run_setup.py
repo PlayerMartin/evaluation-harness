@@ -53,7 +53,9 @@ def test_valid_setup(tmp_path: Path) -> None:
     )
     assert setup.endpoint.host == "llm.ai.e-infra.cz"
     assert (setup.model.id, setup.model.max_tokens, setup.model.thinking) == ("glm-5.3-flash", 64000, "high")
-    assert setup.agent.extensions == (tmp_path / "setups" / "../extensions/my-extension", Path("/abs/single-file.ts"))
+    # An absolute path stays as is; on Windows "/abs" is on the setup file's drive.
+    absolute = Path(tmp_path.anchor, "abs", "single-file.ts")
+    assert setup.agent.extensions == (tmp_path / "setups" / "../extensions/my-extension", absolute)
 
 
 def test_agent_defaults(tmp_path: Path) -> None:

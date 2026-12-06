@@ -1,0 +1,33 @@
+"""Stands in for `docker image inspect <tag>` and `docker build ... -t <tag> <dir>`.
+
+Called as `fake_docker.py <state-dir> <docker args>`. `<state-dir>/images.json` lists the images that exist; every
+build appends its args to `builds.json`. If `<state-dir>/build-fails` exists, a build prints its text and fails.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+
+def main() -> int:
+    state = Path(sys.argv[1])
+    args = sys.argv[2:]
+    images_file = state / "images.json"
+    images = json.loads(images_file.read_text(encoding="utf-8")) if images_file.is_file() else []
+    if args[:2] == ["image", "inspect"]:
+        return 0 if args[2] in images else 1
+    if args[0] == "build":
+        builds_file = state / "builds.json"
+        builds = json.loads(builds_file.read_text(encoding="utf-8")) if builds_file.is_file() else []
+        builds_file.write_text(json.dumps([*builds, args]), encoding="utf-8")
+        if (state / "build-fails").is_file():
+            print((state / "build-fails").read_text(encoding="utf-8"), file=sys.stderr)
+            return 1
+        images_file.write_text(json.dumps([*images, args[args.index("-t") + 1]]), encoding="utf-8")
+        return 0
+    print(f"fake docker: unexpected command {args}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

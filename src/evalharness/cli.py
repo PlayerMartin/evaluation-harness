@@ -6,11 +6,10 @@ import sys
 from pathlib import Path
 
 from evalharness import EvalHarnessError
-from evalharness.pi_build import build_pi
+from evalharness.pi_image import build_pi_image
 from evalharness.prepare import prepare
 from evalharness.run import run
 
-CACHE_ROOT = Path(".cache")
 DATASETS_ROOT = Path("datasets")
 RUNS_ROOT = Path("runs")
 ENV_FILE = Path(".env")
@@ -27,9 +26,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "prepare":
             print(prepare(args.benchmark, DATASETS_ROOT))
-            print(build_pi(CACHE_ROOT))  # PREP-14
+            print(build_pi_image(["docker"]))  # PREP-14
             return 0
-        run(args.target, RUNS_ROOT, DATASETS_ROOT, CACHE_ROOT, ENV_FILE, ["harbor"], os.environ)
+        run(args.target, RUNS_ROOT, DATASETS_ROOT, ENV_FILE, ["harbor"], ["docker"], os.environ)
     except EvalHarnessError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

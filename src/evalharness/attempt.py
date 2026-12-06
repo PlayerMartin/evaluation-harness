@@ -34,9 +34,7 @@ def last_attempt_dir(trial_dir: Path) -> Path | None:
     return dirs[max(dirs)] if dirs else None
 
 
-def harbor_config(
-    setup: Setup, task_dir: Path, attempt_dir: Path, agent_dir: Path, pi_runtime: Path
-) -> dict[str, object]:
+def harbor_config(setup: Setup, task_dir: Path, attempt_dir: Path, agent_dir: Path, pi_image: str) -> dict[str, object]:
     """Harbor's trial config. The trial dir Harbor writes is the attempt dir itself."""
     return {
         "trial_name": attempt_dir.name,
@@ -51,9 +49,7 @@ def harbor_config(
         "environment": {
             "type": "docker",
             "delete": True,
-            "mounts": [
-                {"type": "bind", "source": str(pi_runtime.resolve()), "target": str(RUNTIME_MOUNT), "read_only": True}
-            ],
+            "mounts": [{"type": "image", "source": pi_image, "target": str(RUNTIME_MOUNT), "read_only": True}],
         },
     }
 

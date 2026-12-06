@@ -3,6 +3,7 @@
 import shutil
 import signal
 import threading
+import time
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -14,7 +15,7 @@ from evalharness.attempt import harbor_config, last_attempt_dir, next_attempt_di
 from evalharness.dataset import check_split, read_index, read_split, tasks_dir
 from evalharness.outcome import read_attempt, trial_record, warnings
 from evalharness.pi_agent_dir import build_agent_dir, check_extensions
-from evalharness.pi_build import require_pi
+from evalharness.pi_image import require_pi_image
 from evalharness.results import append_log, log_entry, outcome_path, read_records, write_outcome, write_results
 from evalharness.run_setup import Setup, load_setup, read_api_key
 
@@ -39,7 +40,7 @@ class RunContext:
     setup: Setup
     run_dir: Path
     dataset_dir: Path
-    pi_runtime: Path
+    pi_image: str
     harbor: list[str]
     env: dict[str, str]
 
@@ -48,9 +49,9 @@ def run(
     target: Path,
     runs_root: Path,
     datasets_root: Path,
-    cache_root: Path,
     env_file: Path,
     harbor: list[str],
+    docker: list[str],
     environ: Mapping[str, str],
 ) -> None:
     """Run a new setup or resume a run dir."""
@@ -61,7 +62,7 @@ def run(
         check_extensions(setup)  # AGENT-6: a resumed run reuses its agent dir
     # SETUP-10, EXEC-18: everything is checked before the run dir or any trial exists.
     key = read_api_key(setup.endpoint.api_key_env, env_file, environ)
-    pi_runtime = require_pi(cache_root)
+    pi_image = require_pi_image(docker)
     if shutil.which(harbor[0]) is None:
         raise EvalHarnessError(f"Harbor command {harbor[0]!r} not found; install the project with `uv sync`")
     dataset_dir = datasets_root / setup.dataset
@@ -72,9 +73,10 @@ def run(
         setup=setup,
         run_dir=run_dir,
         dataset_dir=dataset_dir,
-        pi_runtime=pi_runtime,
+        pi_image=pi_image,
         harbor=harbor,
-        env={**environ, setup.endpoint.api_key_env: key},
+        # Harbor reads task files without an encoding; on Windows that would be cp1252, not UTF-8.
+        env={**environ, setup.endpoint.api_key_env: key, "PYTHONUTF8": "1"},
     )
     todo = [t for t in trials if not outcome_path(run_dir, t.id).is_file()]  # EXEC-12
     print(f"run {run_dir}: {len(todo)} of {len(trials)} trials to run, {setup.concurrency} at a time")
@@ -130,6 +132,9 @@ def execute(context: RunContext, todo: list[Trial]) -> bool:
     executor = ThreadPoolExecutor(max_workers=context.setup.concurrency)
     futures = [executor.submit(run_trial, context, trial, stop) for trial in todo]
     try:
+        # On Windows, Ctrl-C can interrupt a sleep but never a wait on a future.
+        while not all(f.done() for f in futures):
+            time.sleep(0.5)
         for future in futures:
             future.result()
     except KeyboardInterrupt:
@@ -149,7 +154,7 @@ def run_trial(context: RunContext, trial: Trial, stop: threading.Event) -> None:
     trial_dir = context.run_dir / "trials" / trial.id
     attempt_dir = next_attempt_dir(trial_dir)
     task_dir = tasks_dir(context.dataset_dir) / trial.task
-    config = harbor_config(context.setup, task_dir, attempt_dir, context.run_dir / AGENT_DIR, context.pi_runtime)
+    config = harbor_config(context.setup, task_dir, attempt_dir, context.run_dir / AGENT_DIR, context.pi_image)
     try:
         run_attempt(context.harbor, attempt_dir, config, context.env)
     except Exception as exc:  # EXEC-6: without a result.json this becomes a `harbor` infrastructure error

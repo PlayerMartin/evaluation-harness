@@ -23,6 +23,14 @@ def make_setup(extensions: list[Path]) -> Setup:
     )
 
 
+def symlink_or_skip(link: Path, target: Path) -> None:
+    """Windows creates symlinks only with Developer Mode or admin rights."""
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        pytest.skip(f"this OS refuses to create symlinks: {exc}")
+
+
 def directory_extension(root: Path, name: str) -> Path:
     path = root / name
     path.mkdir(parents=True)
@@ -68,7 +76,7 @@ def test_symlinks_followed(tmp_path: Path) -> None:
     library.mkdir(parents=True)
     (library / "index.js").write_text("module.exports = 1;\n", encoding="utf-8")
     extension = directory_extension(tmp_path, "ext/tools")
-    (extension / "node_modules" / "my-lib").symlink_to(library)
+    symlink_or_skip(extension / "node_modules" / "my-lib", library)
     dest = tmp_path / "pi-agent"
     build_agent_dir(make_setup([extension]), dest)
     copied = dest / "extensions" / "tools" / "node_modules" / "my-lib"
@@ -79,7 +87,7 @@ def test_symlinks_followed(tmp_path: Path) -> None:
 def test_broken_symlink(tmp_path: Path) -> None:
     """AGENT-9: a symlink to nothing fails, naming the extension."""
     extension = directory_extension(tmp_path, "ext/tools")
-    (extension / "node_modules" / "gone").symlink_to(tmp_path / "missing")
+    symlink_or_skip(extension / "node_modules" / "gone", tmp_path / "missing")
     with pytest.raises(EvalHarnessError, match="extension .*tools: can't copy it"):
         build_agent_dir(make_setup([extension]), tmp_path / "pi-agent")
 

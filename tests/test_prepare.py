@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -144,7 +145,7 @@ def test_unexpected_task_id(upstream: Path, tmp_path: Path) -> None:
 
 def test_wrong_count(upstream: Path, tmp_path: Path) -> None:
     """PREP-5: filter keeps a different number -> fails reporting expected and actual."""
-    subprocess.run(["rm", "-r", str(upstream / adapter.TASKS_SUBDIR / task_ids(REPO_SIZES)[0])], check=True)
+    shutil.rmtree(upstream / adapter.TASKS_SUBDIR / task_ids(REPO_SIZES)[0])
     with pytest.raises(EvalHarnessError, match="expected 149 tasks, the adapter kept 148"):
         run_prepare(upstream, tmp_path / "datasets")
 
