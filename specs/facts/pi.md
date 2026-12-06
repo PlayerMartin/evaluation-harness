@@ -20,7 +20,9 @@
   `completion_tokens_details.reasoning_tokens`.
 - `stopReason`: `stop`/`end` → `stop`, `length` → `length`, `tool_calls` → `toolUse`, other finish reasons and failed
   requests → `error`, cancelled → `aborted`.
-- Pi retries provider requests itself before ending a reply as `error`.
+- Pi retries provider requests itself before ending a reply as `error`. Each failed try is still saved as an `error`
+  reply and fires `turn_end`; a `context_edit` entry then drops it from the context before the retry (2026-12-05,
+  real trial: a 429 mid-session).
 - `maxTokens` = `contextWindow` = 1,000,000 → Pi sends `max_completion_tokens` 994,406: it lowers the cap so prompt +
   reply fit the context window (captured request, 2026-12-05).
 - A reply without a tool call ends the run (`stop`); so does a `length` cut, even a thinking-only reply.

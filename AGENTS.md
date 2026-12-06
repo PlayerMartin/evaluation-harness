@@ -28,7 +28,9 @@
   requires it); `shell=True`.
 - Style: PEP 8 names (`snake_case`, `PascalCase` classes, `UPPER_CASE` constants); absolute imports; type hints on
   all signatures and fields, modern syntax (`list[str]`, `X | None`), no `Any` where a real type exists;
-  `encoding="utf-8"` on every text read and write.
+  `encoding="utf-8"` on every text read and write, plus `newline="\n"` on every text write.
+- Line endings: every file is LF (`.gitattributes`), also on Windows. Python's `write_text` without `newline="\n"`
+  writes CRLF there, including in throwaway edit scripts; use the Edit tool, `sed`, or `newline="\n"`.
 - Dependencies: stdlib + `pyyaml`, `tomlkit`, `python-dotenv`, `pydantic`, `harbor`. New ones need user approval.
 
 ## Design

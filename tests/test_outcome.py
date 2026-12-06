@@ -54,6 +54,13 @@ def test_turn_limit() -> None:
     assert (record.outcome, record.turns, record.error) == ("failed", 3, None)
 
 
+def test_rate_limited() -> None:
+    """RES-4, AGENT-10: a 429 error reply mid-session, then Pi's retry succeeds -> not counted in turns."""
+    replies = [reply(), reply("error", error="429: rate limit exceeded", output=0), reply(), reply("stop")]
+    record = trial_record(TRIAL, TASK, attempt(replies=replies))
+    assert (record.outcome, record.turns, record.error) == ("passed", 3, None)
+
+
 def test_agent_timeout() -> None:
     """EXEC-5, AGENT-15: Harbor stopped Pi (no exit code) and the verifier graded 0.0 -> failed, not error."""
     files = attempt(reward=0.0, exception="AgentTimeoutError", exit_code=None)
@@ -93,7 +100,7 @@ def test_provider_error() -> None:
     """EXEC-6 scenario: session ended on HTTP 503 after Pi's retries, verifier gave 0.0 -> error, rerun listed."""
     record = trial_record(TRIAL, TASK, attempt(reward=0.0, replies=[reply(), reply("error", "503: down")]))
     assert (record.outcome, record.reward, record.needs_rerun) == ("error", None, True)
-    assert record.turns == 2  # RES-5: counts kept for an error with a session
+    assert record.turns == 1  # RES-5: counts kept for an error with a session; RES-4: the 503 reply is no turn
 
 
 def test_thinking_only_reply() -> None:

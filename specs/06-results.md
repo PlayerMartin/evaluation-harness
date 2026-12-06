@@ -37,7 +37,8 @@ attempt's full logs. EvalHarness does no analysis itself.
   `reward` is 1.0 (`passed`), 0.0 (`failed`) or `null` (`error`); the outcome is not stored separately. `error` is
   `"<class>: <message>"` (class from EXEC-6) for `error` trials, else `null`.
 - **RES-4** Token and turn counts come from `pi-session.jsonl` of the trial's last attempt (AGENT-14):
-  `turns` = number of model replies, except `aborted` ones (the empty reply a turn-limit stop leaves);
+  `turns` = number of model replies, except `aborted` ones (the empty reply a turn-limit stop leaves) and `error`
+  ones (failed requests, AGENT-10);
   `output_tokens` = sum of output tokens, thinking included; `input_tokens` = sum
   of all prompt tokens, cached or not (Pi `input + cacheRead + cacheWrite`); `cache_read_tokens` = the part served
   from cache (Pi `cacheRead`).
@@ -75,5 +76,6 @@ attempt's full logs. EvalHarness does no analysis itself.
   133.
 - **Re-run** (RES-4, 7): attempt 1 cancelled, attempt 2 `passed` on resume → reward 1.0, counts from attempt 2 only,
   `attempt-1-<token>/` kept.
+- **Rate limited** (RES-4): a 429 `error` reply mid-session, then Pi's retry succeeds → not counted in `turns`.
 - **Error before agent** (RES-5): every attempt failed at image pull → `reward`, tokens, `turns` all `null`;
   `error` names the environment error.

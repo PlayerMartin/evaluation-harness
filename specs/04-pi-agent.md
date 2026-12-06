@@ -31,7 +31,8 @@ exactly the Pi agent dir built for the run.
   internet) and copied with every symlink replaced by what it points to, so a `node_modules` linked from elsewhere
   works too. A symlink to nothing fails `run` before any trial, naming the extension. EvalHarness installs nothing
   and doesn't interpret them.
-- **AGENT-10** A turn is one model reply plus the tool calls it makes. The built-in extension
+- **AGENT-10** A turn is one model reply plus the tool calls it makes; a failed request (`error` reply, e.g. a 429
+  Pi retries) is no turn. The built-in extension
   `src/evalharness/extensions/turn_limit.ts` ends the Pi run when 100 turns (a constant in the file) have completed,
   adding no prompt text. A setup uses it by listing it in `agent.extensions`, like any extension (default: no
   limit). Its end is a normal end, never an EXEC-6 error.
@@ -58,4 +59,5 @@ exactly the Pi agent dir built for the run.
 - **Name clash** (AGENT-8): extensions `a/tools` and `b/tools` → `run` fails before any trial, naming the clash.
 - **Turn limit** (AGENT-10, 11): turn limit listed, task unsolved in 100 turns → `turns` = 100 (RES-4), Pi exits 0, the
   verifier grades what's left, the prompt never mentions a limit.
+- **Rate limited** (AGENT-10): a reply fails with 429 and Pi's retry succeeds → the agent still gets 100 turns.
 - **No network** (AGENT-13): agent phase without network → connecting to any host but the endpoint fails.

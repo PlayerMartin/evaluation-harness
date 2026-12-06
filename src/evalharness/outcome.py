@@ -9,6 +9,8 @@ INFRA_CLASSES = ("harbor", "environment", "provider", "verifier")  # EXEC-6: lis
 HTTP_STATUS = re.compile(r"(\d{3}): ")  # Pi's errorMessage: "<status>: <body>"
 COLLECT_FAILED = re.compile(r"Collect hook in service '[^']*' (exited with code|failed)")
 MESSAGE_LENGTH = 300
+# RES-4: the turn limit's empty reply and failed requests (AGENT-10) are no turns
+NO_TURN = ("aborted", "error")
 
 
 @dataclass(frozen=True)
@@ -121,7 +123,7 @@ def trial_record(trial_id: str, task: str, files: AttemptFiles) -> TrialRecord:
         input_tokens=sum(r.input + r.cache_read + r.cache_write for r in replies),
         cache_read_tokens=sum(r.cache_read for r in replies),
         output_tokens=sum(r.output for r in replies),
-        turns=sum(1 for r in replies if r.stop_reason != "aborted"),  # RES-4: not the turn limit's empty reply
+        turns=sum(1 for r in replies if r.stop_reason not in NO_TURN),
         error=error,
     )
 
