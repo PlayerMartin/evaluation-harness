@@ -1,5 +1,6 @@
 """Print a JSON snapshot of a run's live trials and an ETA, for an LLM or a human to analyze."""
 
+import io
 import json
 import statistics
 import subprocess
@@ -38,9 +39,26 @@ def latest_attempts(trials_dir: Path) -> list[Path]:
     return latest
 
 
+def crashed(attempt: Path) -> bool:
+    # Harbor prints a traceback and exits without result.json when it fails before the trial ran.
+    harbor_log = attempt / "harbor.log"
+    return harbor_log.exists() and "Traceback (most recent call last)" in harbor_log.read_text(
+        encoding="utf-8", errors="replace"
+    )
+
+
 def unfinished_attempts(trials_dir: Path) -> list[Path]:
-    # An attempt without result.json has not finished: it is running or stalled.
-    return [a for a in latest_attempts(trials_dir) if not (a / "result.json").exists()]
+    # Running or stalled: no outcome for the trial yet, no result.json and no Harbor crash. A crashed attempt of a
+    # trial without an outcome only waits for its re-run.
+    return [
+        a
+        for a in latest_attempts(trials_dir)
+        if not (a.parent / "outcome.json").exists() and not (a / "result.json").exists() and not crashed(a)
+    ]
+
+
+def finished_trials(trials_dir: Path) -> int:
+    return sum(1 for p in trials_dir.glob("*/outcome.json"))
 
 
 def has_container(attempt: Path, containers: dict[str, str]) -> bool:
@@ -211,6 +229,9 @@ def total_trials(run_dir: Path) -> tuple[int, int]:
 
 
 def main() -> None:
+    # Harbor's logs contain box-drawing characters that a Windows console's code page cannot encode.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     arg = sys.argv[1] if len(sys.argv) > 1 else None
     containers = docker_ps()
     if arg:
@@ -225,13 +246,14 @@ def main() -> None:
     finished = [minutes for minutes in map(finished_agent_minutes, finished_attempts) if minutes is not None]
 
     total, concurrency = total_trials(run_dir)
-    not_started = total - len(finished_attempts) - len(live_attempts)
+    finished_count = finished_trials(trials_dir)
+    not_started = total - finished_count - len(live_attempts)
     snapshot = {
         "run": run_dir.name,
         "selected_by": selected_by,
         "progress": {
             "total_trials": total,
-            "finished": len(finished_attempts),
+            "finished": finished_count,
             "running": len(live_attempts),
             "not_started": not_started,
         },
