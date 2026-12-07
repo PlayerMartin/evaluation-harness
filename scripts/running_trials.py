@@ -176,7 +176,7 @@ def trial_snapshot(attempt: Path, containers: dict[str, str]) -> dict[str, Any]:
     agent_done = (attempt / "agent" / "pi-exit-code").exists()
 
     return {
-        "task": attempt.parent.name.removesuffix("__r1").removeprefix("instance_"),
+        "task": attempt.parent.name.removeprefix("instance_"),
         "trial": attempt.name,
         "phase": "after_agent" if agent_done else "agent",
         "containers": {name: status for name, status in containers.items() if name.startswith(f"{attempt.name}__")},
@@ -222,10 +222,10 @@ def eta_estimate(
 
 
 def total_trials(run_dir: Path) -> tuple[int, int]:
-    # Dataset task count and concurrency, from the run's setup.yaml and the dataset split file.
+    # EXEC-1: planned trials = split tasks × repetitions; plus concurrency, from setup.yaml and the split file.
     setup = yaml.safe_load((run_dir / "setup.yaml").read_text(encoding="utf-8"))
     split = json.loads((REPO / "datasets" / setup["dataset"] / "split.json").read_text(encoding="utf-8"))
-    return len(split[setup["split"]]), setup["concurrency"]
+    return len(split[setup["split"]]) * setup["repetitions"], setup["concurrency"]
 
 
 def main() -> None:
