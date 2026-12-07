@@ -127,8 +127,9 @@ def test_models_and_settings(tmp_path: Path) -> None:
 
 
 def test_turn_limit(tmp_path: Path) -> None:
-    """AGENT-10: the built-in turn limit is listed like any extension -> copied as is, 100 turns, no prompt text;
-    Rate limited: error replies are not counted."""
+    """AGENT-10: the built-in turn limit is listed like any extension -> copied as is, 100 turns, one last-turn notice
+    after turn 99 that never forces a turn, no other prompt text; Rate limited: error replies are not counted.
+    Turn limit / Done before the limit run in real Pi only (manual smoke test)."""
     setup = make_setup([TURN_LIMIT])
     check_extensions(setup)
     dest = tmp_path / "pi-agent"
@@ -137,6 +138,8 @@ def test_turn_limit(tmp_path: Path) -> None:
     assert source == TURN_LIMIT.read_text(encoding="utf-8")
     assert "const MAX_TURNS = 100;" in source and "ctx.abort()" in source
     assert 'stopReason === "error"' in source  # Rate limited: a failed request is no turn
+    assert "turns === MAX_TURNS - 1" in source and source.count('type: "custom_message"') == 1
+    assert "continue:" not in source  # Done before the limit: the notice forces no turn
     assert "systemPrompt" not in source and "sendMessage" not in source
 
 

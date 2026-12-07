@@ -33,9 +33,13 @@ exactly the Pi agent dir built for the run.
   and doesn't interpret them.
 - **AGENT-10** A turn is one model reply plus the tool calls it makes; a failed request (`error` reply, e.g. a 429
   Pi retries) is no turn. The built-in extension
-  `src/evalharness/extensions/turn_limit.ts` ends the Pi run when 100 turns (a constant in the file) have completed,
-  adding no prompt text. A setup uses it by listing it in `agent.extensions`, like any extension (default: no
-  limit). Its end is a normal end, never an EXEC-6 error.
+  `src/evalharness/extensions/turn_limit.ts` ends the Pi run when 100 turns (a constant in the file) have completed.
+  After turn 99 it appends one fixed last-turn notice to the context (a `custom_message` entry, sent to the model as
+  a user message after that turn's tool results, so the model reads it while writing turn 100): this turn is the
+  last, and its tool calls still run. The notice
+  never starts a turn itself: if turn 99 ends the run (no tool call), the run ends there. It adds no other prompt
+  text. A setup uses it by listing it in `agent.extensions`, like any extension (default: no limit). Its end is a
+  normal end, never an EXEC-6 error.
 - **AGENT-11** A run ended by the turn limit is graded like any finished run (EXEC-5).
 - **AGENT-12** Pi runs non-interactively in the task's working directory with the task instruction as the prompt,
   verbatim. EvalHarness adds no prompt text.
@@ -58,6 +62,8 @@ exactly the Pi agent dir built for the run.
   with the same model, thinking level and extensions.
 - **Name clash** (AGENT-8): extensions `a/tools` and `b/tools` → `run` fails before any trial, naming the clash.
 - **Turn limit** (AGENT-10, 11): turn limit listed, task unsolved in 100 turns → `turns` = 100 (RES-4), Pi exits 0, the
-  verifier grades what's left, the prompt never mentions a limit.
+  verifier grades what's left, request 100 ends with the last-turn notice and no earlier request mentions a limit.
+- **Done before the limit** (AGENT-10): the model replies without a tool call in turn 99 → the run ends after 99 turns;
+  the notice is in the session but no request 100 is made.
 - **Rate limited** (AGENT-10): a reply fails with 429 and Pi's retry succeeds → the agent still gets 100 turns.
 - **No network** (AGENT-13): agent phase without network → connecting to any host but the endpoint fails.

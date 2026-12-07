@@ -6,6 +6,12 @@
 - Turn limit as an extension: count `turn_end`, call `ctx.abort()` after N. The session then ends with N replies
   plus one `aborted` reply (0 output tokens); exit code 0 with `--print --mode json`, but 1 (`This operation was
   aborted` on stderr) with plain `--print` (2026-12-05, real trial).
+- `turn_end` handler returning `{entries: [...event.entries, {type: "custom_message", customType, content, display}]}`
+  (no `continue`): the message is persisted as a `custom_message` entry and sent as a `user` message after that turn's
+  tool results in the next request; if the turn had no tool call, no request follows (run ends, `stop`). Tool calls of
+  the turn whose `turn_end` calls `ctx.abort()` have already run. Exit 0 with `--print --mode json`. With stdin
+  left open (an inherited pipe), `--print` sent no request until killed; `< /dev/null` fixed it (2026-12-07, fake
+  endpoint, host Pi 1.5.2 and `evalharness-pi:1.5.2`).
 - Exit codes in `--print` mode (2026-12-05): an extension that throws in a handler → `Extension error (...)` on
   stderr, run continues, exit 0; one that calls `process.exit(n)` → exit n; one that fails to load → exit 1, no
   session.
