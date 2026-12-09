@@ -16,7 +16,15 @@ dependencies = [
 evalharness = "evalharness.cli:main"
 
 [dependency-groups]
+analysis = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "scipy>=1.18.1",
+]
 dev = ["pytest>=8", "ruff>=0.8", "pyright>=1.1.390"]
+
+[tool.uv]
+default-groups = ["dev", "analysis"]
 
 [build-system]
 requires = ["hatchling"]

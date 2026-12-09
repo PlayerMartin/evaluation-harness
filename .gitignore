@@ -9,4 +9,4 @@ datasets/*/tasks/
 runs/
 results-*
 
-notes.md
+/notes
