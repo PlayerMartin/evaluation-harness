@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "prepare":
-            print(prepare(args.benchmark, DATASETS_ROOT))
+            print(prepare(args.benchmark, DATASETS_ROOT, ["harbor"]))
             print(build_pi_image(["docker"]))  # PREP-14
             return 0
         run(args.target, RUNS_ROOT, DATASETS_ROOT, ENV_FILE, ["harbor"], ["docker"], os.environ)

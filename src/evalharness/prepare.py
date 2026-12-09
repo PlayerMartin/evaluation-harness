@@ -5,20 +5,22 @@ import tempfile
 from pathlib import Path
 
 from evalharness import EvalHarnessError
+from evalharness.benchmarks.deepswe import adapter as deepswe
+from evalharness.benchmarks.swe_bench_pro_v2 import adapter as swe_bench_pro_v2
 from evalharness.dataset import check_split, read_split, split_path, tasks_dir, write_index, write_split
 from evalharness.split import DEV_FRACTION, SEED, Split, make_split
-from evalharness.swe_bench_pro_v2 import adapter
 
 
 def prepare(
     benchmark: str,
     datasets_root: Path,
-    source_url: str = adapter.REPO_URL,
-    source_commit: str = adapter.COMMIT,
+    harbor: list[str],
+    source_url: str = swe_bench_pro_v2.REPO_URL,
+    source_commit: str = swe_bench_pro_v2.COMMIT,
 ) -> str:
-    """Build the dataset and return a one-line summary. The source is a parameter so tests need no network."""
-    if benchmark != adapter.NAME:
-        raise EvalHarnessError(f"Unknown benchmark {benchmark!r}; known: {adapter.NAME}")
+    """Build the dataset and return a one-line summary. The sources are parameters so tests need no network."""
+    if benchmark not in (swe_bench_pro_v2.NAME, deepswe.NAME):  # PREP-1
+        raise EvalHarnessError(f"Unknown benchmark {benchmark!r}; known: {swe_bench_pro_v2.NAME}, {deepswe.NAME}")
     dataset_dir = datasets_root / benchmark
     datasets_root.mkdir(parents=True, exist_ok=True)
     # PREP-10: everything is built and checked in a staging dir next to the dataset, then moved into place.
@@ -26,18 +28,22 @@ def prepare(
     try:
         # In the system temp dir: inside the project, background git runs added files to it during cleanup.
         with tempfile.TemporaryDirectory(prefix="evalharness-upstream-") as upstream_dir:
-            upstream_tasks = adapter.fetch(Path(upstream_dir) / "repo", source_url, source_commit)
-            tasks = adapter.build(upstream_tasks, staging / "tasks")
-        if len(tasks) != adapter.EXPECTED_TASKS:  # PREP-5
-            raise EvalHarnessError(
-                f"{benchmark}: expected {adapter.EXPECTED_TASKS} tasks, the adapter kept {len(tasks)}"
-            )
+            if benchmark == swe_bench_pro_v2.NAME:
+                upstream_tasks = swe_bench_pro_v2.fetch(Path(upstream_dir) / "repo", source_url, source_commit)
+                tasks = swe_bench_pro_v2.build(upstream_tasks, staging / "tasks")
+                expected_tasks, dev_fraction = swe_bench_pro_v2.EXPECTED_TASKS, DEV_FRACTION
+            else:
+                upstream_tasks = deepswe.fetch(Path(upstream_dir), harbor)
+                tasks = deepswe.build(upstream_tasks, staging / "tasks")
+                expected_tasks, dev_fraction = deepswe.EXPECTED_TASKS, deepswe.DEV_FRACTION  # SPLIT-9
+        if len(tasks) != expected_tasks:  # PREP-5
+            raise EvalHarnessError(f"{benchmark}: expected {expected_tasks} tasks, the adapter kept {len(tasks)}")
         new_split: Split | None = None
         if split_path(dataset_dir).is_file():  # SPLIT-6: an existing split is only checked, never rewritten
             split = read_split(dataset_dir)
             check_split(split, [t.id for t in tasks], dataset_dir)  # SPLIT-7
         else:
-            split = new_split = make_split(tasks, DEV_FRACTION, SEED)
+            split = new_split = make_split(tasks, dev_fraction, SEED)
 
         dataset_dir.mkdir(exist_ok=True)
         if tasks_dir(dataset_dir).exists():

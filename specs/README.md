@@ -15,6 +15,7 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [05-execution.md](05-execution.md) | Outcomes, resume, interruption | `EXEC` |
 | [06-results.md](06-results.md) | Trial records and summary | `RES` |
 | [benchmarks/swe-bench-pro-v2.md](benchmarks/swe-bench-pro-v2.md) | SWE-bench Pro V2 JS/TS adapter | `SBP` |
+| [benchmarks/deepswe.md](benchmarks/deepswe.md) | DeepSWE 1.1 TS/JS adapter (held-out) | `DSW` |
 | [open-questions.md](open-questions.md) | Undecided points | `Q` |
 | [facts/](facts/) | Verified behaviour of Harbor, Pi and the cerit endpoint | — |
 

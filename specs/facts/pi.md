@@ -38,4 +38,6 @@
   `thinkingLevelMap`, `off` sends no field, `minimal`/`low`/`medium`/`high` are sent as is, `xhigh` and `max` are
   sent as `high`. A mapped value is sent verbatim (`off` too, if a string); `null` makes a level unsupported, and
   an unsupported level is clamped to the next supported one up.
+- Default thinking level without `defaultThinkingLevel` in settings: `medium` (docs/settings.md, 2026-12-09). With
+  deepseek-v4.1-flash on cerit that default fails (HTTP 400, facts/cerit.md).
 - Never give a host-run Pi bash/read tools near benchmark data: DeepSeek searched the host for gold patches.

@@ -22,6 +22,8 @@ never changes during the research, and `dev` has the same task mix as `eval`.
 - **SPLIT-7** `prepare` and `run` MUST fail when `split.json` and `index.jsonl` disagree (task in neither list, in
   both, or not in the index).
 - **SPLIT-8** Running `eval` needs no extra flag or confirmation.
+- **SPLIT-9** A benchmark spec MAY set its adapter's own `dev_fraction` instead of the default (SPLIT-4); the seed
+  stays 0. `split.json` records the fraction used (SPLIT-5).
 
 ## Scenarios
 
@@ -30,3 +32,5 @@ never changes during the research, and `dev` has the same task mix as `eval`.
 - **Reproducible** (SPLIT-3): same index, fraction and seed; split created, file deleted, created again → identical.
 - **Protected** (SPLIT-6): existing `split.json` → `prepare` → file unchanged.
 - **Drift** (SPLIT-7): split lists a task missing from the index → `run` fails before any trial, naming the task.
+- **Adapter fraction** (SPLIT-2, 9): adapter `dev_fraction` 0.15, strata of 33 and 5 tasks → 5 and 1 in dev
+  (`round_half_up(4.95)`, `round_half_up(0.75)`); `split.json` has `"dev_fraction": 0.15`.

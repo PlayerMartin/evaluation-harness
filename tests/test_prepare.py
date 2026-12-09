@@ -7,10 +7,10 @@ import pytest
 import tomlkit
 
 from evalharness import EvalHarnessError
+from evalharness.benchmarks.swe_bench_pro_v2 import adapter
 from evalharness.dataset import read_index, read_split, split_path, write_split
 from evalharness.prepare import prepare
 from evalharness.split import Split
-from evalharness.swe_bench_pro_v2 import adapter
 
 NAME = adapter.NAME
 SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -68,7 +68,7 @@ def upstream(tmp_path: Path) -> Path:
 
 
 def run_prepare(upstream: Path, datasets: Path) -> str:
-    return prepare(NAME, datasets, source_url=str(upstream), source_commit=commit(upstream).strip())
+    return prepare(NAME, datasets, ["harbor"], source_url=str(upstream), source_commit=commit(upstream).strip())
 
 
 def tree_bytes(root: Path) -> dict[str, bytes]:
@@ -201,4 +201,4 @@ def test_transform(upstream: Path, tmp_path: Path) -> None:
 def test_unknown_benchmark(tmp_path: Path) -> None:
     """PREP-1: one adapter per benchmark; any other name fails."""
     with pytest.raises(EvalHarnessError, match="Unknown benchmark 'swe-bench-pro'"):
-        prepare("swe-bench-pro", tmp_path / "datasets")
+        prepare("swe-bench-pro", tmp_path / "datasets", ["harbor"])
