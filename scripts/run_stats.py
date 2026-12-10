@@ -1,4 +1,4 @@
-"""Plot how token counts and turns vary across a run's trials and within each task, with 95% CIs."""
+"""Plot how token counts and turns vary across the trials of one or more pooled runs, with 95% CIs."""
 
 import argparse
 import json
@@ -125,15 +125,18 @@ def cv_panel(ax: Axes, records: list[dict], tasks: list[str]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run_dir", type=Path, help="run directory, e.g. runs/sanity-glm-20261207-184545")
-    run_dir: Path = parser.parse_args().run_dir
-    if not (run_dir / "results.jsonl").is_file():
-        print(f"{run_dir}: no results.jsonl, not a run directory or no trial has finished yet")
-        sys.exit(1)
-
-    records = load_records(run_dir)
+    parser.add_argument(
+        "run_dirs", type=Path, nargs="+", help="run directories, pooled, e.g. runs/sanity-glm-20261207-184545"
+    )
+    run_dirs: list[Path] = parser.parse_args().run_dirs
+    records = []
+    for run_dir in run_dirs:
+        if not (run_dir / "results.jsonl").is_file():
+            print(f"{run_dir}: no results.jsonl, not a run directory or no trial has finished yet")
+            sys.exit(1)
+        records.extend(load_records(run_dir))
     if not records:
-        print(f"{run_dir / 'results.jsonl'}: no trials recorded")
+        print("no trials recorded")
         sys.exit(1)
     tasks = sorted({r["task"] for r in records})
     reps = max(sum(r["task"] == t for r in records) for t in tasks)
@@ -147,7 +150,8 @@ def main() -> None:
         metric_panel(ax, records, tasks, key, title, scale, unit)
     cv_panel(fig.add_subplot(grid[1, 1:]), records, tasks)
 
-    title = f"{run_dir.name}: {len(records)} trials, {len(tasks)} tasks × up to {reps} reps, {passed} passed"
+    runs = " + ".join(d.name for d in run_dirs)
+    title = f"{runs}: {len(records)} trials, {len(tasks)} tasks × up to {reps} reps, {passed} passed"
     fig.suptitle(title, x=0.01, ha="left", fontsize=14, color=INK, fontweight="bold")
     legend = "Dots = trials · tick = mean · whiskers = 95% CI of the mean (t-distribution) · CV = stdev / mean"
     fig.text(0.01, 0.935, legend, fontsize=9, color=INK_SECONDARY)
