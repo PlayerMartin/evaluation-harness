@@ -33,7 +33,8 @@ def mean_ci_cv(values: list[float]) -> tuple[float, float, float]:
     """Mean, 95% CI half-width (Student's t) and coefficient of variation (sample stdev / mean) in %."""
     sample = np.asarray(values, dtype=float)
     mean = float(sample.mean())
-    if len(sample) < 2 or mean == 0:
+    # Equal values have zero spread, for which scipy's t-interval returns nan.
+    if len(sample) < 2 or mean == 0 or np.all(sample == sample[0]):
         return mean, 0.0, 0.0
     low, _ = stats.t.interval(0.95, df=len(sample) - 1, loc=mean, scale=stats.sem(sample))
     return mean, mean - float(low), 100 * float(stats.variation(sample, ddof=1))
