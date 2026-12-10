@@ -10,17 +10,18 @@ iteration.
   `sha256:5affcd534fd90ac85d202d4c63f8b35ddc942140afdd5d60014a21365440a2f5`: 113 tasks already in Harbor format,
   each referencing a prebuilt task image. Fetched with `harbor datasets download <name>@<digest> --export -o <dir>`;
   the Harbor command is a parameter (default `["harbor"]`), so tests need no network.
-- **DSW-2** Keep only tasks whose `[metadata] language` is `typescript` or `javascript`, except two whose label is
-  wrong (their gold patch changes no TS/JS file): `httpx-deterministic-cookie-store` (Python) and
-  `prometheus-transactional-reload-status` (Go).
+- **DSW-2** Keep only tasks whose `[metadata] language` is `typescript` or `javascript`, except:
+  - two whose label is wrong (their gold patch changes no TS/JS file): `httpx-deterministic-cookie-store` (Python)
+    and `prometheus-transactional-reload-status` (Go);
+  - `koota-composite-trait-aspects`, dropped for a verified issue in the task.
 
   | Language | Tasks | Dev | Eval |
   |---|---|---|---|
-  | TypeScript | 33 | 5 | 28 |
+  | TypeScript | 32 | 5 | 27 |
   | JavaScript | 5 | 1 | 4 |
-  | **Total** | **38** | **6** | **32** |
+  | **Total** | **37** | **6** | **31** |
 
-- **DSW-3** Expected task count: 38 (PREP-5).
+- **DSW-3** Expected task count: 37 (PREP-5).
 - **DSW-4** Task id = the task dir name as downloaded (e.g. `arktype-json-schema-refs-dependencies`). A task without
   `[metadata] language` fails `prepare` (PREP-6); tasks in other languages are filtered out.
 - **DSW-5** Upstream's collect hook (`git diff --binary <base> HEAD`) captures only committed changes; Pi doesn't
@@ -53,7 +54,7 @@ iteration.
 
 - **Valid** (PREP-8): Harbor's task linter reports no problems on any task.
 - **Gold passes** (DSW-5, 6): Harbor's oracle agent (applies `solution.patch` without committing) → reward 1.0 on all
-  38. This also proves uncommitted changes reach the verifier.
+  37. This also proves uncommitted changes reach the verifier.
 - **No-op fails** (DSW-6): an agent that changes nothing → reward 0.0 on a sample.
 - **Commits kept** (DSW-5): agent commits the gold patch, then edits nothing → reward 1.0.
 - **Base is HEAD** (DSW-5): in every task image, `git rev-parse HEAD` and `git rev-parse <base_commit_hash>` print

@@ -14,11 +14,12 @@ from evalharness.split import Task
 NAME = "deepswe"  # DSW-1
 REGISTRY_DATASET = "datacurve/deep-swe-1-1"  # DSW-1
 DIGEST = "sha256:5affcd534fd90ac85d202d4c63f8b35ddc942140afdd5d60014a21365440a2f5"  # DSW-1, PREP-2
-EXPECTED_TASKS = 38  # DSW-3
+EXPECTED_TASKS = 37  # DSW-3
 DEV_FRACTION = 0.15  # DSW-9, SPLIT-9
 LANGUAGES = {"typescript", "javascript"}  # DSW-2
 # DSW-2: labelled typescript upstream, but their gold patches change only Python / Go files.
 MISLABELLED = {"httpx-deterministic-cookie-store", "prometheus-transactional-reload-status"}
+DROPPED = {"koota-composite-trait-aspects"}  # DSW-2: a verified issue in the task
 TEST_FILES = {"Dockerfile", "config.json", "grader.py", "test.patch", "test.sh"}  # DSW-7
 # DSW-7: eicrud-keyset-pagination-cursor has the short commit 68dafce; git fails on it if ever ambiguous.
 BASE_COMMIT = re.compile(r"[0-9a-f]{7,40}")
@@ -69,7 +70,7 @@ def build(upstream_tasks: Path, out: Path) -> list[Task]:
         language = doc.get("metadata", {}).get("language")
         if language is None:  # DSW-4
             raise EvalHarnessError(f"{NAME}: task {source.name} has no [metadata] language")
-        if language not in LANGUAGES or source.name in MISLABELLED:
+        if language not in LANGUAGES or source.name in MISLABELLED or source.name in DROPPED:
             continue
         check_shape(source, doc)
         shutil.copytree(source, out / source.name)
