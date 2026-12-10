@@ -101,10 +101,10 @@ def tree_bytes(root: Path) -> dict[str, bytes]:
 
 def test_fresh(registry: Path, tmp_path: Path) -> None:
     """PREP-5, PREP-7, PREP-15, DSW-1..4, DSW-9, SPLIT-9: the pinned dataset is downloaded; 37 TS/JS tasks kept,
-    mislabelled, dropped and other languages filtered out; split 6 dev / 31 eval by language; LF only."""
+    mislabelled, dropped and other languages filtered out; split 12 dev / 25 eval by language; LF only."""
     datasets = tmp_path / "datasets"
     summary = run_prepare(registry, datasets)
-    assert summary.startswith("prepared deepswe: 37 tasks (6 dev, 31 eval)")
+    assert summary.startswith("prepared deepswe: 37 tasks (12 dev, 25 eval)")
     refs = (tmp_path / "download-refs.txt").read_text(encoding="utf-8").splitlines()
     assert refs == [f"{adapter.REGISTRY_DATASET}@{adapter.DIGEST}"]
     dataset = datasets / NAME
@@ -115,9 +115,9 @@ def test_fresh(registry: Path, tmp_path: Path) -> None:
         t: "javascript" for t in JS_IDS
     }
     split = read_split(dataset)
-    assert split.dev_fraction == 0.15 and (len(split.dev), len(split.eval)) == (6, 31)
-    assert sum(t.startswith("ts-") for t in split.dev) == 5 and sum(t.startswith("js-") for t in split.dev) == 1
-    assert '"dev_fraction": 0.15' in (dataset / "split.json").read_text(encoding="utf-8")
+    assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (12, 25)
+    assert sum(t.startswith("ts-") for t in split.dev) == 10 and sum(t.startswith("js-") for t in split.dev) == 2
+    assert '"dev_fraction": 0.3' in (dataset / "split.json").read_text(encoding="utf-8")
     assert [path for path, data in tree_bytes(dataset).items() if b"\r\n" in data] == []
     assert [p.name for p in datasets.iterdir()] == [NAME]  # no staging dir left behind
 

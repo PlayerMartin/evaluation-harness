@@ -15,7 +15,7 @@ NAME = "deepswe"  # DSW-1
 REGISTRY_DATASET = "datacurve/deep-swe-1-1"  # DSW-1
 DIGEST = "sha256:5affcd534fd90ac85d202d4c63f8b35ddc942140afdd5d60014a21365440a2f5"  # DSW-1, PREP-2
 EXPECTED_TASKS = 37  # DSW-3
-DEV_FRACTION = 0.15  # DSW-9, SPLIT-9
+DEV_FRACTION = 0.3  # DSW-9, SPLIT-9
 LANGUAGES = {"typescript", "javascript"}  # DSW-2
 # DSW-2: labelled typescript upstream, but their gold patches change only Python / Go files.
 MISLABELLED = {"httpx-deterministic-cookie-store", "prometheus-transactional-reload-status"}

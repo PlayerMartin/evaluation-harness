@@ -14,7 +14,6 @@
 {"id": "ink-grid-box-layout", "stratum": "typescript"}
 {"id": "katex-multicolumn-array-spans", "stratum": "javascript"}
 {"id": "kea-atomic-signal-selectors", "stratum": "typescript"}
-{"id": "koota-composite-trait-aspects", "stratum": "typescript"}
 {"id": "koota-deferred-mutation-buffer", "stratum": "typescript"}
 {"id": "koota-pair-relation-tracking", "stratum": "typescript"}
 {"id": "koota-query-predicates", "stratum": "typescript"}

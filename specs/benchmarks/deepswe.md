@@ -17,9 +17,9 @@ iteration.
 
   | Language | Tasks | Dev | Eval |
   |---|---|---|---|
-  | TypeScript | 32 | 5 | 27 |
-  | JavaScript | 5 | 1 | 4 |
-  | **Total** | **37** | **6** | **31** |
+  | TypeScript | 32 | 10 | 22 |
+  | JavaScript | 5 | 2 | 3 |
+  | **Total** | **37** | **12** | **25** |
 
 - **DSW-3** Expected task count: 37 (PREP-5).
 - **DSW-4** Task id = the task dir name as downloaded (e.g. `arktype-json-schema-refs-dependencies`). A task without
@@ -47,7 +47,7 @@ iteration.
 - **DSW-8** Beyond DSW-5 nothing in a task changes: instruction, images, timeouts (agent 5400 s, verifier 1800 s),
   resources (2 CPUs, 8 GB memory, 20 GB storage), network policy (agent and verifier `no-network`; with AGENT-13 the
   agent reaches only the model endpoint), artifacts.
-- **DSW-9** Stratum = language. The adapter's `dev_fraction` is 0.15 (SPLIT-9); with seed 0 the split is the
+- **DSW-9** Stratum = language. The adapter's `dev_fraction` is 0.3 (SPLIT-9); with seed 0 the split is the
   Dev/Eval columns of DSW-2.
 
 ## Acceptance (before research use)

@@ -19,7 +19,7 @@ from evalharness.run_setup import Setup, load_setup, read_api_key
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent.parent
-SETUP = "glm-dev"  # run setup in setups/: dataset, split, endpoint, model, concurrency
+SETUP = "swe-bench-pro-v2/glm-dev"  # run setup in setups/: dataset, split, endpoint, model, concurrency
 FIELDS = ("problem_statement", "requirements", "interface")
 FIELD_TITLES = {"problem_statement": "", "requirements": "Requirements", "interface": "New Interfaces"}
 REQUIREMENTS_HEADER = "\n## Requirements\n"

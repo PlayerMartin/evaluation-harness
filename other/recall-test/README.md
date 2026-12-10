@@ -7,7 +7,7 @@ recall points to memorisation or contamination.
 uv run python other/recall-test/recall_test.py [--fields problem_statement,requirements,interface]
 ```
 
-- **Setup:** `setups/<SETUP>.yaml`, where `SETUP` is a constant in the script; the default is `glm-dev`. Tasks are
+- **Setup:** `setups/<SETUP>.yaml`, where `SETUP` is a constant in the script; the default is `swe-bench-pro-v2/glm-dev`. Tasks are
   the setup's split of the prepared dataset.
 - **Grade:** `|predicted ∩ gold| / |gold|`. Gold files are the gold patch's files minus tests. Tasks whose
   description names a gold file are skipped.
