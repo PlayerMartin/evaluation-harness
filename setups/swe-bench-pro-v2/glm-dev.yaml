@@ -1,0 +1,17 @@
+name: glm-dev
+dataset: swe-bench-pro-v2
+split: dev
+repetitions: 1
+concurrency: 3
+endpoint:
+  base_url: https://llm.ai.e-infra.cz/v1
+  api: openai-completions
+  api_key_env: E_INFRA_API_TOKEN
+model:
+  id: glm-5.3-flash
+  context_window: 1048576
+  max_tokens: 1000000
+  thinking: max
+agent:
+  extensions:
+    - ../../src/evalharness/extensions/turn_limit.ts
