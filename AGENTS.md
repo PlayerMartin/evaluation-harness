@@ -31,7 +31,7 @@
   `encoding="utf-8"` on every text read and write, plus `newline="\n"` on every text write.
 - Line endings: every file is LF (`.gitattributes`), also on Windows. Python's `write_text` without `newline="\n"`
   writes CRLF there, including in throwaway edit scripts; use the Edit tool, `sed`, or `newline="\n"`.
-- Dependencies: stdlib + `pyyaml`, `tomlkit`, `python-dotenv`, `pydantic`, `harbor`. New ones need user approval.
+- Dependencies: stdlib + `pyyaml`, `tomlkit`, `python-dotenv`, `pydantic`, `harbor`, `pyarrow`. New ones need user approval.
 
 ## Design
 

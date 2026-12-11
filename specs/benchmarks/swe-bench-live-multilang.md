@@ -1,0 +1,121 @@
+# Adapter: SWE-bench-Live MultiLang (TypeScript / JavaScript)
+
+The TS and JS splits of SWE-bench-Live MultiLang, converted into Harbor tasks and graded as upstream grades them,
+in a separate verifier so the agent cannot influence its own grading. Upstream is not in Harbor format: the adapter
+writes every task dir from one dataset row.
+
+## Requirements
+
+- **SBL-1** Dataset name `swe-bench-live-multilang`. Sources, all pinned (PREP-2):
+  - Data: Hugging Face dataset `SWE-bench-Live/MultiLang` @ revision
+    `b0c7fbf2a4b5c67823518c9a249cbdc4d61d67f2`, files `data/ts-00000-of-00001.parquet` (111 rows) and
+    `data/js-00000-of-00001.parquet` (108 rows), downloaded from
+    `https://huggingface.co/datasets/SWE-bench-Live/MultiLang/resolve/<revision>/<file>` and read with `pyarrow`.
+    The base URL is a parameter, so tests need no network.
+  - Grading reproduced from `microsoft/SWE-bench-Live` @ `f04ca5c17493fea076b3ae0eee7d21916c074bda`
+    (`evaluation/evaluation.py`) and its runtime `microsoft/RepoLaunch` @
+    `c4b623d930f3728e5338664bb634021b98492cbf` (`launch/core/platforms/linux.py`, `launch/scripts/parser.py`).
+- **SBL-2** Keep every row of both files, except:
+  - 8 JS rows whose gold patch changes no JS/TS file (JSON, Markdown, Python, Ruby, CSS only):
+    `stdlib-js__stdlib-7672`, `MultiQC__MultiQC-3242`, `asciidwango__js-primer-1834`, `asciidwango__js-primer-1837`,
+    `simple-icons__simple-icons-13659`, `reactjs__react-rails-1418`, `notionnext-org__NotionNext-4316`,
+    `notionnext-org__NotionNext-4338`;
+  - 3 JS rows whose `docker_image` does not exist on Docker Hub (manifest request 401, 2026-12-11):
+    `Automattic__mongoose-16153`, `proj4js__proj4js-560`, `Mintplex-Labs__anything-llm-5252`.
+
+  | Split | Rows | Kept | Dev | Eval |
+  |---|---|---|---|---|
+  | `ts` | 111 | 111 | 33 | 78 |
+  | `js` | 108 | 97 | 29 | 68 |
+  | **Total** | **219** | **208** | **62** | **146** |
+
+- **SBL-3** Expected task count: 208 (PREP-5).
+- **SBL-4** Task id = `instance_id` (e.g. `owid__owid-grapher-5115`). Every row of both files is checked before
+  anything is written; any other shape fails `prepare` (PREP-6), naming the row: the columns `instance_id`,
+  `base_commit`, `docker_image`, `problem_statement`, `patch`, `test_patch`, `log_parser` are strings and
+  `rebuild_cmds`, `test_cmds`, `print_cmds`, `FAIL_TO_PASS`, `PASS_TO_PASS` lists of strings; `instance_id` matches
+  `[A-Za-z0-9][A-Za-z0-9._-]*` and is unique; `base_commit` is 40 lowercase hex digits; `docker_image`,
+  `problem_statement`, `patch`, `test_patch`, `test_cmds`, `print_cmds` and `FAIL_TO_PASS` are non-empty; `log_parser`
+  defines `def parser(`. Upstream's `"pytest"` parser shorthand and empty `print_cmds` (both Python-only legacy) are
+  therefore rejected.
+- **SBL-5** Each task dir, written from its row (other columns are not used; text written byte-exact as UTF-8, LF as
+  upstream, PREP-15):
+
+  | File | Content |
+  |---|---|
+  | `instruction.md` | `problem_statement`, unchanged (the protocol gives the agent nothing else) |
+  | `environment/Dockerfile` | `FROM <docker_image>` |
+  | `task.toml` | SBL-6–8 |
+  | `solution/solution.patch`, `solution/solve.sh` | gold `patch`; `solve.sh` applies it in `/testbed` with `git apply`, uncommitted (oracle) |
+  | `tests/test.patch` | `test_patch` |
+  | `tests/parser.py` | `log_parser`, unchanged |
+  | `tests/run_tests.sh` | the joined commands (SBL-7) |
+  | `tests/config.json` | `{"instance_id", "log", "FAIL_TO_PASS", "PASS_TO_PASS"}`; `log` is the log path of SBL-7 |
+  | `tests/test.sh`, `tests/grade.py` | shared by all tasks, kept in the adapter package |
+
+- **SBL-6** Collect as DSW-5, in `/testbed` (every checked image's workdir) against `base_commit`: before agent
+  setup an `[environment.healthcheck]` adds every file untracked at that point to `.git/info/exclude` (anchored paths)
+  and sets a repo-local git identity (`user.name` `agent`, `user.email` `agent@localhost`); after the agent phase one
+  `[[verifier.collect]]` hook (timeout 300 s) writes all of the agent's changes against `base_commit` (commits, new
+  files and binaries included; git-ignored and excluded files left out) to `/logs/artifacts/model.patch`.
+- **SBL-7** Grading reproduces upstream's `run_instance` / `evaluate_instance`, in a fresh container from the task
+  image (`[verifier] environment_mode = "separate"`, `tests/` uploaded to `/tests`). Nothing from the agent's
+  container but the patch reaches it. `tests/test.sh`:
+  1. A patch that is missing or only whitespace gives reward 0.0 without running anything (upstream counts it
+     `empty_patch`, never evaluated).
+  2. In `/testbed`, applies `test.patch`, then `model.patch`, each with `git apply --reject --whitespace=nowarn`; a
+     failed apply is ignored (rejected hunks are dropped), as upstream. So agent edits to files the test patch also
+     touches partly survive: a known gap, reproduced unchanged (D29).
+  3. Runs `run_tests.sh` in one interactive bash (`bash -i`, upstream sends the commands to an interactive shell, so
+     `~/.bashrc` applies): `rebuild_cmds`, then `test_cmds` (each list joined with ` ; `, as upstream), exit codes
+     ignored; then `print_cmds`, whose combined stdout and stderr is the log, kept as
+     `/logs/verifier/post_patch_log.txt` (only the print commands' output is parsed, as upstream). The path is set
+     once, in the adapter, and reaches `grade.py` via `config.json`. Differences accepted: no TTY, so the log lacks
+     upstream's terminal echo of the typed command; and no per-command timeout (upstream's is in effect unlimited:
+     150 × 60 minutes).
+  4. `grade.py` runs with the image's `python3`. It cleans the log as RepoLaunch reads terminal output (invalid
+     UTF-8 dropped, ANSI escape sequences and every `\r` removed), then `exec`s `parser.py` and calls `parser(log)`,
+     as RepoLaunch's `run_parser` (a falsy result counts as `{}`). It writes the statuses to
+     `/logs/verifier/status.json` and decides *resolved* exactly as `run_instance` (expected test ids resolved as
+     `resolve_test_case`, including its truncated legacy ids; status words matched by substring `pass` / `fail`;
+     every P2P test needs a result). Reward 1.0 if resolved, else 0.0. A parser that raises gives reward 0.0 with the
+     traceback in the verifier output (upstream gets the traceback instead of statuses: unresolved). Without
+     `python3` there is no reward: an EXEC-6 error.
+- **SBL-8** `task.toml` beyond SBL-6, 7 (schema `1.4`, `[task] name = "swe-bench-live/<instance_id>"`):
+  - Resources (agent and verifier): 4 CPUs, 16384 MB memory, upstream's grading limits (RepoLaunch
+    `launch/core/platforms/base.py`: `CPU_CORES = 4`, `MEM_LIMIT = "16g"`, applied in `linux.py`
+    `_start_container`). No storage limit (upstream sets none).
+  - Timeouts: agent 5400 s, verifier 1800 s, image build 1800 s, as DeepSWE (DSW-8); the turn limit is the real
+    agent budget (D57). Upstream sets none for the agent.
+  - Network: environment `public`, agent `no-network` (with AGENT-13 the agent reaches only the model endpoint;
+    enforces the protocol's ban on future commits and PRs, D32), verifier `public` (`rebuild_cmds` install packages,
+    as upstream).
+- **SBL-9** Stratum = split (`ts`, `js`). `dev_fraction` 0.3 (SPLIT-4); with seed 0 the split is the Dev/Eval columns
+  of SBL-2.
+
+## Scenarios
+
+- **Fresh** (SBL-2, 3, 5): fake parquet files with kept and excluded rows → `prepare` → one task dir per kept row,
+  with the files of SBL-5; excluded rows absent.
+- **Bad row** (SBL-4): a row with a 7-digit `base_commit` → `prepare` fails naming the row; no dataset written.
+- **Resolved** (SBL-7): parser output with every F2P passing and every P2P passing → reward 1.0.
+- **P2P missing** (SBL-7): one P2P test without a result → reward 0.0.
+- **F2P fails** (SBL-7): one F2P test `fail` → reward 0.0.
+- **Truncated id** (SBL-7): expected `test_a[x` and parser key `test_a[x y]` (first word matches) → matched.
+- **Parser raises** (SBL-7): → reward 0.0.
+- **Log cleaned** (SBL-7): log with ANSI colour codes, `\r\n` line ends and an invalid UTF-8 byte → the parser
+  gets plain `\n` text without them.
+
+## Acceptance (before research use)
+
+- **Valid** (PREP-8): Harbor's task linter reports no problems on any task.
+- **Gold passes** (SBL-6, 7): Harbor's oracle agent → reward 1.0 on all 208 (network on in the verifier; registry
+  drift can break `rebuild_cmds`, so a failure is investigated, and the task dropped if it is upstream's).
+- **No-op fails** (SBL-7): an agent that changes nothing → reward 0.0 on a sample.
+- **Commits kept** (SBL-6): agent commits the gold patch, then edits nothing → reward 1.0.
+- **python3** (SBL-7): `python3 --version` works in every image.
+- **Base is HEAD** (SBL-6): in every image, `/testbed` is a git repo and `git rev-parse HEAD` equals `base_commit`.
+- **No future history** (SBL-8): in every image, no commit newer than the base is reachable
+  (`git rev-list --all --not <base> --count` = 0). The `origin` remote RepoLaunch leaves is unreachable without
+  network.
+- **Pi runs** (AGENT-2): every image is glibc (Debian bookworm on the 200 checked 2026-12-10).
