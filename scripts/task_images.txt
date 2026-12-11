@@ -1,0 +1,14 @@
+# Task image repositories that cleanup_docker.py --images removes once no container uses them.
+# One Docker reference filter per line: a repository matches all its tags and digests; * matches within one path
+# segment. Images Harbor builds itself (e.g. SWE-gen-JS) are not listed: Harbor removes them after each trial.
+
+# SWE-bench Pro V2
+ghcr.io/scaleapi/swe-bench_pro-v2
+# DeepSWE
+public.ecr.aws/d3j8x8q7/swe-bench-202605
+# SWE-bench-Live MultiLang: one repository per task
+starryzhang/sweb.eval.x86_64.*
+# SWE-rebench 07-2026: one repository per task
+swerebenchv2/*
+# SWE-Bench ProMax v1
+key4127/refactor-dockerhub

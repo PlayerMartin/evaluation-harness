@@ -31,6 +31,8 @@ HEALTHCHECK = (
     f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude"
 )
 COLLECT_TIMEOUT_SEC = 300.0
+# SRB-8: as DeepSWE (DSW-8); upstream's 3000 s would end trials by wall-clock time, the turn limit is the budget.
+AGENT_TIMEOUT_SEC = 5400.0
 
 
 def collect_command(base_commit: str) -> str:
@@ -112,6 +114,7 @@ def transform(task_dir: Path, doc: TOMLDocument, base_commit: str) -> None:
     collect.append({"command": collect_command(base_commit), "timeout_sec": COLLECT_TIMEOUT_SEC})
     verifier["collect"] = collect  # pyright: ignore[reportIndexIssue]
     doc["agent"]["network_mode"] = "no-network"  # pyright: ignore[reportIndexIssue]
+    doc["agent"]["timeout_sec"] = AGENT_TIMEOUT_SEC  # pyright: ignore[reportIndexIssue]
     doc["environment"]["healthcheck"] = {"command": HEALTHCHECK}  # pyright: ignore[reportIndexIssue]
     (task_dir / "task.toml").write_text(tomlkit.dumps(doc), encoding="utf-8", newline="\n")  # PREP-15
 

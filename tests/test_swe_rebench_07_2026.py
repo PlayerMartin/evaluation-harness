@@ -111,7 +111,7 @@ def test_fresh(registry: Path, tmp_path: Path) -> None:
 
 def test_transform(registry: Path, tmp_path: Path) -> None:
     """SRB-5, SRB-6, SRB-8: healthcheck and collect in the workdir against the base; separate public verifier; agent
-    without network, the verifier keeps upstream's (inherited) network; upstream test.sh kept unchanged behind the wrapper; everything else as upstream."""
+    without network and with a 5400 s timeout, the verifier keeps upstream's (inherited) network; upstream test.sh kept unchanged behind the wrapper; everything else as upstream."""
     datasets = tmp_path / "datasets"
     run_prepare(registry, datasets)
     task_id = TS_IDS[0]
@@ -126,10 +126,12 @@ def test_transform(registry: Path, tmp_path: Path) -> None:
     assert collect["timeout_sec"] == 300.0
     assert doc["verifier"]["environment_mode"] == "separate"
     assert doc["agent"]["network_mode"] == "no-network"
+    assert doc["agent"]["timeout_sec"] == 5400.0
 
     upstream = tomllib.loads(UPSTREAM_TOML.format(id=task_id))
     del doc["environment"]["healthcheck"], doc["verifier"]["collect"], upstream["verifier"]["collect"]
     del doc["verifier"]["environment_mode"], doc["agent"]["network_mode"]
+    doc["agent"]["timeout_sec"] = 3000.0
     assert doc == upstream
 
     upstream_task = registry / "swe-rebench-07-2026" / task_id

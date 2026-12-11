@@ -40,6 +40,8 @@ COLLECT = (
     f"mkdir -p /logs/artifacts && {GIT} add -A && {GIT} diff --cached --binary refs/base > /logs/artifacts/model.patch"
 )
 COLLECT_TIMEOUT_SEC = 300.0
+# SGJ-8: as DeepSWE (DSW-8); upstream's 600 s would end trials by wall-clock time, the turn limit is the budget (D33).
+AGENT_TIMEOUT_SEC = 5400.0
 
 
 def fetch(dest: Path, url: str, commit: str) -> Path:
@@ -141,6 +143,7 @@ def transform(task_dir: Path, doc: TOMLDocument) -> None:
     collect.append({"command": COLLECT, "timeout_sec": COLLECT_TIMEOUT_SEC})
     verifier["collect"] = collect  # pyright: ignore[reportIndexIssue]
     doc["agent"]["network_mode"] = "no-network"  # pyright: ignore[reportIndexIssue]
+    doc["agent"]["timeout_sec"] = AGENT_TIMEOUT_SEC  # pyright: ignore[reportIndexIssue]
     healthcheck = {"command": HEALTHCHECK, "timeout_sec": HEALTHCHECK_TIMEOUT_SEC}
     doc["environment"]["healthcheck"] = healthcheck  # pyright: ignore[reportIndexIssue]
     (task_dir / "task.toml").write_text(tomlkit.dumps(doc), encoding="utf-8", newline="\n")  # PREP-15

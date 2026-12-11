@@ -42,9 +42,10 @@ adapter hardens both, as SBP-5 and SBP-6 do.
   `swan_log_parsers.py` and `test.sh`, and a `base_commit` of 40 lowercase hex digits in `tests/config.json`.
 - **SRB-8** Network: upstream's agent inherits the environment's `public`; the adapter sets `[agent] network_mode =
   "no-network"` (with AGENT-13 the agent reaches only the model endpoint; the fix is a public merged PR, D32). The
-  verifier stays `public` as upstream's: its container copies the task's `[environment]`. Beyond SRB-5–8 nothing
-  changes: instruction (issue plus an `## Interface` section), image, timeouts (agent and verifier 3000 s),
-  resources (1 CPU, 4096 MB memory, 10240 MB storage), the verifier's `env`.
+  verifier stays `public` as upstream's: its container copies the task's `[environment]`. The agent timeout is 5400 s
+  as DeepSWE (DSW-8; upstream's 3000 s would end trials by wall-clock time, while the turn limit is the real budget,
+  D33, D57). Beyond SRB-5–8 nothing changes: instruction (issue plus an `## Interface` section), image, the verifier
+  timeout (3000 s), resources (1 CPU, 4096 MB memory, 10240 MB storage), the verifier's `env`.
 - **SRB-9** Stratum = language (`typescript`, a single stratum). With SPLIT-4 defaults the split is the Dev/Eval
   columns of SRB-2.
 
@@ -52,7 +53,7 @@ adapter hardens both, as SBP-5 and SBP-6 do.
 
 - **Fresh** (SRB-1..4, 9): fake registry with TS and other-language tasks → `prepare` → 24 TS tasks, split 7 / 17.
 - **Transform** (SRB-5, 6, 8): kept task → healthcheck and collect added, verifier separate, agent
-  `no-network`, `test.sh` replaced by the wrapper and upstream's kept as `upstream_test.sh`; everything else as
+  `no-network` with a 5400 s timeout, `test.sh` replaced by the wrapper and upstream's kept as `upstream_test.sh`; everything else as
   upstream.
 - **Shape change** (SRB-7): a kept task with `[verifier] environment_mode` → `prepare` fails naming it.
 - **No language** (SRB-4): a task without `language` in `tests/config.json` → `prepare` fails naming it.

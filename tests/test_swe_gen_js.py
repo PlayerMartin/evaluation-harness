@@ -133,8 +133,8 @@ def test_fresh(upstream: Path, tmp_path: Path) -> None:
 
 def test_transform(upstream: Path, tmp_path: Path) -> None:
     """SGJ-5, SGJ-6, SGJ-8: healthcheck makes the git baseline in the workdir, collect diffs against it; separate
-    verifier; agent without network, the verifier keeps upstream's; upstream test.sh kept unchanged behind the
-    wrapper; everything else as upstream."""
+    verifier; agent without network and with a 5400 s timeout, the verifier keeps upstream's; upstream test.sh kept
+    unchanged behind the wrapper; everything else as upstream."""
     datasets = tmp_path / "datasets"
     run_prepare(upstream, datasets)
     task_id = TS_IDS[0]
@@ -153,10 +153,12 @@ def test_transform(upstream: Path, tmp_path: Path) -> None:
     assert collect["timeout_sec"] == 300.0
     assert doc["verifier"]["environment_mode"] == "separate"
     assert doc["agent"]["network_mode"] == "no-network"
+    assert doc["agent"]["timeout_sec"] == 5400.0
 
     upstream_doc = tomllib.loads(UPSTREAM_TOML.format(language="typescript"))
     del doc["environment"]["healthcheck"], doc["verifier"]["collect"]
     del doc["verifier"]["environment_mode"], doc["agent"]["network_mode"]
+    doc["agent"]["timeout_sec"] = 600.0
     assert doc == upstream_doc
 
     upstream_task = upstream / adapter.TASKS_SUBDIR / task_id

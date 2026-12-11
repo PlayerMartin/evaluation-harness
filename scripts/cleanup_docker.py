@@ -3,6 +3,7 @@
 import argparse
 import re
 import subprocess
+from pathlib import Path
 
 # Docker command as a parameter so it can be substituted, per AGENTS.md
 DOCKER = ["docker"]
@@ -10,7 +11,7 @@ DOCKER = ["docker"]
 HARBOR_PROJECT = re.compile(r"(__env|__verifier__.+)$")
 # environment.delete removes only images Harbor built, so pulled task images pile up (one per task, GBs each).
 # Removing one that a later attempt needs costs only time: Harbor's "docker compose up" pulls it again.
-TASK_IMAGE_REPOSITORY = "ghcr.io/scaleapi/swe-bench_pro-v2"
+TASK_IMAGES_FILE = Path(__file__).with_name("task_images.txt")
 
 
 def docker_lines(docker: list[str], args: list[str]) -> list[str]:
@@ -73,16 +74,28 @@ def remove_networks(docker: list[str]) -> str:
     return f"removed {removed} networks, kept {in_use} in use"
 
 
-def remove_task_images(docker: list[str]) -> str:
-    listing = docker_lines(docker, ["images", "--format", "{{.Repository}}:{{.Tag}}", TASK_IMAGE_REPOSITORY])
+def task_image_patterns(path: Path) -> list[str]:
+    """Docker reference filters, one per non-comment line."""
+    lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
+    return [line for line in lines if line and not line.startswith("#")]
+
+
+def remove_task_images(docker: list[str], patterns: list[str]) -> str:
     removed = 0
     in_use = 0
-    for image in listing:
-        # Without --force, docker refuses to remove an image any container, running or stopped, still uses.
-        if docker_succeeds(docker, ["rmi", image]):
-            removed += 1
-        else:
-            in_use += 1
+    for pattern in patterns:
+        listing = docker_lines(
+            docker, ["images", "--filter", f"reference={pattern}", "--format", "{{.Repository}} {{.Tag}} {{.Digest}}"]
+        )
+        for line in listing:
+            repository, tag, digest = line.split()
+            # Images pulled by digest only (e.g. ProMax, SWE-rebench) have no tag.
+            image = f"{repository}:{tag}" if tag != "<none>" else f"{repository}@{digest}"
+            # Without --force, docker refuses to remove an image any container, running or stopped, still uses.
+            if docker_succeeds(docker, ["rmi", image]):
+                removed += 1
+            else:
+                in_use += 1
     return f"removed {removed} task images, kept {in_use} in use"
 
 
@@ -90,7 +103,7 @@ def cleanup(docker: list[str], remove_running: bool, remove_images: bool) -> lis
     """One summary line per removal step."""
     lines = [remove_containers(docker, remove_running), remove_networks(docker)]
     if remove_images:
-        lines.append(remove_task_images(docker))
+        lines.append(remove_task_images(docker, task_image_patterns(TASK_IMAGES_FILE)))
     return lines
 
 
@@ -105,7 +118,9 @@ def main() -> None:
         help="also stop and remove running Harbor containers; only when no run is active",
     )
     parser.add_argument(
-        "--images", action="store_true", help="also remove every pulled task image no container uses; safe during a run"
+        "--images",
+        action="store_true",
+        help="also remove every task image listed in task_images.txt that no container uses; safe during a run",
     )
     args = parser.parse_args()
     for line in cleanup(DOCKER, remove_running=args.running, remove_images=args.images):

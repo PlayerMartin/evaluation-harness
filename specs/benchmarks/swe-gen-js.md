@@ -60,9 +60,11 @@ agent network; the adapter adds a git baseline for collecting the patch and hard
 - **SGJ-8** Network: upstream's agent inherits the environment's `allow_internet = true` (public); the adapter sets
   `[agent] network_mode = "no-network"` (with AGENT-13 the agent reaches only the model endpoint; the fix is a
   public merged PR, D32). The verifier stays public as upstream's (its container copies the task's
-  `[environment]`; upstream's `test.sh` reinstalls dependencies). Beyond SGJ-5–8 nothing changes: instruction,
-  Dockerfile, timeouts (agent, verifier and image build 600 s), resources (1 CPU, 10240 MB storage; 2048 MB
-  memory, 4096 MB in 3 tasks), the legacy `version = "1.0"` and `allow_internet` fields.
+  `[environment]`; upstream's `test.sh` reinstalls dependencies). The agent timeout is 5400 s as DeepSWE (DSW-8;
+  upstream's 600 s would end trials by wall-clock time, while the turn limit is the real budget, D33, D57). Beyond
+  SGJ-5–8 nothing changes: instruction, Dockerfile, the other timeouts (verifier and image build 600 s), resources
+  (1 CPU, 10240 MB storage; 2048 MB memory, 4096 MB in 3 tasks), the legacy `version = "1.0"` and `allow_internet`
+  fields.
 - **SGJ-9** Stratum = language (`typescript`, `javascript`). With SPLIT-4 defaults the split is the Dev/Eval
   columns of SGJ-2.
 
@@ -70,8 +72,9 @@ agent network; the adapter adds a git baseline for collecting the patch and hard
 
 - **Fresh** (SGJ-1..4, 9): fake upstream repo with kept tasks and tasks dropped by each rule of SGJ-2 →
   `prepare` → only the kept tasks, split by language.
-- **Transform** (SGJ-5, 6, 8): kept task → healthcheck and collect added, verifier separate, agent `no-network`,
-  `test.sh` replaced by the wrapper and upstream's kept as `upstream_test.sh`; everything else as upstream.
+- **Transform** (SGJ-5, 6, 8): kept task → healthcheck and collect added, verifier separate, agent `no-network`
+  with a 5400 s timeout, `test.sh` replaced by the wrapper and upstream's kept as `upstream_test.sh`; everything
+  else as upstream.
 - **Shape change** (SGJ-7): a kept task with `[verifier] environment_mode` → `prepare` fails naming it.
 - **No tags** (SGJ-4): a task without `[metadata] tags` → `prepare` fails naming it.
 - **Wrong count** (SGJ-3): one kept task more → `prepare` fails reporting expected and actual.
