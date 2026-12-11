@@ -8,6 +8,7 @@ from evalharness import EvalHarnessError
 from evalharness.benchmarks.deepswe import adapter as deepswe
 from evalharness.benchmarks.swe_bench_live_multilang import adapter as swe_bench_live_multilang
 from evalharness.benchmarks.swe_bench_pro_v2 import adapter as swe_bench_pro_v2
+from evalharness.benchmarks.swe_rebench_07_2026 import adapter as swe_rebench_07_2026
 from evalharness.dataset import check_split, read_split, split_path, tasks_dir, write_index, write_split
 from evalharness.split import DEV_FRACTION, SEED, Split, make_split
 
@@ -21,7 +22,7 @@ def prepare(
     live_base_url: str = swe_bench_live_multilang.BASE_URL,
 ) -> str:
     """Build the dataset and return a one-line summary. The sources are parameters so tests need no network."""
-    known = (swe_bench_pro_v2.NAME, deepswe.NAME, swe_bench_live_multilang.NAME)
+    known = (swe_bench_pro_v2.NAME, deepswe.NAME, swe_bench_live_multilang.NAME, swe_rebench_07_2026.NAME)
     if benchmark not in known:  # PREP-1
         raise EvalHarnessError(f"Unknown benchmark {benchmark!r}; known: {', '.join(known)}")
     dataset_dir = datasets_root / benchmark
@@ -39,6 +40,10 @@ def prepare(
                 files = swe_bench_live_multilang.fetch(Path(upstream_dir), live_base_url)
                 tasks = swe_bench_live_multilang.build(files, staging / "tasks")
                 expected_tasks, dev_fraction = swe_bench_live_multilang.EXPECTED_TASKS, DEV_FRACTION  # SBL-9
+            elif benchmark == swe_rebench_07_2026.NAME:
+                upstream_tasks = swe_rebench_07_2026.fetch(Path(upstream_dir), harbor)
+                tasks = swe_rebench_07_2026.build(upstream_tasks, staging / "tasks")
+                expected_tasks, dev_fraction = swe_rebench_07_2026.EXPECTED_TASKS, DEV_FRACTION  # SRB-9
             else:
                 upstream_tasks = deepswe.fetch(Path(upstream_dir), harbor)
                 tasks = deepswe.build(upstream_tasks, staging / "tasks")

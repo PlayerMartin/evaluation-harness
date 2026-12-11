@@ -17,6 +17,7 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [benchmarks/swe-bench-pro-v2.md](benchmarks/swe-bench-pro-v2.md) | SWE-bench Pro V2 JS/TS adapter | `SBP` |
 | [benchmarks/deepswe.md](benchmarks/deepswe.md) | DeepSWE 1.1 TS/JS adapter (held-out) | `DSW` |
 | [benchmarks/swe-bench-live-multilang.md](benchmarks/swe-bench-live-multilang.md) | SWE-bench-Live MultiLang TS/JS adapter | `SBL` |
+| [benchmarks/swe-rebench-07-2026.md](benchmarks/swe-rebench-07-2026.md) | SWE-rebench 07-2026 TypeScript adapter | `SRB` |
 | [open-questions.md](open-questions.md) | Undecided points | `Q` |
 | [facts/](facts/) | Verified behaviour of Harbor, Pi and the cerit endpoint | — |
 
