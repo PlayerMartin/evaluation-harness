@@ -8,6 +8,7 @@ from evalharness import EvalHarnessError
 from evalharness.benchmarks.deepswe import adapter as deepswe
 from evalharness.benchmarks.swe_bench_live_multilang import adapter as swe_bench_live_multilang
 from evalharness.benchmarks.swe_bench_pro_v2 import adapter as swe_bench_pro_v2
+from evalharness.benchmarks.swe_bench_promax import adapter as swe_bench_promax
 from evalharness.benchmarks.swe_gen_js import adapter as swe_gen_js
 from evalharness.benchmarks.swe_rebench_07_2026 import adapter as swe_rebench_07_2026
 from evalharness.dataset import check_split, read_split, split_path, tasks_dir, write_index, write_split
@@ -23,6 +24,7 @@ def prepare(
     live_base_url: str = swe_bench_live_multilang.BASE_URL,
     gen_js_url: str = swe_gen_js.REPO_URL,
     gen_js_commit: str = swe_gen_js.COMMIT,
+    promax_base_url: str = swe_bench_promax.BASE_URL,
 ) -> str:
     """Build the dataset and return a one-line summary. The sources are parameters so tests need no network."""
     known = (
@@ -31,6 +33,7 @@ def prepare(
         swe_bench_live_multilang.NAME,
         swe_rebench_07_2026.NAME,
         swe_gen_js.NAME,
+        swe_bench_promax.NAME,
     )
     if benchmark not in known:  # PREP-1
         raise EvalHarnessError(f"Unknown benchmark {benchmark!r}; known: {', '.join(known)}")
@@ -57,6 +60,10 @@ def prepare(
                 upstream_tasks = swe_gen_js.fetch(Path(upstream_dir) / "repo", gen_js_url, gen_js_commit)
                 tasks = swe_gen_js.build(upstream_tasks, staging / "tasks")
                 expected_tasks, dev_fraction = swe_gen_js.EXPECTED_TASKS, DEV_FRACTION  # SGJ-9
+            elif benchmark == swe_bench_promax.NAME:
+                files = swe_bench_promax.fetch(Path(upstream_dir), promax_base_url)
+                tasks = swe_bench_promax.build(files, staging / "tasks")
+                expected_tasks, dev_fraction = swe_bench_promax.EXPECTED_TASKS, DEV_FRACTION  # PMX-10
             else:
                 upstream_tasks = deepswe.fetch(Path(upstream_dir), harbor)
                 tasks = deepswe.build(upstream_tasks, staging / "tasks")
