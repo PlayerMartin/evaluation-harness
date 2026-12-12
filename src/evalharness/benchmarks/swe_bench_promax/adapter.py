@@ -67,7 +67,9 @@ GIT = "git -c safe.directory='*'"
 # patch they would make it fail to apply. A repo-local identity lets the agent's `git commit` work.
 HEALTHCHECK = (
     f"cd /testbed && {GIT} config user.name agent && {GIT} config user.email agent@localhost && "
-    f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude"
+    f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude && "
+    # PMX-7: the start as the image ships it; some images ship tracked files changed against the base.
+    f'start=$({GIT} stash create) && {GIT} update-ref refs/start "${{start:-HEAD}}"'
 )
 COLLECT_TIMEOUT_SEC = 300.0
 # PMX-5: the oracle applies the gold patch as upstream's runner applies any patch:
@@ -237,7 +239,7 @@ def task_toml(record: Record) -> str:
     verifier["timeout_sec"] = 3000.0
     verifier["env"] = VERIFIER_ENV
     collect = tomlkit.aot()
-    collect.append({"command": collect_command(record.base_commit), "timeout_sec": COLLECT_TIMEOUT_SEC})
+    collect.append({"command": collect_command(), "timeout_sec": COLLECT_TIMEOUT_SEC})
     verifier["collect"] = collect
     doc["verifier"] = verifier
 
@@ -257,9 +259,9 @@ def task_toml(record: Record) -> str:
     return tomlkit.dumps(doc)
 
 
-def collect_command(base_commit: str) -> str:
-    # PMX-7: staged against the fixed base, so uncommitted work and commits both count.
+def collect_command() -> str:
+    # PMX-7: staged against the start, so uncommitted work and commits both count.
     return (
         f"cd /testbed && mkdir -p /logs/artifacts && "
-        f"{GIT} add -A && {GIT} diff --cached --binary {base_commit} > /logs/artifacts/model.patch"
+        f"{GIT} add -A && {GIT} diff --cached --binary refs/start > /logs/artifacts/model.patch"
     )

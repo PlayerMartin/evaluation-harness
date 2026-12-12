@@ -22,13 +22,13 @@ adapter hardens both, as SBP-5 and SBP-6 do.
 - **SRB-3** Expected task count: 24 (PREP-5).
 - **SRB-4** Task id = the task dir name as downloaded (e.g. `vuejs__core-14897`). A task without a readable
   `tests/config.json` holding a string `language` fails `prepare` (PREP-6); tasks in other languages are filtered out.
-- **SRB-5** Collect as DSW-5, in the image's working directory (every TS image's workdir is its repo, e.g.
-  `/vinext`; upstream's `test.sh` and Pi also start there): before agent setup an `[environment.healthcheck]` checks
-  that the working directory holds `.git`, adds every file untracked at that point to `.git/info/exclude` (anchored
-  paths) and sets a repo-local git identity (`user.name` `agent`, `user.email` `agent@localhost`). After the agent
-  phase one `[[verifier.collect]]` hook (timeout 300 s) writes all of the agent's changes against `base_commit` from
-  `tests/config.json` (commits, new files and binaries included; git-ignored and excluded files left out) to
-  `/logs/artifacts/model.patch`.
+- **SRB-5** Collect in the image's working directory (every TS image's workdir is its repo, e.g. `/vinext`;
+  upstream's `test.sh` and Pi also start there): before agent setup an `[environment.healthcheck]` checks that the
+  working directory holds `.git`, adds every file untracked at that point to `.git/info/exclude` (anchored paths),
+  sets a repo-local git identity (`user.name` `agent`, `user.email` `agent@localhost`) and records the starting worktree as `refs/start` (`git stash create`, a commit of the tracked files as the image ships them; `HEAD` if they are unchanged). After the agent
+  phase one `[[verifier.collect]]` hook (timeout 300 s) writes all of the agent's changes against `refs/start`
+  (commits, new files and binaries included; git-ignored and excluded files left out) to
+  `/logs/artifacts/model.patch`. The start, not `base_commit`: some images ship tracked files changed against the base (e.g. LibreChat's `package.json`), which the verifier's fresh container has too, so a patch against the base would carry them and fail to apply. The agent can move `refs/start`; that only spoils its own patch.
 - **SRB-6** The verifier runs in a fresh container from the task image (`[verifier] environment_mode = "separate"`).
   Nothing from the agent's container but the patch reaches it. The adapter's `tests/test.sh` applies the patch with
   `git apply` (a missing or empty patch applies nothing; a patch that fails to apply gives reward 0.0), then runs

@@ -110,7 +110,7 @@ def test_fresh(registry: Path, tmp_path: Path) -> None:
 
 
 def test_transform(registry: Path, tmp_path: Path) -> None:
-    """SRB-5, SRB-6, SRB-8: healthcheck and collect in the workdir against the base; separate public verifier; agent
+    """SRB-5, SRB-6, SRB-8: healthcheck and collect in the workdir against the start; separate public verifier; agent
     without network and with a 5400 s timeout, the verifier keeps upstream's (inherited) network; upstream test.sh kept unchanged behind the wrapper; everything else as upstream."""
     datasets = tmp_path / "datasets"
     run_prepare(registry, datasets)
@@ -120,9 +120,10 @@ def test_transform(registry: Path, tmp_path: Path) -> None:
     healthcheck = doc["environment"]["healthcheck"]["command"]
     assert healthcheck.startswith("test -d .git && ")
     assert "config user.name agent && " in healthcheck and "config user.email agent@localhost && " in healthcheck
-    assert healthcheck.endswith("ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude")
+    assert "ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude && " in healthcheck
+    assert healthcheck.endswith("stash create) && git -c safe.directory='*' update-ref refs/start \"${start:-HEAD}\"")
     [collect] = doc["verifier"]["collect"]
-    assert collect["command"].endswith(f"diff --cached --binary {BASE} > /logs/artifacts/model.patch")
+    assert collect["command"].endswith("diff --cached --binary refs/start > /logs/artifacts/model.patch")
     assert collect["timeout_sec"] == 300.0
     assert doc["verifier"]["environment_mode"] == "separate"
     assert doc["agent"]["network_mode"] == "no-network"

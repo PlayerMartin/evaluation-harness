@@ -1,0 +1,36 @@
+{
+  "dev_fraction": 0.3,
+  "seed": 0,
+  "dev": [
+    "angular__angular-64903",
+    "angular__angular-c_4f8ab4f",
+    "angular__angular-c_55ac384",
+    "angular__angular-c_5e0dcf1",
+    "angular__angular-c_768a09d",
+    "angular__angular-c_9f44b41",
+    "angular__angular-c_b973c5b",
+    "angular__angular-c_eb4c22e",
+    "ant-design__ant-design-53739"
+  ],
+  "eval": [
+    "angular__angular-c_0362665",
+    "angular__angular-c_1d3b914",
+    "angular__angular-c_3a6e45f",
+    "angular__angular-c_4a3d39c",
+    "angular__angular-c_6960ec0",
+    "angular__angular-c_7118dac",
+    "angular__angular-c_815f1b1",
+    "angular__angular-c_8562667",
+    "angular__angular-c_92c4123",
+    "angular__angular-c_a4001c4",
+    "angular__angular-c_b29e646",
+    "angular__angular-c_b8f2a50",
+    "angular__angular-c_bc9a067",
+    "angular__angular-c_c089d21",
+    "angular__angular-c_d47cf58",
+    "angular__angular-c_e3dcf52",
+    "angular__angular-c_f320700",
+    "ant-design__ant-design-52470",
+    "ant-design__ant-design-54813"
+  ]
+}

@@ -113,7 +113,7 @@ def test_fresh(hf: Path, tmp_path: Path) -> None:
 
 
 def test_task_toml(hf: Path, tmp_path: Path) -> None:
-    """PMX-6, PMX-7, PMX-9: pinned image, healthcheck, collect against the base, resources, timeouts, network and
+    """PMX-6, PMX-7, PMX-9: pinned image, healthcheck, collect against the start, resources, timeouts, network and
     upstream's verifier env."""
     datasets = tmp_path / "datasets"
     run_prepare(hf, datasets)
@@ -123,7 +123,10 @@ def test_task_toml(hf: Path, tmp_path: Path) -> None:
     assert environment["docker_image"] == f"key4127/refactor-dockerhub:{task_id}@{adapter.IMAGE_DIGESTS[task_id]}"
     assert (environment["cpus"], environment["memory_mb"], environment["network_mode"]) == (4, 12288, "no-network")
     assert environment["healthcheck"]["command"].startswith("cd /testbed && ")
-    assert environment["healthcheck"]["command"].endswith(">> .git/info/exclude")
+    assert ">> .git/info/exclude && " in environment["healthcheck"]["command"]
+    assert environment["healthcheck"]["command"].endswith(
+        "stash create) && git -c safe.directory='*' update-ref refs/start \"${start:-HEAD}\""
+    )
     verifier = doc["verifier"]
     assert (verifier["environment_mode"], verifier["network_mode"], verifier["timeout_sec"]) == (
         "separate",
@@ -132,7 +135,7 @@ def test_task_toml(hf: Path, tmp_path: Path) -> None:
     )
     assert verifier["env"]["npm_config_offline"] == "true" and verifier["env"]["MAKEFLAGS"] == "-j2"
     [collect] = verifier["collect"]
-    assert collect["command"].endswith(f"diff --cached --binary {BASE} > /logs/artifacts/model.patch")
+    assert collect["command"].endswith("diff --cached --binary refs/start > /logs/artifacts/model.patch")
     assert doc["agent"] == {"network_mode": "no-network", "timeout_sec": 5400.0}
     assert doc["metadata"] == {"repo": repo_of(task_id), "base_commit": BASE}
 

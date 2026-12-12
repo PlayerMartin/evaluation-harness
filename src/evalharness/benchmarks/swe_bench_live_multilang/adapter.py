@@ -18,7 +18,7 @@ NAME = "swe-bench-live-multilang"  # SBL-1
 BASE_URL = "https://huggingface.co/datasets/SWE-bench-Live/MultiLang/resolve"  # SBL-1
 REVISION = "b0c7fbf2a4b5c67823518c9a249cbdc4d61d67f2"  # SBL-1, PREP-2
 SPLITS = ("ts", "js")  # SBL-1, SBL-9
-EXPECTED_TASKS = 208  # SBL-3
+EXPECTED_TASKS = 196  # SBL-3
 # SBL-2: the gold patch changes no JS/TS file.
 NOT_JS_TS = {
     "stdlib-js__stdlib-7672",
@@ -32,6 +32,21 @@ NOT_JS_TS = {
 }
 # SBL-2: docker_image missing on Docker Hub (manifest request 401, 2026-12-11).
 MISSING_IMAGE = {"Automattic__mongoose-16153", "proj4js__proj4js-560", "Mintplex-Labs__anything-llm-5252"}
+# SBL-2: the gold patch scores 0.0 in our verifier (dev acceptance 2026-12-12).
+GOLD_FAILS = {
+    "TanStack__router-4751",
+    "TanStack__router-4978",
+    "cloudflare__workers-sdk-10032",
+    "cloudflare__workers-sdk-10209",
+    "excalidraw__excalidraw-9760",
+    "recharts__recharts-6124",
+    "remotion-dev__remotion-5529",
+    "vercel__ai-7326",
+    "facebook__stylex-1209",
+    "hotwired__turbo-1421",
+    "open-gsd__gsd-core-2079",
+    "open-gsd__gsd-core-2233",
+}
 
 INSTANCE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # SBL-4
 BASE_COMMIT = re.compile(r"[0-9a-f]{40}")  # SBL-4
@@ -56,9 +71,22 @@ GIT = "git -c safe.directory='*'"
 # patch they would make it fail to apply. Images have no git identity, so the agent's `git commit` would fail.
 HEALTHCHECK = (
     f"cd /testbed && {GIT} config user.name agent && {GIT} config user.email agent@localhost && "
-    f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude"
+    f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude && "
+    # SBL-6: the start as the image ships it; some images ship tracked files changed against the base.
+    f'start=$({GIT} stash create) && {GIT} update-ref refs/start "${{start:-HEAD}}"'
 )
 COLLECT_TIMEOUT_SEC = 300.0
+# SBL-10: RepoLaunch images keep refs newer than the base; the agent could read the fix from them offline.
+STRIP_HISTORY = (
+    f"cd /testbed"
+    f' && for remote in $({GIT} remote); do {GIT} remote remove "$remote"; done'
+    f" && keep=$({GIT} symbolic-ref -q HEAD || true)"
+    f" && {GIT} for-each-ref --format='%(refname)' | while read -r ref; do"
+    f' if [ "$ref" != "$keep" ]; then {GIT} update-ref -d "$ref"; fi; done'
+    f" && rm -f .git/FETCH_HEAD .git/ORIG_HEAD .git/MERGE_HEAD .git/CHERRY_PICK_HEAD"
+    f" && {GIT} reflog expire --expire=now --all"
+    f" && {GIT} gc --prune=now --quiet"
+)
 SOLVE_SH = "#!/bin/bash\nset -euo pipefail\ncd /testbed\ngit apply --whitespace=nowarn /solution/solution.patch\n"
 # SBL-7: the print commands' output, as upstream parses it; grade.py reads the path from config.json:
 # https://github.com/microsoft/SWE-bench-Live/blob/f04ca5c17493fea076b3ae0eee7d21916c074bda/evaluation/evaluation.py#L178
@@ -86,7 +114,8 @@ class Row:
 
     @property
     def kept(self) -> bool:
-        return self.instance_id not in NOT_JS_TS and self.instance_id not in MISSING_IMAGE  # SBL-2
+        dropped = NOT_JS_TS | MISSING_IMAGE | GOLD_FAILS  # SBL-2
+        return self.instance_id not in dropped
 
     @property
     def run_tests_sh(self) -> str:
@@ -192,7 +221,7 @@ def write_text(path: Path, text: str) -> None:
 def write_task(row: Row, task_dir: Path) -> None:
     """SBL-5: the task dir of one row."""
     write_text(task_dir / "instruction.md", row.problem_statement)
-    write_text(task_dir / "environment" / "Dockerfile", f"FROM {row.docker_image}\n")
+    write_text(task_dir / "environment" / "Dockerfile", dockerfile(row))
     write_text(task_dir / "task.toml", task_toml(row))
     write_text(task_dir / "solution" / "solution.patch", row.patch)
     write_text(task_dir / "solution" / "solve.sh", SOLVE_SH)
@@ -212,6 +241,12 @@ def write_task(row: Row, task_dir: Path) -> None:
     (task_dir / "tests" / "test.sh").chmod(0o755)
 
 
+def dockerfile(row: Row) -> str:
+    # SBL-10: the build fails if anything newer than the base is still reachable.
+    check = f'test "$({GIT} rev-list --all --not {row.base_commit} --count)" = 0'
+    return f"FROM {row.docker_image}\nRUN {STRIP_HISTORY} && {check}\n"
+
+
 def task_toml(row: Row) -> str:
     """SBL-6..8."""
     doc = tomlkit.document()
@@ -226,7 +261,7 @@ def task_toml(row: Row) -> str:
     verifier["environment_mode"] = "separate"  # SBL-7
     verifier["timeout_sec"] = 1800.0
     collect = tomlkit.aot()
-    collect.append({"command": collect_command(row.base_commit), "timeout_sec": COLLECT_TIMEOUT_SEC})
+    collect.append({"command": collect_command(), "timeout_sec": COLLECT_TIMEOUT_SEC})
     verifier["collect"] = collect
     doc["verifier"] = verifier
 
@@ -246,9 +281,9 @@ def task_toml(row: Row) -> str:
     return tomlkit.dumps(doc)
 
 
-def collect_command(base_commit: str) -> str:
-    # SBL-6: staged against the fixed base, so uncommitted work and commits both count.
+def collect_command() -> str:
+    # SBL-6: staged against the start, so uncommitted work and commits both count.
     return (
         f"cd /testbed && mkdir -p /logs/artifacts && "
-        f"{GIT} add -A && {GIT} diff --cached --binary {base_commit} > /logs/artifacts/model.patch"
+        f"{GIT} add -A && {GIT} diff --cached --binary refs/start > /logs/artifacts/model.patch"
     )

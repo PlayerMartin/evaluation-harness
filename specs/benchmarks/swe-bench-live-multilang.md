@@ -21,15 +21,19 @@ writes every task dir from one dataset row.
     `simple-icons__simple-icons-13659`, `reactjs__react-rails-1418`, `notionnext-org__NotionNext-4316`,
     `notionnext-org__NotionNext-4338`;
   - 3 JS rows whose `docker_image` does not exist on Docker Hub (manifest request 401, 2026-12-11):
-    `Automattic__mongoose-16153`, `proj4js__proj4js-560`, `Mintplex-Labs__anything-llm-5252`.
+    `Automattic__mongoose-16153`, `proj4js__proj4js-560`, `Mintplex-Labs__anything-llm-5252`;
+  - 12 rows whose gold patch scored 0.0 in our verifier (dev acceptance, `runs/acceptance-swe-bench-live-multilang-20261212-032305`):
+    `TanStack__router-4751`, `TanStack__router-4978`, `cloudflare__workers-sdk-10032`, `cloudflare__workers-sdk-10209`,
+    `excalidraw__excalidraw-9760`, `recharts__recharts-6124`, `remotion-dev__remotion-5529`, `vercel__ai-7326` (TS);
+    `facebook__stylex-1209`, `hotwired__turbo-1421`, `open-gsd__gsd-core-2079`, `open-gsd__gsd-core-2233` (JS).
 
   | Split | Rows | Kept | Dev | Eval |
   |---|---|---|---|---|
-  | `ts` | 111 | 111 | 33 | 78 |
-  | `js` | 108 | 97 | 29 | 68 |
-  | **Total** | **219** | **208** | **62** | **146** |
+  | `ts` | 111 | 103 | 25 | 78 |
+  | `js` | 108 | 93 | 25 | 68 |
+  | **Total** | **219** | **196** | **50** | **146** |
 
-- **SBL-3** Expected task count: 208 (PREP-5).
+- **SBL-3** Expected task count: 196 (PREP-5).
 - **SBL-4** Task id = `instance_id` (e.g. `owid__owid-grapher-5115`). Every row of both files is checked before
   anything is written; any other shape fails `prepare` (PREP-6), naming the row: the columns `instance_id`,
   `base_commit`, `docker_image`, `problem_statement`, `patch`, `test_patch`, `log_parser` are strings and
@@ -44,7 +48,7 @@ writes every task dir from one dataset row.
   | File | Content |
   |---|---|
   | `instruction.md` | `problem_statement`, unchanged (the protocol gives the agent nothing else) |
-  | `environment/Dockerfile` | `FROM <docker_image>` |
+  | `environment/Dockerfile` | `FROM <docker_image>`, then one `RUN` that strips history (SBL-10) |
   | `task.toml` | SBL-6–8 |
   | `solution/solution.patch`, `solution/solve.sh` | gold `patch`; `solve.sh` applies it in `/testbed` with `git apply`, uncommitted (oracle) |
   | `tests/test.patch` | `test_patch` |
@@ -53,10 +57,10 @@ writes every task dir from one dataset row.
   | `tests/config.json` | `{"instance_id", "log", "FAIL_TO_PASS", "PASS_TO_PASS"}`; `log` is the log path of SBL-7 |
   | `tests/test.sh`, `tests/grade.py` | shared by all tasks, kept in the adapter package |
 
-- **SBL-6** Collect as DSW-5, in `/testbed` (every checked image's workdir) against `base_commit`: before agent
-  setup an `[environment.healthcheck]` adds every file untracked at that point to `.git/info/exclude` (anchored paths)
-  and sets a repo-local git identity (`user.name` `agent`, `user.email` `agent@localhost`); after the agent phase one
-  `[[verifier.collect]]` hook (timeout 300 s) writes all of the agent's changes against `base_commit` (commits, new
+- **SBL-6** Collect as SRB-5, in `/testbed` (every checked image's workdir): before agent setup an
+  `[environment.healthcheck]` adds every file untracked at that point to `.git/info/exclude` (anchored paths), sets a
+  repo-local git identity (`user.name` `agent`, `user.email` `agent@localhost`) and records the starting worktree as `refs/start` (`git stash create`, a commit of the tracked files as the image ships them; `HEAD` if they are unchanged); after the agent phase
+  one `[[verifier.collect]]` hook (timeout 300 s) writes all of the agent's changes against `refs/start` (commits, new
   files and binaries included; git-ignored and excluded files left out) to `/logs/artifacts/model.patch`.
 - **SBL-7** Grading reproduces upstream's `run_instance` / `evaluate_instance`, in a fresh container from the task
   image (`[verifier] environment_mode = "separate"`, `tests/` uploaded to `/tests`). Nothing from the agent's
@@ -90,13 +94,22 @@ writes every task dir from one dataset row.
   - Network: environment `public`, agent `no-network` (with AGENT-13 the agent reaches only the model endpoint;
     enforces the protocol's ban on future commits and PRs, D32), verifier `public` (`rebuild_cmds` install packages,
     as upstream).
-- **SBL-9** Stratum = split (`ts`, `js`). `dev_fraction` 0.3 (SPLIT-4); with seed 0 the split is the Dev/Eval columns
-  of SBL-2.
+- **SBL-9** Stratum = split (`ts`, `js`). `dev_fraction` 0.3 (SPLIT-4). The split is the one made with seed 0 from the
+  208 tasks kept before the 12 gold failures were dropped, with those 12 (all dev) removed from `split.json` by hand
+  (SPLIT-6 keeps it): the Dev/Eval columns of SBL-2. A fresh split of the 196 tasks would differ.
+- **SBL-10** No future history (DSW-5): RepoLaunch images keep commits newer than `base_commit` (branches, tags and the
+  `origin` remote's refs; up to 19,483 commits in the dev acceptance). The Dockerfile's `RUN`, in `/testbed`, removes
+  every remote, deletes every ref except the branch `HEAD` points to, deletes `FETCH_HEAD`, `ORIG_HEAD`,
+  `MERGE_HEAD` and `CHERRY_PICK_HEAD`, expires every reflog and prunes unreachable objects (`git gc --prune=now`).
+  The build fails unless `git rev-list --all --not <base_commit> --count` is then 0. The worktree, `HEAD` and the
+  base commit's history are unchanged.
 
 ## Scenarios
 
 - **Fresh** (SBL-2, 3, 5): fake parquet files with kept and excluded rows → `prepare` → one task dir per kept row,
   with the files of SBL-5; excluded rows absent.
+- **History stripped** (SBL-10): kept row → `environment/Dockerfile` is `FROM <docker_image>` plus the `RUN` of
+  SBL-10, ending in the check against the row's `base_commit`.
 - **Bad row** (SBL-4): a row with a 7-digit `base_commit` → `prepare` fails naming the row; no dataset written.
 - **Resolved** (SBL-7): parser output with every F2P passing and every P2P passing → reward 1.0.
 - **P2P missing** (SBL-7): one P2P test without a result → reward 0.0.
@@ -115,7 +128,6 @@ writes every task dir from one dataset row.
 - **Commits kept** (SBL-6): agent commits the gold patch, then edits nothing → reward 1.0.
 - **python3** (SBL-7): `python3 --version` works in every image.
 - **Base is HEAD** (SBL-6): in every image, `/testbed` is a git repo and `git rev-parse HEAD` equals `base_commit`.
-- **No future history** (SBL-8): in every image, no commit newer than the base is reachable
-  (`git rev-list --all --not <base> --count` = 0). The `origin` remote RepoLaunch leaves is unreachable without
-  network.
+- **No future history** (SBL-10): in every image built from `environment/Dockerfile`, no commit newer than the base
+  is reachable (`git rev-list --all --not <base> --count` = 0).
 - **Pi runs** (AGENT-2): every image is glibc (Debian bookworm on the 200 checked 2026-12-10).

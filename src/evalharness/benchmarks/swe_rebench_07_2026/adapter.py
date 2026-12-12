@@ -28,18 +28,20 @@ GIT = "git -c safe.directory='*'"
 # patch they would make it fail to apply. No image has a git identity, so the agent's `git commit` would fail.
 HEALTHCHECK = (
     f"test -d .git && {GIT} config user.name agent && {GIT} config user.email agent@localhost && "
-    f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude"
+    f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude && "
+    # SRB-5: the start as the image ships it; some images ship tracked files changed against the base.
+    f'start=$({GIT} stash create) && {GIT} update-ref refs/start "${{start:-HEAD}}"'
 )
 COLLECT_TIMEOUT_SEC = 300.0
 # SRB-8: as DeepSWE (DSW-8); upstream's 3000 s would end trials by wall-clock time, the turn limit is the budget.
 AGENT_TIMEOUT_SEC = 5400.0
 
 
-def collect_command(base_commit: str) -> str:
-    # SRB-5: staged against the fixed base, so uncommitted work and commits both count.
+def collect_command() -> str:
+    # SRB-5: staged against the start, so uncommitted work and commits both count.
     return (
         f"mkdir -p /logs/artifacts && "
-        f"{GIT} add -A && {GIT} diff --cached --binary {base_commit} > /logs/artifacts/model.patch"
+        f"{GIT} add -A && {GIT} diff --cached --binary refs/start > /logs/artifacts/model.patch"
     )
 
 
@@ -111,7 +113,7 @@ def transform(task_dir: Path, doc: TOMLDocument, base_commit: str) -> None:
     verifier = doc["verifier"]
     verifier["environment_mode"] = "separate"  # pyright: ignore[reportIndexIssue]
     collect = tomlkit.aot()
-    collect.append({"command": collect_command(base_commit), "timeout_sec": COLLECT_TIMEOUT_SEC})
+    collect.append({"command": collect_command(), "timeout_sec": COLLECT_TIMEOUT_SEC})
     verifier["collect"] = collect  # pyright: ignore[reportIndexIssue]
     doc["agent"]["network_mode"] = "no-network"  # pyright: ignore[reportIndexIssue]
     doc["agent"]["timeout_sec"] = AGENT_TIMEOUT_SEC  # pyright: ignore[reportIndexIssue]

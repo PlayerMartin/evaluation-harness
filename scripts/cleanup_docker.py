@@ -85,12 +85,13 @@ def remove_task_images(docker: list[str], patterns: list[str]) -> str:
     in_use = 0
     for pattern in patterns:
         listing = docker_lines(
-            docker, ["images", "--filter", f"reference={pattern}", "--format", "{{.Repository}} {{.Tag}} {{.Digest}}"]
+            docker, ["images", "--filter", f"reference={pattern}", "--format", "{{.Repository}} {{.Tag}} {{.ID}}"]
         )
         for line in listing:
-            repository, tag, digest = line.split()
-            # Images pulled by digest only (e.g. ProMax, SWE-rebench) have no tag.
-            image = f"{repository}:{tag}" if tag != "<none>" else f"{repository}@{digest}"
+            repository, tag, image_id = line.split()
+            # Images pulled by digest only (e.g. ProMax, SWE-rebench) have no tag, and Docker may list no digest
+            # for them, so they go by ID.
+            image = f"{repository}:{tag}" if tag != "<none>" else image_id
             # Without --force, docker refuses to remove an image any container, running or stopped, still uses.
             if docker_succeeds(docker, ["rmi", image]):
                 removed += 1

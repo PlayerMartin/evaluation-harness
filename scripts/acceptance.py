@@ -105,21 +105,41 @@ def lint(harbor: list[str], tasks_root: Path, task_ids: list[str]) -> dict[str, 
 
 
 def probe_image(docker: list[str], dataset: str, task: Task) -> dict[str, str]:
-    """Pulls the image (docker run does) and reads the facts the image checks judge."""
+    """Builds the task's environment image (pulling its base) and reads the facts the image checks judge."""
     assert task.image is not None and task.base_commit is not None
+    # The built image, not the base: the Dockerfile may change what the agent sees (SBL-10 strips history).
+    build = subprocess.run(
+        [*docker, "build", "-q", str(task.dir / "environment")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if build.returncode != 0:
+        return {"error": f"docker build exit {build.returncode}: {build.stderr.strip()[-300:]}"}
+    image = build.stdout.strip()
     workdir = ["-w", WORKDIR[dataset]] if dataset in WORKDIR else []
     script = PROBE.replace("BASE", task.base_commit)
-    command = [*docker, "run", "--rm", "--network", "none", "--entrypoint", "sh", *workdir, task.image, "-c", script]
+    command = [*docker, "run", "--rm", "--network", "none", "--entrypoint", "sh", *workdir, image, "-c", script]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if result.returncode != 0:
-        return {"error": f"docker run exit {result.returncode}: {result.stderr.strip()[-300:]}"}
-    facts = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
     user = subprocess.run(
-        [*docker, "image", "inspect", "--format", "{{.Config.User}}", task.image],
+        [*docker, "image", "inspect", "--format", "{{.Config.User}}", image],
         capture_output=True,
         text=True,
         encoding="utf-8",
     )
+    base = subprocess.run(
+        [*docker, "image", "inspect", "--format", "{{.Id}}", task.image],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    ).stdout.strip()
+    # A FROM-only Dockerfile builds the base itself, which the trials still need.
+    if image != base:
+        subprocess.run([*docker, "image", "rm", image], capture_output=True)
+    if result.returncode != 0:
+        return {"error": f"docker run exit {result.returncode}: {result.stderr.strip()[-300:]}"}
+    facts = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
     facts["user"] = user.stdout.strip()
     return facts
 
@@ -244,12 +264,19 @@ def main() -> None:
     parser.add_argument("--split", choices=["all", "dev", "eval"], default="all")
     parser.add_argument("--concurrency", type=int, default=3)
     parser.add_argument("--sample", type=int, default=3, help="no-op and commit checks on the first N tasks")
+    parser.add_argument("--tasks", nargs="+", help="only these task ids (of the selected split)")
     args = parser.parse_args()
 
     dataset_dir = REPO / "datasets" / args.dataset
     if not (dataset_dir / "split.json").exists():
         raise SystemExit(f"{dataset_dir} is not prepared: run `uv run evalharness prepare {args.dataset}` first")
-    tasks = [load_task(dataset_dir / "tasks" / task_id) for task_id in selected_ids(dataset_dir, args.split)]
+    task_ids = selected_ids(dataset_dir, args.split)
+    if args.tasks:
+        unknown = sorted(set(args.tasks) - set(task_ids))
+        if unknown:
+            raise SystemExit(f"not in the {args.split} split: {', '.join(unknown)}")
+        task_ids = [t for t in task_ids if t in args.tasks]
+    tasks = [load_task(dataset_dir / "tasks" / task_id) for task_id in task_ids]
     if IMAGE_CHECKS[args.dataset]:
         missing = [t.id for t in tasks if t.image is None or t.base_commit is None]
         if missing:

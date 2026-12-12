@@ -38,10 +38,10 @@ exists but is not used (only its dataset card describes it).
 
 - **PMX-6** Images are pinned: the adapter holds the Docker Hub digest of each kept tag (read from the Docker Hub API
   2026-12-11; the tags were last pushed 2026-11-22), and `docker_image` is `<image_name>@<digest>`.
-- **PMX-7** Collect as SBL-6 in `/testbed` against `base_commit`: before agent setup an `[environment.healthcheck]`
-  adds every file untracked at that point to `.git/info/exclude` (anchored paths) and sets a repo-local git identity
-  (`user.name` `agent`, `user.email` `agent@localhost`); after the agent phase one `[[verifier.collect]]` hook
-  (timeout 300 s) writes all of the agent's changes against `base_commit` (commits, new files and binaries included;
+- **PMX-7** Collect as SBL-6 in `/testbed`: before agent setup an `[environment.healthcheck]` adds every file
+  untracked at that point to `.git/info/exclude` (anchored paths), sets a repo-local git identity (`user.name`
+  `agent`, `user.email` `agent@localhost`) and records the starting worktree as `refs/start` (`git stash create`, a commit of the tracked files as the image ships them; `HEAD` if they are unchanged); after the agent phase one `[[verifier.collect]]` hook
+  (timeout 300 s) writes all of the agent's changes against `refs/start` (commits, new files and binaries included;
   git-ignored and excluded files left out) to `/logs/artifacts/model.patch`.
 - **PMX-8** Grading reproduces upstream's `src/evaluation/test_run.py` (`run_single_patch`, `analyze_test_output`) in a
   fresh container from the task image (`[verifier] environment_mode = "separate"`). Nothing from the agent's container

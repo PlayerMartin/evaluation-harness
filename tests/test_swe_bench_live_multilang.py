@@ -16,10 +16,10 @@ BASE = "0123456789abcdef0123456789abcdef01234567"
 PARSER = (
     "def parser(log: str) -> dict[str, str]:\n    return dict(line.split(' ', 1)[::-1] for line in log.splitlines())\n"
 )
-# SBL-2: kept counts per split; the excluded rows are all JS.
-TS_IDS = [f"org__ts-repo-{i}" for i in range(111)]
-JS_IDS = [f"org__js-repo-{i}" for i in range(97)]
-EXCLUDED_IDS = sorted(adapter.NOT_JS_TS | adapter.MISSING_IMAGE)
+# SBL-2: kept counts per split; the excluded rows all go into the JS file.
+TS_IDS = [f"org__ts-repo-{i}" for i in range(103)]
+JS_IDS = [f"org__js-repo-{i}" for i in range(93)]
+EXCLUDED_IDS = sorted(adapter.NOT_JS_TS | adapter.MISSING_IMAGE | adapter.GOLD_FAILS)
 
 
 def record(instance_id: str, **changes: object) -> dict[str, object]:
@@ -66,18 +66,18 @@ def tree_bytes(root: Path) -> dict[str, bytes]:
 
 
 def test_fresh(hf: Path, tmp_path: Path) -> None:
-    """PREP-5, PREP-7, PREP-15, SBL-1..5, SBL-9: both pinned files read; 208 tasks kept, the 11 excluded rows absent;
-    split 62 dev / 146 eval by split name; one task dir per row with the files of SBL-5; LF only."""
+    """PREP-5, PREP-7, PREP-15, SBL-1..5, SBL-9: both pinned files read; 196 tasks kept, the 23 excluded rows absent;
+    a fresh split by split name; one task dir per row with the files of SBL-5; LF only."""
     datasets = tmp_path / "datasets"
     summary = run_prepare(hf, datasets)
-    assert summary.startswith("prepared swe-bench-live-multilang: 208 tasks (62 dev, 146 eval)")
+    assert summary.startswith("prepared swe-bench-live-multilang: 196 tasks (59 dev, 137 eval)")
     dataset = datasets / NAME
     assert read_index(dataset) == sorted(TS_IDS + JS_IDS)
     rows = [json.loads(line) for line in (dataset / "index.jsonl").read_text(encoding="utf-8").splitlines()]
     assert {row["id"]: row["stratum"] for row in rows} == {t: "ts" for t in TS_IDS} | {t: "js" for t in JS_IDS}
     split = read_split(dataset)
-    assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (62, 146)
-    assert sum(t in TS_IDS for t in split.dev) == 33
+    assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (59, 137)
+    assert sum(t in TS_IDS for t in split.dev) == 31
     task = dataset / "tasks" / TS_IDS[0]
     assert sorted(tree_bytes(task)) == [
         "environment/Dockerfile",
@@ -93,8 +93,10 @@ def test_fresh(hf: Path, tmp_path: Path) -> None:
         "tests/test.sh",
     ]
     assert (task / "instruction.md").read_text(encoding="utf-8") == f"Fix {TS_IDS[0]} — résumé\n"
-    assert (task / "environment" / "Dockerfile").read_text(encoding="utf-8") == (
-        f"FROM starryzhang/sweb.eval.x86_64.{TS_IDS[0]}\n"
+    assert (
+        (task / "environment" / "Dockerfile")
+        .read_text(encoding="utf-8")
+        .startswith(f"FROM starryzhang/sweb.eval.x86_64.{TS_IDS[0]}\nRUN ")
     )
     assert (task / "tests" / "parser.py").read_text(encoding="utf-8") == PARSER
     assert json.loads((task / "tests" / "config.json").read_text(encoding="utf-8")) == {
@@ -107,8 +109,24 @@ def test_fresh(hf: Path, tmp_path: Path) -> None:
     assert [p.name for p in datasets.iterdir()] == [NAME]  # no staging dir left behind
 
 
+def test_history_stripped(hf: Path, tmp_path: Path) -> None:
+    """SBL-5, SBL-10: the Dockerfile strips remotes, refs, reflogs and unreachable objects, then checks against the
+    row's base commit."""
+    datasets = tmp_path / "datasets"
+    run_prepare(hf, datasets)
+    lines = (datasets / NAME / "tasks" / TS_IDS[0] / "environment" / "Dockerfile").read_text(encoding="utf-8")
+    image, run = lines.splitlines()
+    assert image == f"FROM starryzhang/sweb.eval.x86_64.{TS_IDS[0]}"
+    assert run.startswith("RUN cd /testbed && ")
+    for step in ("remote remove", "update-ref -d", "rm -f .git/FETCH_HEAD", "reflog expire --expire=now --all"):
+        assert step in run
+    assert run.endswith(
+        f"gc --prune=now --quiet && test \"$(git -c safe.directory='*' rev-list --all --not {BASE} --count)\" = 0"
+    )
+
+
 def test_task_toml(hf: Path, tmp_path: Path) -> None:
-    """SBL-6, SBL-7, SBL-8: collect against the base in /testbed, separate public verifier, agent without network,
+    """SBL-6, SBL-7, SBL-8: collect against the start in /testbed, separate public verifier, agent without network,
     upstream's resources, DeepSWE's timeouts."""
     datasets = tmp_path / "datasets"
     run_prepare(hf, datasets)
@@ -117,10 +135,11 @@ def test_task_toml(hf: Path, tmp_path: Path) -> None:
     healthcheck = doc["environment"]["healthcheck"]["command"]
     assert healthcheck.startswith("cd /testbed && ")
     assert "config user.name agent && " in healthcheck and "config user.email agent@localhost && " in healthcheck
-    assert healthcheck.endswith("ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude")
+    assert "ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude && " in healthcheck
+    assert healthcheck.endswith("stash create) && git -c safe.directory='*' update-ref refs/start \"${start:-HEAD}\"")
     [collect] = doc["verifier"]["collect"]
     assert collect["command"].startswith("cd /testbed && ")
-    assert collect["command"].endswith(f"diff --cached --binary {BASE} > /logs/artifacts/model.patch")
+    assert collect["command"].endswith("diff --cached --binary refs/start > /logs/artifacts/model.patch")
     assert collect["timeout_sec"] == 300.0
     verifier = {k: v for k, v in doc["verifier"].items() if k != "collect"}
     assert verifier == {"network_mode": "public", "environment_mode": "separate", "timeout_sec": 1800.0}
@@ -167,7 +186,7 @@ def test_bad_row(hf: Path, tmp_path: Path, changes: dict[str, object], message: 
     odd = EXCLUDED_IDS[0]
     write_parquet(hf, "js", [record(i) for i in JS_IDS] + [record(i, **changes) for i in EXCLUDED_IDS])
     datasets = tmp_path / "datasets"
-    with pytest.raises(EvalHarnessError, match=f"js row 97 \\({odd}\\): {message}"):
+    with pytest.raises(EvalHarnessError, match=f"js row {len(JS_IDS)} \\({odd}\\): {message}"):
         run_prepare(hf, datasets)
     assert list(datasets.iterdir()) == []
 
@@ -182,7 +201,7 @@ def test_duplicate_id(hf: Path, tmp_path: Path) -> None:
 def test_wrong_count(hf: Path, tmp_path: Path) -> None:
     """PREP-5, SBL-3: the filter keeps a different number -> fails reporting expected and actual."""
     write_parquet(hf, "ts", [record(i) for i in TS_IDS + ["org__extra-1"]])
-    with pytest.raises(EvalHarnessError, match="expected 208 tasks, the adapter kept 209"):
+    with pytest.raises(EvalHarnessError, match="expected 196 tasks, the adapter kept 197"):
         run_prepare(hf, tmp_path / "datasets")
 
 
