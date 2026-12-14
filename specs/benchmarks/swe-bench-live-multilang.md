@@ -91,7 +91,7 @@ writes every task dir from one dataset row.
        - Upstream types each command, and the terminal echoes it, so its log starts with the command line
          (`{ cat test-output.log ; }`). Ours runs them from a file, so the log has no such line.
        - Upstream stops a command after 150 × 60 minutes (in effect never); we have no per-command limit, only
-         the verifier timeout of SBL-8.
+         the verifier timeout of SBL-8 (3000 s).
   4. `grade.py` runs with the image's `python3`. It cleans the log as RepoLaunch reads terminal output (invalid
      UTF-8 dropped, ANSI escape sequences and every `\r` removed), then `exec`s `parser.py` and calls `parser(log)`,
      as RepoLaunch's `run_parser` (a falsy result counts as `{}`). It writes the statuses to
@@ -104,8 +104,10 @@ writes every task dir from one dataset row.
   - Resources (agent and verifier): 4 CPUs, 16384 MB memory, upstream's grading limits (RepoLaunch
     `launch/core/platforms/base.py`: `CPU_CORES = 4`, `MEM_LIMIT = "16g"`, applied in `linux.py`
     `_start_container`). No storage limit (upstream sets none).
-  - Timeouts: agent 5400 s, verifier 1800 s, image build 1800 s, as DeepSWE (DSW-8); the turn limit is the real
-    agent budget (D57). Upstream sets none for the agent.
+  - Timeouts: agent 5400 s and image build 1800 s, as DeepSWE (DSW-8); the turn limit is the real agent budget
+    (D57). Upstream sets none for the agent.
+  - Verifier 3000 s. Upstream has in effect none: 150 × 60 minutes per command. 1800 s was too short, e.g.
+    qwen-code-3310's gold took 1971 s, and 10 DeepSeek trials got no reward from it.
   - Network: environment `public`, agent `no-network` (with AGENT-13 the agent reaches only the model endpoint;
     enforces the protocol's ban on future commits and PRs, D32), verifier `public` (`rebuild_cmds` install packages,
     as upstream).

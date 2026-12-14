@@ -261,7 +261,10 @@ def task_toml(row: Row) -> str:
     # https://github.com/microsoft/RepoLaunch/blob/c4b623d930f3728e5338664bb634021b98492cbf/launch/core/platforms/linux.py#L251-L266
     verifier["network_mode"] = "public"
     verifier["environment_mode"] = "separate"  # SBL-7
-    verifier["timeout_sec"] = 1800.0
+    # SBL-8: 3000 s; upstream's is in effect unlimited, 150 × 60 minutes per command:
+    # https://github.com/microsoft/SWE-bench-Live/blob/f04ca5c17493fea076b3ae0eee7d21916c074bda/evaluation/evaluation.py#L15
+    # https://github.com/microsoft/RepoLaunch/blob/c4b623d930f3728e5338664bb634021b98492cbf/launch/core/platforms/linux.py#L164-L168
+    verifier["timeout_sec"] = 3000.0
     collect = tomlkit.aot()
     collect.append({"command": collect_command(), "timeout_sec": COLLECT_TIMEOUT_SEC})
     verifier["collect"] = collect
