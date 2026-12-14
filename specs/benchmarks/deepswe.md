@@ -29,22 +29,24 @@ iteration.
   at that point to `.git/info/exclude` (anchored paths) and sets a repo-local git identity (`user.name` `agent`,
   `user.email` `agent@localhost`), as SBP-5. After the agent phase, the single `[[verifier.collect]]` hook writes
   all of the agent's changes against `[metadata] base_commit_hash` (commits, new files and binaries included;
-  git-ignored and excluded files left out) as one patch to `/logs/artifacts/model.patch`. The base is the fixed
+  git-ignored and excluded files left out) as one patch to `/logs/artifacts/model.patch`. It writes `model.patch.tmp` and renames it to `model.patch` only once `git diff` has finished, so a hook that fails (e.g. `git add` on a leftover `.git/index.lock`) or times out leaves no `model.patch`, never a partial one. The base is the fixed
   sha, not a ref, so the agent can't move it; the agent can change the exclude list and the identity, which only
   spoils its own patch.
 - **DSW-6** Grading is upstream's, unchanged: the verifier runs in a separate environment built from the task's
   `tests/Dockerfile` (task image plus hidden tests), without network; `tests/grader.py` resets the files the patch
   touches to the base commit, applies `model.patch`, runs the task's suites and writes `reward.json`. Nothing from
-  the agent's container but the patch reaches the verifier. A missing or empty patch grades the base state; a patch
+  the agent's container but the patch reaches the verifier. One line is added to `tests/test.sh`, right after the
+  shebang: a missing `model.patch` exits without a reward, an EXEC-6 error (upstream would grade the base state). An
+  empty patch grades the base state; a patch
   that fails to apply gives reward 0.0 (`failed`). Upstream's crash sentinel (`reward.txt` = -1) is an EXEC-6
   error (reward neither 0.0 nor 1.0); the other `reward.json` fields are not interpreted.
 - **DSW-7** Every task is checked before any transform; any other shape fails `prepare` (PREP-6): `schema_version`
   `"1.3"`, `[verifier] environment_mode = "separate"`, exactly one `[[verifier.collect]]`, no
   `[environment.healthcheck]`, a `[metadata] base_commit_hash` of 7–40 lowercase hex digits, and `tests/` holding
-  `Dockerfile`, `config.json`, `grader.py`, `test.patch` and `test.sh`. Short commits are accepted because
+  `Dockerfile`, `config.json`, `grader.py`, `test.patch` and `test.sh` (first line `#!/bin/bash`). Short commits are accepted because
   `eicrud-keyset-pagination-cursor` has `68dafce`, which upstream's collect already uses; an ambiguous one makes git
   fail, so the attempt is an error, never a diff against the wrong commit.
-- **DSW-8** Beyond DSW-5 nothing in a task changes: instruction, images, timeouts (agent 5400 s, verifier 1800 s),
+- **DSW-8** Beyond DSW-5 and DSW-6's added line nothing in a task changes: instruction, images, timeouts (agent 5400 s, verifier 1800 s),
   resources (2 CPUs, 8 GB memory, 20 GB storage), network policy (agent and verifier `no-network`; with AGENT-13 the
   agent reaches only the model endpoint), artifacts.
 - **DSW-9** Stratum = language. The adapter's `dev_fraction` is 0.3 (SPLIT-9); with seed 0 the split is the

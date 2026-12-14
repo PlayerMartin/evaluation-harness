@@ -139,7 +139,10 @@ def test_task_toml(hf: Path, tmp_path: Path) -> None:
     assert healthcheck.endswith("stash create) && git -c safe.directory='*' update-ref refs/start \"${start:-HEAD}\"")
     [collect] = doc["verifier"]["collect"]
     assert collect["command"].startswith("cd /testbed && ")
-    assert collect["command"].endswith("diff --cached --binary refs/start > /logs/artifacts/model.patch")
+    assert collect["command"].endswith(
+        "diff --cached --binary refs/start > /logs/artifacts/model.patch.tmp && "
+        "mv /logs/artifacts/model.patch.tmp /logs/artifacts/model.patch"
+    )
     assert collect["timeout_sec"] == 300.0
     verifier = {k: v for k, v in doc["verifier"].items() if k != "collect"}
     assert verifier == {"network_mode": "public", "environment_mode": "separate", "timeout_sec": 3000.0}

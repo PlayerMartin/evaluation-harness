@@ -124,7 +124,8 @@ def test_fresh(registry: Path, tmp_path: Path) -> None:
 
 def test_transform(registry: Path, tmp_path: Path) -> None:
     """DSW-5, DSW-6, DSW-8: healthcheck excludes untracked files and sets a git identity; one collect hook diffs
-    the staged work against the base sha; everything else, tests and instruction included, as upstream."""
+    the staged work against the base sha, renamed into place once complete; test.sh gets the missing-patch line after
+    its shebang; everything else, other tests and instruction included, as upstream."""
     datasets = tmp_path / "datasets"
     run_prepare(registry, datasets)
     task_id = TS_IDS[0]
@@ -137,14 +138,20 @@ def test_transform(registry: Path, tmp_path: Path) -> None:
     assert healthcheck.endswith("ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude")
     [collect] = doc["verifier"]["collect"]
     assert collect["command"].endswith(
-        f"add -A && git -c safe.directory='*' diff --cached --binary {BASE} > /logs/artifacts/model.patch"
+        f"add -A && git -c safe.directory='*' diff --cached --binary {BASE} > /logs/artifacts/model.patch.tmp && "
+        "mv /logs/artifacts/model.patch.tmp /logs/artifacts/model.patch"
     )
     assert collect["timeout_sec"] == 300.0
     upstream = tomllib.loads(UPSTREAM_TOML.format(id=task_id, language="typescript", base=BASE))
     del doc["environment"]["healthcheck"], doc["verifier"]["collect"], upstream["verifier"]["collect"]
     assert doc == upstream
     upstream_task = registry / "deep-swe-1-1" / task_id
-    assert tree_bytes(task / "tests") == tree_bytes(upstream_task / "tests")
+    test_sh = (task / "tests" / "test.sh").read_text(encoding="utf-8")
+    upstream_test_sh = (upstream_task / "tests" / "test.sh").read_text(encoding="utf-8")
+    assert test_sh == "#!/bin/bash\n" + adapter.MISSING_PATCH + upstream_test_sh.removeprefix("#!/bin/bash\n")
+    ours, upstream_tests = tree_bytes(task / "tests"), tree_bytes(upstream_task / "tests")
+    del ours["test.sh"], upstream_tests["test.sh"]
+    assert ours == upstream_tests
     assert (task / "instruction.md").read_bytes() == (upstream_task / "instruction.md").read_bytes()
 
 
@@ -183,6 +190,14 @@ def test_short_base_commit(registry: Path, tmp_path: Path) -> None:
     doc = tomllib.loads((datasets / NAME / "tasks" / task_id / "task.toml").read_text(encoding="utf-8"))
     [collect] = doc["verifier"]["collect"]
     assert "diff --cached --binary 68dafce > /logs/artifacts/model.patch" in collect["command"]
+
+
+def test_test_sh_shebang(registry: Path, tmp_path: Path) -> None:
+    """PREP-6, DSW-7: a kept task whose test.sh doesn't start with `#!/bin/bash` fails prepare, naming it."""
+    test_sh = registry / "deep-swe-1-1" / JS_IDS[0] / "tests" / "test.sh"
+    test_sh.write_text("#!/bin/sh\npython3 /tests/grader.py grade\n", encoding="utf-8", newline="\n")
+    with pytest.raises(EvalHarnessError, match=f"task {JS_IDS[0]} has an unexpected shape"):
+        run_prepare(registry, tmp_path / "datasets")
 
 
 def test_test_files_change(registry: Path, tmp_path: Path) -> None:

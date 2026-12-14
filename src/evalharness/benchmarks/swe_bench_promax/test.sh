@@ -6,6 +6,8 @@ VERIFIER=/logs/verifier
 mkdir -p "$VERIFIER"
 # Without a reward the attempt is an infrastructure error, never a grade of the wrong directory.
 cd /testbed || exit 1
+# No patch file: the collect hook failed, the agent's changes were lost.
+[ -f "$PATCH" ] || { echo "No model.patch: the collect hook failed"; exit 1; }
 
 if [ -s "$PATCH" ] && ! timeout 60 bash -c 'git apply -v "$1" || patch -p1 < "$1"' _ "$PATCH"; then
   echo "The agent's patch does not apply"

@@ -39,9 +39,11 @@ AGENT_TIMEOUT_SEC = 5400.0
 
 def collect_command() -> str:
     # SRB-5: staged against the start, so uncommitted work and commits both count.
+    # SRB-5: renamed only once complete, so a failed or cut-off hook leaves no patch for the verifier to miss.
     return (
         f"mkdir -p /logs/artifacts && "
-        f"{GIT} add -A && {GIT} diff --cached --binary refs/start > /logs/artifacts/model.patch"
+        f"{GIT} add -A && {GIT} diff --cached --binary refs/start > /logs/artifacts/model.patch.tmp && "
+        "mv /logs/artifacts/model.patch.tmp /logs/artifacts/model.patch"
     )
 
 

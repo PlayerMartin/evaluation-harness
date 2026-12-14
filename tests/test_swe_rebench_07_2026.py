@@ -123,7 +123,10 @@ def test_transform(registry: Path, tmp_path: Path) -> None:
     assert "ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude && " in healthcheck
     assert healthcheck.endswith("stash create) && git -c safe.directory='*' update-ref refs/start \"${start:-HEAD}\"")
     [collect] = doc["verifier"]["collect"]
-    assert collect["command"].endswith("diff --cached --binary refs/start > /logs/artifacts/model.patch")
+    assert collect["command"].endswith(
+        "diff --cached --binary refs/start > /logs/artifacts/model.patch.tmp && "
+        "mv /logs/artifacts/model.patch.tmp /logs/artifacts/model.patch"
+    )
     assert collect["timeout_sec"] == 300.0
     assert doc["verifier"]["environment_mode"] == "separate"
     assert doc["agent"]["network_mode"] == "no-network"

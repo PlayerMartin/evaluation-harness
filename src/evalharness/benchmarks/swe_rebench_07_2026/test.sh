@@ -4,6 +4,8 @@
 PATCH=/logs/artifacts/model.patch
 # Without a reward the attempt is an infrastructure error, never a grade of the wrong directory.
 [ -d .git ] || { echo "Not started in the repo: $PWD"; exit 1; }
+# No patch file: the collect hook failed, the agent's changes were lost.
+[ -f "$PATCH" ] || { echo "No model.patch: the collect hook failed"; exit 1; }
 
 if [ -s "$PATCH" ] && ! git apply --verbose "$PATCH"; then
   echo "The agent's patch does not apply"

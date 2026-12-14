@@ -28,10 +28,11 @@ adapter hardens both, as SBP-5 and SBP-6 do.
   sets a repo-local git identity (`user.name` `agent`, `user.email` `agent@localhost`) and records the starting worktree as `refs/start` (`git stash create`, a commit of the tracked files as the image ships them; `HEAD` if they are unchanged). After the agent
   phase one `[[verifier.collect]]` hook (timeout 300 s) writes all of the agent's changes against `refs/start`
   (commits, new files and binaries included; git-ignored and excluded files left out) to
-  `/logs/artifacts/model.patch`. The start, not `base_commit`: some images ship tracked files changed against the base (e.g. LibreChat's `package.json`), which the verifier's fresh container has too, so a patch against the base would carry them and fail to apply. The agent can move `refs/start`; that only spoils its own patch.
+  `/logs/artifacts/model.patch`. It writes `model.patch.tmp` and renames it to `model.patch` only once `git diff` has finished, so a hook that fails (e.g. `git add` on a leftover `.git/index.lock`) or times out leaves no `model.patch`, never a partial one. The start, not `base_commit`: some images ship tracked files changed against the base (e.g. LibreChat's `package.json`), which the verifier's fresh container has too, so a patch against the base would carry them and fail to apply. The agent can move `refs/start`; that only spoils its own patch.
 - **SRB-6** The verifier runs in a fresh container from the task image (`[verifier] environment_mode = "separate"`).
   Nothing from the agent's container but the patch reaches it. The adapter's `tests/test.sh` applies the patch with
-  `git apply` (a missing or empty patch applies nothing; a patch that fails to apply gives reward 0.0), then runs
+  `git apply` (an empty patch applies nothing; a patch that fails to apply gives reward 0.0; a missing `model.patch`
+  gives no reward, an EXEC-6 error: the agent's changes were lost, not absent), then runs
   upstream's script, kept as `tests/upstream_test.sh`, unchanged: it resets the test files to `base_commit`, applies
   the test patch, runs the tests, parses the log with SWE-rebench's parser and writes the reward. Upstream graded the
   agent's live container, where untracked and git-ignored changes (e.g. in `node_modules`) also counted; here they

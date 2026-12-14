@@ -42,13 +42,14 @@ exists but is not used (only its dataset card describes it).
   untracked at that point to `.git/info/exclude` (anchored paths), sets a repo-local git identity (`user.name`
   `agent`, `user.email` `agent@localhost`) and records the starting worktree as `refs/start` (`git stash create`, a commit of the tracked files as the image ships them; `HEAD` if they are unchanged); after the agent phase one `[[verifier.collect]]` hook
   (timeout 300 s) writes all of the agent's changes against `refs/start` (commits, new files and binaries included;
-  git-ignored and excluded files left out) to `/logs/artifacts/model.patch`.
+  git-ignored and excluded files left out) to `/logs/artifacts/model.patch`. It writes `model.patch.tmp` and renames it to `model.patch` only once `git diff` has finished, so a hook that fails (e.g. `git add` on a leftover `.git/index.lock`) or times out leaves no `model.patch`, never a partial one.
 - **PMX-8** Grading reproduces upstream's `src/evaluation/test_run.py` (`run_single_patch`, `analyze_test_output`) in a
   fresh container from the task image (`[verifier] environment_mode = "separate"`). Nothing from the agent's container
   but the patch reaches it. `tests/test.sh`, in `/testbed` (else no reward: EXEC-6):
   1. A non-empty patch is applied with `git apply -v`, falling back to `patch -p1`, within 60 s. A failed or
      timed-out apply gives reward 0.0 without running the tests (upstream runs them but counts the attempt failed).
-     A missing or empty patch applies nothing, and the base is graded.
+     An empty patch applies nothing, and the base is graded. A missing `model.patch` gives no reward, an EXEC-6
+     error (the collect hook failed).
   2. Copies `eval.sh` to `/tmp/evaluate.sh` and runs it with `bash` within 2,400 s, stdout and stderr kept apart in
      `/logs/verifier/`. A timeout counts as a failure, as upstream's `TIMEOUT_EVAL`.
   3. `grade.sh` decides as `analyze_test_output`, on stdout, a newline and stderr joined in that order: reward 0.0 if

@@ -33,13 +33,19 @@ HEALTHCHECK = (
     f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude"
 )
 COLLECT_TIMEOUT_SEC = 300.0
+SHEBANG = "#!/bin/bash\n"
+# DSW-6: upstream grades the base state without a patch; a missing one means the collect hook failed. Exiting before
+# upstream's trap is set leaves no reward, so the attempt is an infrastructure error.
+MISSING_PATCH = '[ -f /logs/artifacts/model.patch ] || { echo "No model.patch: the collect hook failed"; exit 1; }\n'
 
 
 def collect_command(base_commit: str) -> str:
     # DSW-5: staged against the fixed base, so uncommitted work counts too (upstream diffed HEAD, i.e. commits only).
+    # DSW-5: renamed only once complete, so a failed or cut-off hook leaves no patch for the verifier to miss.
     return (
         f"cd /app && mkdir -p /logs/artifacts && "
-        f"{GIT} add -A && {GIT} diff --cached --binary {base_commit} > /logs/artifacts/model.patch"
+        f"{GIT} add -A && {GIT} diff --cached --binary {base_commit} > /logs/artifacts/model.patch.tmp && "
+        "mv /logs/artifacts/model.patch.tmp /logs/artifacts/model.patch"
     )
 
 
@@ -91,16 +97,21 @@ def check_shape(task_dir: Path, doc: TOMLDocument) -> None:
         and "healthcheck" not in doc.get("environment", {})
         and BASE_COMMIT.fullmatch(str(doc.get("metadata", {}).get("base_commit_hash", ""))) is not None
         and test_files == TEST_FILES
+        and (tests / "test.sh").read_text(encoding="utf-8").startswith(SHEBANG)
     )
     if not expected:
         raise EvalHarnessError(f"{NAME}: task {task_dir.name} has an unexpected shape; the adapter needs updating")
 
 
 def transform(task_dir: Path, doc: TOMLDocument) -> None:
-    """DSW-5: healthcheck before the agent, our collect hook after it; everything else unchanged (DSW-6, DSW-8)."""
+    """DSW-5: healthcheck before the agent, our collect hook after it; DSW-6: the missing-patch line in test.sh;
+    everything else unchanged (DSW-8)."""
     base_commit = str(doc["metadata"]["base_commit_hash"])  # pyright: ignore[reportIndexIssue]
     collect = tomlkit.aot()
     collect.append({"command": collect_command(base_commit), "timeout_sec": COLLECT_TIMEOUT_SEC})
     doc["verifier"]["collect"] = collect  # pyright: ignore[reportIndexIssue]
     doc["environment"]["healthcheck"] = {"command": HEALTHCHECK}  # pyright: ignore[reportIndexIssue]
     (task_dir / "task.toml").write_text(tomlkit.dumps(doc), encoding="utf-8", newline="\n")  # PREP-15
+    test_sh = task_dir / "tests" / "test.sh"
+    text = test_sh.read_text(encoding="utf-8")
+    test_sh.write_text(SHEBANG + MISSING_PATCH + text.removeprefix(SHEBANG), encoding="utf-8", newline="\n")

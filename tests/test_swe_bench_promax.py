@@ -135,7 +135,10 @@ def test_task_toml(hf: Path, tmp_path: Path) -> None:
     )
     assert verifier["env"]["npm_config_offline"] == "true" and verifier["env"]["MAKEFLAGS"] == "-j2"
     [collect] = verifier["collect"]
-    assert collect["command"].endswith("diff --cached --binary refs/start > /logs/artifacts/model.patch")
+    assert collect["command"].endswith(
+        "diff --cached --binary refs/start > /logs/artifacts/model.patch.tmp && "
+        "mv /logs/artifacts/model.patch.tmp /logs/artifacts/model.patch"
+    )
     assert doc["agent"] == {"network_mode": "no-network", "timeout_sec": 5400.0}
     assert doc["metadata"] == {"repo": repo_of(task_id), "base_commit": BASE}
 
