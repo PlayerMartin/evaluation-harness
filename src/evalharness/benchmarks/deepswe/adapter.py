@@ -33,6 +33,9 @@ HEALTHCHECK = (
     f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude"
 )
 COLLECT_TIMEOUT_SEC = 300.0
+# DSW-5: also covered by Harbor's /logs/artifacts convention dir; declared twice, Harbor marks it skipped and
+# `harbor trials regrade` refuses the trial.
+UPSTREAM_ARTIFACT = "/logs/artifacts/model.patch"
 SHEBANG = "#!/bin/bash\n"
 # DSW-6: upstream grades the base state without a patch; a missing one means the collect hook failed. Exiting before
 # upstream's trap is set leaves no reward, so the attempt is an infrastructure error.
@@ -95,6 +98,7 @@ def check_shape(task_dir: Path, doc: TOMLDocument) -> None:
         and verifier.get("environment_mode") == "separate"
         and len(verifier.get("collect", [])) == 1
         and "healthcheck" not in doc.get("environment", {})
+        and doc.get("artifacts") == [UPSTREAM_ARTIFACT]
         and BASE_COMMIT.fullmatch(str(doc.get("metadata", {}).get("base_commit_hash", ""))) is not None
         and test_files == TEST_FILES
         and (tests / "test.sh").read_text(encoding="utf-8").startswith(SHEBANG)
@@ -104,13 +108,14 @@ def check_shape(task_dir: Path, doc: TOMLDocument) -> None:
 
 
 def transform(task_dir: Path, doc: TOMLDocument) -> None:
-    """DSW-5: healthcheck before the agent, our collect hook after it; DSW-6: the missing-patch line in test.sh;
-    everything else unchanged (DSW-8)."""
+    """DSW-5: healthcheck before the agent, our collect hook after it, no declared artifacts; DSW-6: the
+    missing-patch line in test.sh; everything else unchanged (DSW-8)."""
     base_commit = str(doc["metadata"]["base_commit_hash"])  # pyright: ignore[reportIndexIssue]
     collect = tomlkit.aot()
     collect.append({"command": collect_command(base_commit), "timeout_sec": COLLECT_TIMEOUT_SEC})
     doc["verifier"]["collect"] = collect  # pyright: ignore[reportIndexIssue]
     doc["environment"]["healthcheck"] = {"command": HEALTHCHECK}  # pyright: ignore[reportIndexIssue]
+    doc["artifacts"] = tomlkit.array()
     (task_dir / "task.toml").write_text(tomlkit.dumps(doc), encoding="utf-8", newline="\n")  # PREP-15
     test_sh = task_dir / "tests" / "test.sh"
     text = test_sh.read_text(encoding="utf-8")

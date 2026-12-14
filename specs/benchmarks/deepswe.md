@@ -31,7 +31,10 @@ iteration.
   all of the agent's changes against `[metadata] base_commit_hash` (commits, new files and binaries included;
   git-ignored and excluded files left out) as one patch to `/logs/artifacts/model.patch`. It writes `model.patch.tmp` and renames it to `model.patch` only once `git diff` has finished, so a hook that fails (e.g. `git add` on a leftover `.git/index.lock`) or times out leaves no `model.patch`, never a partial one. The base is the fixed
   sha, not a ref, so the agent can't move it; the agent can change the exclude list and the identity, which only
-  spoils its own patch.
+  spoils its own patch. The top-level `artifacts` list is emptied: upstream's `["/logs/artifacts/model.patch"]`
+  duplicates Harbor's `/logs/artifacts` convention dir, which already carries the patch to the verifier. Harbor
+  records the duplicate as `skipped` in the trial's artifact manifest, and `harbor trials regrade` refuses any trial
+  with a skipped entry, so with it no trial could be regraded (EXEC-22).
 - **DSW-6** Grading is upstream's, unchanged: the verifier runs in a separate environment built from the task's
   `tests/Dockerfile` (task image plus hidden tests), without network; `tests/grader.py` resets the files the patch
   touches to the base commit, applies `model.patch`, runs the task's suites and writes `reward.json`. Nothing from
@@ -42,13 +45,13 @@ iteration.
   error (reward neither 0.0 nor 1.0); the other `reward.json` fields are not interpreted.
 - **DSW-7** Every task is checked before any transform; any other shape fails `prepare` (PREP-6): `schema_version`
   `"1.3"`, `[verifier] environment_mode = "separate"`, exactly one `[[verifier.collect]]`, no
-  `[environment.healthcheck]`, a `[metadata] base_commit_hash` of 7–40 lowercase hex digits, and `tests/` holding
+  `[environment.healthcheck]`, `artifacts = ["/logs/artifacts/model.patch"]`, a `[metadata] base_commit_hash` of 7–40 lowercase hex digits, and `tests/` holding
   `Dockerfile`, `config.json`, `grader.py`, `test.patch` and `test.sh` (first line `#!/bin/bash`). Short commits are accepted because
   `eicrud-keyset-pagination-cursor` has `68dafce`, which upstream's collect already uses; an ambiguous one makes git
   fail, so the attempt is an error, never a diff against the wrong commit.
-- **DSW-8** Beyond DSW-5 and DSW-6's added line nothing in a task changes: instruction, images, timeouts (agent 5400 s, verifier 1800 s),
+- **DSW-8** Beyond DSW-5 (its hooks, the emptied `artifacts`) and DSW-6's added line nothing in a task changes: instruction, images, timeouts (agent 5400 s, verifier 1800 s),
   resources (2 CPUs, 8 GB memory, 20 GB storage), network policy (agent and verifier `no-network`; with AGENT-13 the
-  agent reaches only the model endpoint), artifacts.
+  agent reaches only the model endpoint).
 - **DSW-9** Stratum = language. The adapter's `dev_fraction` is 0.3 (SPLIT-9); with seed 0 the split is the
   Dev/Eval columns of DSW-2.
 

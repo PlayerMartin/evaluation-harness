@@ -124,7 +124,7 @@ def test_fresh(registry: Path, tmp_path: Path) -> None:
 
 def test_transform(registry: Path, tmp_path: Path) -> None:
     """DSW-5, DSW-6, DSW-8: healthcheck excludes untracked files and sets a git identity; one collect hook diffs
-    the staged work against the base sha, renamed into place once complete; test.sh gets the missing-patch line after
+    the staged work against the base sha, renamed into place once complete; no declared artifacts; test.sh gets the missing-patch line after
     its shebang; everything else, other tests and instruction included, as upstream."""
     datasets = tmp_path / "datasets"
     run_prepare(registry, datasets)
@@ -143,7 +143,9 @@ def test_transform(registry: Path, tmp_path: Path) -> None:
     )
     assert collect["timeout_sec"] == 300.0
     upstream = tomllib.loads(UPSTREAM_TOML.format(id=task_id, language="typescript", base=BASE))
+    assert doc["artifacts"] == []
     del doc["environment"]["healthcheck"], doc["verifier"]["collect"], upstream["verifier"]["collect"]
+    del doc["artifacts"], upstream["artifacts"]
     assert doc == upstream
     upstream_task = registry / "deep-swe-1-1" / task_id
     test_sh = (task / "tests" / "test.sh").read_text(encoding="utf-8")
@@ -162,6 +164,7 @@ def test_transform(registry: Path, tmp_path: Path) -> None:
         (lambda toml: toml.replace('schema_version = "1.3"', 'schema_version = "1.4"'), "javascript"),
         (lambda toml: toml.replace('base_commit_hash = "{base}"', 'base_commit_hash = "main"'), "typescript"),
         (lambda toml: toml + '[environment.healthcheck]\ncommand = "true"\n', "typescript"),
+        (lambda toml: toml.replace('artifacts = ["/logs/artifacts/model.patch"]', "artifacts = []"), "typescript"),
         (
             lambda toml: toml.replace(
                 "[[verifier.collect]]", "[[verifier.collect]]\ncommand = 'x'\n[[verifier.collect]]"
