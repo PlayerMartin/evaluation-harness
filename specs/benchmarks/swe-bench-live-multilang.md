@@ -25,15 +25,18 @@ writes every task dir from one dataset row.
   - 12 rows whose gold patch scored 0.0 in our verifier (dev acceptance, `runs/acceptance-swe-bench-live-multilang-20261212-032305`):
     `TanStack__router-4751`, `TanStack__router-4978`, `cloudflare__workers-sdk-10032`, `cloudflare__workers-sdk-10209`,
     `excalidraw__excalidraw-9760`, `recharts__recharts-6124`, `remotion-dev__remotion-5529`, `vercel__ai-7326` (TS);
-    `facebook__stylex-1209`, `hotwired__turbo-1421`, `open-gsd__gsd-core-2079`, `open-gsd__gsd-core-2233` (JS).
+    `facebook__stylex-1209`, `hotwired__turbo-1421`, `open-gsd__gsd-core-2079`, `open-gsd__gsd-core-2233` (JS);
+  - 1 JS row whose F2P id holds a test duration, so it recurs only by chance (`FileSystem :: #writeFile :: set
+    lastModified (102ms)`; dev re-acceptance, `runs/acceptance-swe-bench-live-multilang-20261213-142240`):
+    `camunda__camunda-modeler-5121`.
 
   | Split | Rows | Kept | Dev | Eval |
   |---|---|---|---|---|
   | `ts` | 111 | 103 | 25 | 78 |
-  | `js` | 108 | 93 | 25 | 68 |
-  | **Total** | **219** | **196** | **50** | **146** |
+  | `js` | 108 | 92 | 24 | 68 |
+  | **Total** | **219** | **195** | **49** | **146** |
 
-- **SBL-3** Expected task count: 196 (PREP-5).
+- **SBL-3** Expected task count: 195 (PREP-5).
 - **SBL-4** Task id = `instance_id` (e.g. `owid__owid-grapher-5115`). Every row of both files is checked before
   anything is written; any other shape fails `prepare` (PREP-6), naming the row: the columns `instance_id`,
   `base_commit`, `docker_image`, `problem_statement`, `patch`, `test_patch`, `log_parser` are strings and
@@ -70,13 +73,25 @@ writes every task dir from one dataset row.
   2. In `/testbed`, applies `test.patch`, then `model.patch`, each with `git apply --reject --whitespace=nowarn`; a
      failed apply is ignored (rejected hunks are dropped), as upstream. So agent edits to files the test patch also
      touches partly survive: a known gap, reproduced unchanged (D29).
-  3. Runs `run_tests.sh` in one interactive bash (`bash -i`, upstream sends the commands to an interactive shell, so
-     `~/.bashrc` applies): `rebuild_cmds`, then `test_cmds` (each list joined with ` ; `, as upstream), exit codes
-     ignored; then `print_cmds`, whose combined stdout and stderr is the log, kept as
-     `/logs/verifier/post_patch_log.txt` (only the print commands' output is parsed, as upstream). The path is set
-     once, in the adapter, and reaches `grade.py` via `config.json`. Differences accepted: no TTY, so the log lacks
-     upstream's terminal echo of the typed command; and no per-command timeout (upstream's is in effect unlimited:
-     150 × 60 minutes).
+  3. Runs `run_tests.sh` as upstream runs its commands: in an interactive bash with a terminal.
+     - Command: `script -qec "bash -i /tests/run_tests.sh" /dev/null`. `bash -i` is interactive (reads
+       `~/.bashrc`); `script` (util-linux, in every Debian image) gives it a terminal.
+     - Why the terminal: tools print differently without one, and upstream's test ids come from terminal output.
+       Example, `TanStack__router-4978` (nx), the same test:
+       - with a terminal (upstream's id): ` ✓  @tanstack/eslint-plugin-router  src/__tests__/… > …`
+       - without: `@tanstack/eslint-plugin-router:  ✓  @tanstack/eslint-plugin-router  src/__tests__/… > …`
+       Without a terminal 856 P2P ids had no match and the gold patch scored 0.0; with one, 1.0
+       (`runs/live-verifier-tty-20261213-113850`).
+     - `run_tests.sh` has 3 lines: `rebuild_cmds`, `test_cmds`, `print_cmds`, each list joined with ` ; ` as
+       upstream (e.g. `pnpm install ; pnpm run build`). Exit codes are ignored.
+     - The log is only what `print_cmds` prints (stdout and stderr), saved as `/logs/verifier/post_patch_log.txt`;
+       e.g. `{ cat test-output.log ; } > /logs/verifier/post_patch_log.txt 2>&1`. The adapter sets this path once
+       and passes it to `grade.py` in `config.json`.
+     - Accepted differences from upstream:
+       - Upstream types each command, and the terminal echoes it, so its log starts with the command line
+         (`{ cat test-output.log ; }`). Ours runs them from a file, so the log has no such line.
+       - Upstream stops a command after 150 × 60 minutes (in effect never); we have no per-command limit, only
+         the verifier timeout of SBL-8.
   4. `grade.py` runs with the image's `python3`. It cleans the log as RepoLaunch reads terminal output (invalid
      UTF-8 dropped, ANSI escape sequences and every `\r` removed), then `exec`s `parser.py` and calls `parser(log)`,
      as RepoLaunch's `run_parser` (a falsy result counts as `{}`). It writes the statuses to
@@ -95,8 +110,9 @@ writes every task dir from one dataset row.
     enforces the protocol's ban on future commits and PRs, D32), verifier `public` (`rebuild_cmds` install packages,
     as upstream).
 - **SBL-9** Stratum = split (`ts`, `js`). `dev_fraction` 0.3 (SPLIT-4). The split is the one made with seed 0 from the
-  208 tasks kept before the 12 gold failures were dropped, with those 12 (all dev) removed from `split.json` by hand
-  (SPLIT-6 keeps it): the Dev/Eval columns of SBL-2. A fresh split of the 196 tasks would differ.
+  208 tasks kept before the 12 gold failures were dropped, with those 12 and `camunda__camunda-modeler-5121` (all
+  dev) removed from `split.json` by hand (SPLIT-6 keeps it): the Dev/Eval columns of SBL-2. A fresh split of the 195
+  tasks would differ.
 - **SBL-10** No future history (DSW-5): RepoLaunch images keep commits newer than `base_commit` (branches, tags and the
   `origin` remote's refs; up to 19,483 commits in the dev acceptance). The Dockerfile's `RUN`, in `/testbed`, removes
   every remote, deletes every ref except the branch `HEAD` points to, deletes `FETCH_HEAD`, `ORIG_HEAD`,

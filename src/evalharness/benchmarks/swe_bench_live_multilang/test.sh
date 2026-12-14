@@ -18,8 +18,8 @@ cd /testbed || exit 1
 git apply --reject --whitespace=nowarn /tests/test.patch
 git apply --reject --whitespace=nowarn "$PATCH"
 
-# Interactive like upstream's shell, so ~/.bashrc applies:
+# Interactive bash in a terminal (`script`), as upstream: tools print differently without one, breaking test ids:
 # https://github.com/microsoft/RepoLaunch/blob/c4b623d930f3728e5338664bb634021b98492cbf/launch/core/platforms/linux.py#L245-L257
-bash -i /tests/run_tests.sh
+script -qec "bash -i /tests/run_tests.sh" /dev/null
 
 exec python3 /tests/grade.py
