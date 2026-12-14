@@ -98,8 +98,6 @@ def classify(files: AttemptFiles) -> tuple[float | None, str | None]:
         # A connection failure has no status.
         provider = status is None or status.group(1) == "429" or status.group(1).startswith("5")
         return None, f"{'provider' if provider else 'request'}: {short(last.error_message)}"
-    if last and last.stop_reason == "length":
-        return None, f"length: a reply hit max_tokens ({last.output} output tokens)"
     if files.pi_exit_code not in (None, 0):
         stderr = files.pi_stderr.strip().splitlines()[-1:] or ["no stderr"]
         return None, f"extension: Pi exited with code {files.pi_exit_code} ({short(stderr[0])})"

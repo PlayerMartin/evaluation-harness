@@ -18,7 +18,8 @@ recorded, never retried automatically.
 
 - **EXEC-5** Each attempt has one outcome: `error` if any EXEC-6 condition holds; otherwise `passed` (reward 1.0) or
   `failed` (reward 0.0). `failed` covers what the agent does to itself and still leaves something to grade: turn
-  limit, agent timeout, stopping early, a wrong solution.
+  limit, agent timeout, a reply that hits `max_tokens` (stop reason `length`; a deployed model has a reply cap too),
+  stopping early, a wrong solution.
 - **EXEC-6** An attempt is `error` when one of these holds, even if the verifier gave a reward. The first match in
   this order names the class. Every class is an infrastructure error, a problem on EvalHarness's side, never the
   model's result; each is listed for a re-run (RES-10):
@@ -28,11 +29,10 @@ recorded, never retried automatically.
      or a connection failure (no status);
   4. *request*: the last reply has stop reason `error` from any other provider response (e.g. context
      overflow);
-  5. *length*: the last reply has stop reason `length` (it hit `max_tokens`);
-  6. *extension*: Pi exited non-zero (AGENT-15), e.g. an extension failed to load or killed Pi. The turn
+  5. *extension*: Pi exited non-zero (AGENT-15), e.g. an extension failed to load or killed Pi. The turn
      limit exits 0; an agent timeout leaves no exit code;
-  7. *verifier*: no reward, or a reward other than 0.0 or 1.0;
-  8. *harbor*: any other Harbor exception than the agent timeout.
+  6. *verifier*: no reward, or a reward other than 0.0 or 1.0;
+  7. *harbor*: any other Harbor exception than the agent timeout.
 - **EXEC-19** Classification reads only the attempt dir (RES-1), so it can be repeated over a finished run without
   running anything.
 - **EXEC-20** Warnings never change an outcome; they go to the run log (RES-10): Harbor's `trial.log` reports a
@@ -94,9 +94,9 @@ Grade finished trials again with the verifier of the dataset as prepared now, wi
 - **Turn limit** (EXEC-5, AGENT-11): hits the turn limit with a wrong patch, reward 0.0 → `failed`, not `error`.
 - **Provider error** (EXEC-6): session ended on HTTP 503 after Pi's retries, verifier gave 0.0 → `error`
   (`provider`).
-- **Thinking-only reply** (EXEC-6, 12, RES-10): a reply spends all of `max_tokens` on thinking, Pi ends → `error`
-  (`length`), listed for a re-run, not re-run on resume.
-- **Resume** (EXEC-12, 17): interrupted with 10 passed/failed, 1 `provider` error, 2 `length` errors, 4 without
+- **Thinking-only reply** (EXEC-5): a reply spends all of `max_tokens` on thinking, Pi ends, the verifier gives 0.0
+  for the empty patch → `failed`, not `error`, no re-run listed.
+- **Resume** (EXEC-12, 17): interrupted with 10 passed/failed, 1 `provider` error, 2 `extension` errors, 4 without
   outcome (cancelled) → `run <run-dir>` runs exactly those 4; each new attempt is numbered after the cancelled one.
 - **Edited setup** (EXEC-11): setup file edited after the run started → resume uses the copy in the run dir.
 - **Regrade selection** (EXEC-21, 22): 3 trials: one with `outcome.json`, one without whose last attempt `failed`, one

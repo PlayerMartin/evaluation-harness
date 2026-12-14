@@ -153,7 +153,7 @@ def test_errors_listed(project: Path) -> None:
         project,
         {
             "t-a__r1": {"result": False},
-            "t-a__r2": {"replies": [["length", "", 64000]], "reward": 0.0},
+            "t-a__r2": {"replies": [["error", "503: down", 0]], "reward": 0.0},
             "t-b__r1": {"reward": 0.0},
             "t-b__r2": {"stderr": "Extension error (x.ts): boom\n"},
         },
@@ -165,7 +165,7 @@ def test_errors_listed(project: Path) -> None:
     (entry,) = lines(project / "runs" / "log.jsonl")
     assert entry["rerun"] == [
         "t-a__r1 harbor: Harbor wrote no result.json (see harbor.log)",
-        "t-a__r2 length: a reply hit max_tokens (64000 output tokens)",
+        "t-a__r2 provider: 503: down",
     ]
     assert entry["warnings"] == ["t-b__r2 Pi: Extension error (x.ts): boom"]
 

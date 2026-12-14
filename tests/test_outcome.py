@@ -76,7 +76,6 @@ def test_agent_timeout() -> None:
         (attempt(reward=0.0, replies=[reply("error", "429: slow down")]), "provider: 429"),
         (attempt(reward=0.0, replies=[reply("error", "Connection error.: reset")]), "provider: Connection error."),
         (attempt(reward=0.0, replies=[reply("error", "400: context too long")]), "request: 400: context too long"),
-        (attempt(reward=0.0, replies=[reply("length", output=64000)]), "length: a reply hit max_tokens (64000"),
         (attempt(reward=0.0, exit_code=1, stderr="Failed to load extension x"), "extension: Pi exited with code 1"),
         (attempt(reward=None), "verifier: no reward"),
         (attempt(reward=0.5), "verifier: reward 0.5 is neither 0.0 nor 1.0"),
@@ -104,9 +103,9 @@ def test_provider_error() -> None:
 
 
 def test_thinking_only_reply() -> None:
-    """EXEC-6 scenario: a reply spends max_tokens on thinking -> length error, listed for a re-run (RES-10)."""
+    """EXEC-5 scenario: a reply spends max_tokens on thinking, verifier gives 0.0 -> failed, no re-run."""
     record = trial_record(TRIAL, TASK, attempt(reward=0.0, replies=[reply("length", output=64000)]))
-    assert (record.outcome, record.needs_rerun) == ("error", True)
+    assert (record.outcome, record.reward, record.needs_rerun) == ("failed", 0.0, False)
 
 
 def test_error_before_agent() -> None:
