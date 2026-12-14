@@ -148,7 +148,12 @@ def main() -> None:
     )
     parser.add_argument("tasks", nargs="+", help="instance ids")
     parser.add_argument("--mode", choices=sorted(MODES), default="plain")
-    parser.add_argument("--timeout", type=int, default=9000, help="seconds for the commands (upstream: 150 min)")
+    parser.add_argument(
+        "--timeout",
+        type=int,
+        default=9000,
+        help="seconds for the commands (upstream: 150 h per command, in effect none)",
+    )
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory(prefix="evalharness-upstream-") as upstream_dir:

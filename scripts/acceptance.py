@@ -42,6 +42,8 @@ echo "glibc=$(getconf GNU_LIBC_VERSION 2>&1 | head -1)"
 # Commits kept: the gold patch is committed, so only the collect hook's diff against the base can carry it.
 COMMIT_GOLD = "\ngit -c safe.directory='*' add -A && git -c safe.directory='*' commit -q -m gold\n"
 EXPECTED_REWARD = {"oracle": 1.0, "nop": 0.0, "commit": 1.0}
+# lint: Harbor's linter; image: IMAGE_CHECKS; oracle: gold patch; nop: empty patch; commit: committed gold patch.
+CHECKS = ("lint", "image", "oracle", "nop", "commit")
 
 
 @dataclass(frozen=True)
@@ -229,28 +231,40 @@ def remove_task_images(docker: list[str], task: Task) -> None:
 
 
 def check_task(
-    harbor: list[str], docker: list[str], dataset: str, task: Task, in_sample: bool, out_dir: Path
+    harbor: list[str],
+    docker: list[str],
+    dataset: str,
+    task: Task,
+    checks: list[str],
+    repeat: int,
+    out_dir: Path,
 ) -> tuple[dict[str, object], list[str]]:
-    """The task's facts and rewards, and its failed checks."""
-    checks = IMAGE_CHECKS[dataset]
+    """The task's facts and rewards, and its failed checks. `checks` are this task's; each trial check runs
+    `repeat` times."""
+    image_checks = IMAGE_CHECKS[dataset]
     record: dict[str, object] = {"task": task.id}
     failures: list[str] = []
-    if checks:
+    if "image" in checks and image_checks:
         facts = probe_image(docker, dataset, task)
         record["image"] = facts
-        failures += image_failures(checks, task, facts)
+        failures += image_failures(image_checks, task, facts)
     trials_dir = out_dir / task.id
-    trials = [run_trial(harbor, "oracle", task.dir, trials_dir)]
-    if in_sample:
-        trials.append(run_trial(harbor, "nop", task.dir, trials_dir))
-        trials.append(run_trial(harbor, "commit", commit_task_copy(task, out_dir), trials_dir))
+    task_dirs = {"oracle": task.dir, "nop": task.dir}
+    if "commit" in checks:
+        task_dirs["commit"] = commit_task_copy(task, out_dir)
+    for check in [c for c in ("oracle", "nop", "commit") if c in checks]:
+        trials = [run_trial(harbor, check, task_dirs[check], trials_dir) for _ in range(repeat)]
+        record[check] = [{"reward": t.reward, "error": t.error, "env_setup_sec": t.env_setup_sec} for t in trials]
+        for number, trial in enumerate(trials, start=1):
+            run = f" run {number}" if repeat > 1 else ""
+            if not trial.ok:
+                failures.append(f"{check}{run} reward {trial.reward} (expected {EXPECTED_REWARD[check]})")
+                if trial.error:
+                    failures.append(f"{check}{run} error {trial.error}")
+        rewards = [t.reward for t in trials]
+        if len(set(rewards)) > 1:  # flaky: the same check, different rewards
+            failures.append(f"{check} rewards differ: {', '.join(str(r) for r in rewards)}")
     remove_task_images(docker, task)
-    for trial in trials:
-        record[trial.check] = {"reward": trial.reward, "error": trial.error, "env_setup_sec": trial.env_setup_sec}
-        if not trial.ok:
-            failures.append(f"{trial.check} reward {trial.reward} (expected {EXPECTED_REWARD[trial.check]})")
-            if trial.error:
-                failures.append(f"{trial.check} error {trial.error}")
     return record, failures
 
 
@@ -258,14 +272,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Acceptance checks of a prepared dataset: Harbor lint, image checks, oracle on every selected "
         "task, no-op and committed gold on a sample. Run it while no other run uses Docker: it removes each task's "
-        "image when the task is done."
+        "image when the task is done. E.g. a flaky check: --tasks <ids> --checks oracle --repeat 3."
     )
     parser.add_argument("dataset", choices=sorted(IMAGE_CHECKS))
     parser.add_argument("--split", choices=["all", "dev", "eval"], default="all")
     parser.add_argument("--concurrency", type=int, default=3)
     parser.add_argument("--sample", type=int, default=3, help="no-op and commit checks on the first N tasks")
     parser.add_argument("--tasks", nargs="+", help="only these task ids (of the selected split)")
+    parser.add_argument(
+        "--checks", nargs="+", choices=CHECKS, default=list(CHECKS), help="only these checks (default: all)"
+    )
+    parser.add_argument("--repeat", type=int, default=1, help="run each oracle, nop and commit check N times")
     args = parser.parse_args()
+    if args.repeat < 1:
+        raise SystemExit(f"--repeat must be at least 1, got {args.repeat}")
 
     dataset_dir = REPO / "datasets" / args.dataset
     if not (dataset_dir / "split.json").exists():
@@ -285,13 +305,25 @@ def main() -> None:
     out_dir.mkdir(parents=True)
     print(f"{len(tasks)} tasks ({args.split}), output in {out_dir}")
 
-    lint_findings = lint(HARBOR, dataset_dir / "tasks", [t.id for t in tasks])
-    print(f"lint: {len(lint_findings)} tasks with findings", flush=True)
+    lint_findings: dict[str, list[str]] = {}
+    if "lint" in args.checks:
+        lint_findings = lint(HARBOR, dataset_dir / "tasks", [t.id for t in tasks])
+        print(f"lint: {len(lint_findings)} tasks with findings", flush=True)
 
     failed: list[str] = []
     with ThreadPoolExecutor(args.concurrency) as pool:
         futures = [
-            pool.submit(check_task, HARBOR, DOCKER, args.dataset, task, index < args.sample, out_dir)
+            pool.submit(
+                check_task,
+                HARBOR,
+                DOCKER,
+                args.dataset,
+                task,
+                # nop and commit only on the sample
+                [c for c in args.checks if index < args.sample or c not in ("nop", "commit")],
+                args.repeat,
+                out_dir,
+            )
             for index, task in enumerate(tasks)
         ]
         for done, future in enumerate(as_completed(futures), start=1):
