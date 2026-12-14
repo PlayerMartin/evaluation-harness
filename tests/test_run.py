@@ -12,6 +12,7 @@ import yaml
 
 from evalharness import EvalHarnessError
 from evalharness.pi_image import PI_IMAGE
+from evalharness.regrade import AGENT_RUN_FIELDS, regrade
 from evalharness.run import run
 
 FAKE_HARBOR = Path(__file__).with_name("fake_harbor.py")
@@ -147,7 +148,7 @@ def test_complete(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_errors_listed(project: Path) -> None:
-    """EXEC-6, EXEC-9, EXEC-20, RES-10: error trials count as neither; infra errors in rerun; warnings logged."""
+    """EXEC-6, EXEC-9, EXEC-20, RES-10: error trials count as neither; every error in rerun; warnings logged."""
     scenarios(
         project,
         {
@@ -162,7 +163,10 @@ def test_errors_listed(project: Path) -> None:
     summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
     assert (summary["passed"], summary["failed"], summary["error"]) == (1, 1, 2)
     (entry,) = lines(project / "runs" / "log.jsonl")
-    assert entry["rerun"] == ["t-a__r1 harbor: Harbor wrote no result.json (see harbor.log)"]
+    assert entry["rerun"] == [
+        "t-a__r1 harbor: Harbor wrote no result.json (see harbor.log)",
+        "t-a__r2 length: a reply hit max_tokens (64000 output tokens)",
+    ]
     assert entry["warnings"] == ["t-b__r2 Pi: Extension error (x.ts): boom"]
 
 
@@ -285,3 +289,93 @@ def test_interrupt(project: Path) -> None:
     (entry,) = lines(project / "runs" / "log.jsonl")
     assert (entry["interrupted"], entry["no_outcome"]) == (True, 3)
     assert stdout.splitlines()[-1].startswith("interrupted ")
+
+
+def regrade_run(project: Path, run_dir: Path, concurrency: int | None = None) -> None:
+    regrade(
+        run_dir,
+        project / "runs",
+        project / "datasets",
+        [sys.executable, str(FAKE_HARBOR)],
+        concurrency,
+        environ(project),
+    )
+
+
+def select(run_dir: Path, trial_id: str) -> None:
+    """EXEC-21: a trial is selected for a regrade by renaming its outcome.json."""
+    trial_dir = run_dir / "trials" / trial_id
+    (trial_dir / "outcome.json").rename(trial_dir / "outcome.old.json")
+
+
+def test_regrade_selection(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """EXEC-21, EXEC-22, EXEC-23, EXEC-24, RES-10: only trials without outcome.json whose last attempt has a
+    gradable result are regraded, into a new attempt with the current task dir; the others keep no outcome."""
+    environment_error = {"exception": "RuntimeError", "agent_started": False, "reward": None}
+    scenarios(project, {"t-a__r2": [{"reward": 0.0}, {"reward": 1.0}], "t-b__r1": environment_error})
+    start(project, project / "setup.yaml")
+    run_dir = the_run_dir(project)
+    select(run_dir, "t-a__r2")
+    select(run_dir, "t-b__r1")
+    capsys.readouterr()
+
+    regrade_run(project, run_dir)
+    assert entry_names(run_dir / "trials" / "t-a__r1") == ["attempt-1-<token>", "outcome.json"]
+    trial_dir = run_dir / "trials" / "t-a__r2"
+    assert entry_names(trial_dir) == ["attempt-1-<token>", "attempt-2-<token>", "outcome.json", "outcome.old.json"]
+    assert json.loads((trial_dir / "outcome.json").read_text(encoding="utf-8"))["reward"] == 1.0
+    assert "with t-a" in (the_attempt(trial_dir, 2) / "harbor.log").read_text(encoding="utf-8")
+    assert entry_names(run_dir / "trials" / "t-b__r1") == ["attempt-1-<token>", "outcome.old.json"]
+    printed = capsys.readouterr().out.splitlines()
+    assert "t-a__r2 passed" in printed and "t-b__r1 not regraded (environment)" in printed
+    assert [r["trial_id"] for r in lines(run_dir / "results.jsonl")] == ["t-a__r1", "t-a__r2", "t-b__r2"]
+    assert [e["invocation"] for e in lines(project / "runs" / "log.jsonl")] == ["new", "regrade"]
+
+
+def test_regrade_keeps_agent_run(project: Path) -> None:
+    """EXEC-24, EXEC-26, RES-4: the regrade attempt has the source's Pi session and agent run times; the record
+    keeps its tokens and turns and gets the new grading."""
+    start(project, project / "setup.yaml")
+    run_dir = the_run_dir(project)
+    trial_dir = run_dir / "trials" / "t-a__r1"
+    old = json.loads((trial_dir / "outcome.json").read_text(encoding="utf-8"))
+    select(run_dir, "t-a__r1")
+
+    regrade_run(project, run_dir)
+    source, regraded = the_attempt(trial_dir, 1), the_attempt(trial_dir, 2)
+    assert (regraded / "pi-session.jsonl").read_bytes() == (source / "pi-session.jsonl").read_bytes()
+    source_result = json.loads((source / "result.json").read_text(encoding="utf-8"))
+    result = json.loads((regraded / "result.json").read_text(encoding="utf-8"))
+    assert {f: result[f] for f in AGENT_RUN_FIELDS} == {f: source_result[f] for f in AGENT_RUN_FIELDS}
+    assert result["verifier"] == {"started_at": "2026-12-14T17:00:01"}  # the regrade's own grading
+    assert json.loads((trial_dir / "outcome.json").read_text(encoding="utf-8")) == old
+
+
+def test_regraded_agent_timeout(project: Path) -> None:
+    """EXEC-6, EXEC-26: an agent timeout keeps its exception in the regrade but not agent_execution; with the
+    source's copied, the new reward decides, not `environment`."""
+    scenarios(project, {"t-a__r1": [{"exception": "AgentTimeoutError", "reward": 0.0}, {"reward": 1.0}]})
+    start(project, project / "setup.yaml")
+    run_dir = the_run_dir(project)
+    trial_dir = run_dir / "trials" / "t-a__r1"
+    assert json.loads((trial_dir / "outcome.json").read_text(encoding="utf-8"))["reward"] == 0.0
+    select(run_dir, "t-a__r1")
+
+    regrade_run(project, run_dir)
+    record = json.loads((trial_dir / "outcome.json").read_text(encoding="utf-8"))
+    assert (record["reward"], record["error"]) == (1.0, None)
+
+
+def test_regrade_concurrency(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """EXEC-21: --concurrency replaces the setup's for this invocation; below 1 is refused."""
+    write_setup(project, {**SETUP, "concurrency": 1})
+    start(project, project / "setup.yaml")
+    run_dir = the_run_dir(project)
+    for trial_id in TRIALS:
+        select(run_dir, trial_id)
+    capsys.readouterr()
+
+    regrade_run(project, run_dir, concurrency=4)
+    assert capsys.readouterr().out.splitlines()[0].endswith("4 of 4 trials without outcome, 4 at a time")
+    with pytest.raises(EvalHarnessError, match="--concurrency must be at least 1"):
+        regrade_run(project, run_dir, concurrency=0)

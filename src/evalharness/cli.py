@@ -1,4 +1,4 @@
-"""Command line: `evalharness prepare <benchmark> | run <setup.yaml | run-dir>`, run from the project folder."""
+"""Command line: `evalharness prepare | run | regrade`, run from the project folder."""
 
 import argparse
 import os
@@ -8,6 +8,7 @@ from pathlib import Path
 from evalharness import EvalHarnessError
 from evalharness.pi_image import build_pi_image
 from evalharness.prepare import prepare
+from evalharness.regrade import regrade
 from evalharness.run import run
 
 DATASETS_ROOT = Path("datasets")
@@ -22,11 +23,17 @@ def main(argv: list[str] | None = None) -> int:
     prepare_parser.add_argument("benchmark")
     run_parser = commands.add_parser("run", help="start a run from a setup file, or resume a run dir")
     run_parser.add_argument("target", type=Path, help="setup.yaml (new run) or runs/<run-dir> (resume)")
+    regrade_parser = commands.add_parser("regrade", help="grade a run's trials without outcome.json again")
+    regrade_parser.add_argument("run_dir", type=Path, help="runs/<run-dir>")
+    regrade_parser.add_argument("--concurrency", type=int, help="regrades at once (default: the setup's)")
     args = parser.parse_args(argv)
     try:
         if args.command == "prepare":
             print(prepare(args.benchmark, DATASETS_ROOT, ["harbor"]))
             print(build_pi_image(["docker"]))  # PREP-14
+            return 0
+        if args.command == "regrade":
+            regrade(args.run_dir, RUNS_ROOT, DATASETS_ROOT, ["harbor"], args.concurrency, os.environ)
             return 0
         run(args.target, RUNS_ROOT, DATASETS_ROOT, ENV_FILE, ["harbor"], ["docker"], os.environ)
     except EvalHarnessError as exc:

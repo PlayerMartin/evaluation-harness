@@ -5,7 +5,6 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-INFRA_CLASSES = ("harbor", "environment", "provider", "verifier")  # EXEC-6: listed for a re-run (RES-10)
 HTTP_STATUS = re.compile(r"(\d{3}): ")  # Pi's errorMessage: "<status>: <body>"
 COLLECT_FAILED = re.compile(r"Collect hook in service '[^']*' (exited with code|failed)")
 MESSAGE_LENGTH = 300
@@ -83,7 +82,8 @@ class TrialRecord:
 
     @property
     def needs_rerun(self) -> bool:
-        return self.error is not None and self.error.split(":")[0] in INFRA_CLASSES
+        # EXEC-6: every error class is an infrastructure error, listed for a re-run (RES-10).
+        return self.error is not None
 
 
 def classify(files: AttemptFiles) -> tuple[float | None, str | None]:

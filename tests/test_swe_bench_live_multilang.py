@@ -142,7 +142,7 @@ def test_task_toml(hf: Path, tmp_path: Path) -> None:
     assert collect["command"].endswith("diff --cached --binary refs/start > /logs/artifacts/model.patch")
     assert collect["timeout_sec"] == 300.0
     verifier = {k: v for k, v in doc["verifier"].items() if k != "collect"}
-    assert verifier == {"network_mode": "public", "environment_mode": "separate", "timeout_sec": 1800.0}
+    assert verifier == {"network_mode": "public", "environment_mode": "separate", "timeout_sec": 3000.0}
     assert doc["agent"] == {"network_mode": "no-network", "timeout_sec": 5400.0}
     environment = doc["environment"]
     assert (environment["network_mode"], environment["cpus"], environment["memory_mb"]) == ("public", 4, 16384)

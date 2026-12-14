@@ -12,7 +12,7 @@ attempt's full logs. EvalHarness does no analysis itself.
     setup.yaml               exact copy of the run setup
     pi-agent/                Pi agent dir (AGENT-3)
     trials/<trial-id>/
-      attempt-<n>-<token>/   one Harbor trial (Harbor's trial dir, EXEC-17):
+      attempt-<n>-<token>/   one Harbor trial (Harbor's trial dir, EXEC-17), or a regrade (EXEC-23):
         harbor-config.yaml   the config passed to `harbor trials start -c`
         harbor.log           Harbor's console output
         result.json          Harbor's result; with trial.log and exception.txt, its log
@@ -56,8 +56,8 @@ attempt's full logs. EvalHarness does no analysis itself.
 
   `trials` = all planned trials (tasks × repetitions), finished or not. Totals sum the records, `null` as 0.
 - **RES-9** The summary has no rates, means or other statistics.
-- **RES-10** `runs/log.jsonl` gets one compact line at the end of every `run` invocation (new, resume, after
-  Ctrl-C), so one file shows which runs need attention:
+- **RES-10** `runs/log.jsonl` gets one compact line at the end of every `run` and `regrade` invocation (new, resume,
+  regrade, after Ctrl-C), so one file shows which runs need attention:
 
   ```json
   {"time": "2026-12-05T18:02:11", "run": "glm-baseline-dev-20261205-101500", "invocation": "resume",
@@ -65,8 +65,9 @@ attempt's full logs. EvalHarness does no analysis itself.
    "rerun": ["<trial-id> <class>: <message>"], "warnings": ["<trial-id> <warning>"]}
   ```
 
-  Counts as in `summary.json`; `no_outcome` = planned trials without an outcome; `rerun` = trials with an *infra*
-  error (EXEC-6); `warnings` from EXEC-20. A run needs attention if `rerun` or `no_outcome` is non-empty.
+  Counts as in `summary.json`; `no_outcome` = planned trials without an outcome; `rerun` = trials with an
+  `error` outcome (all EXEC-6 classes are infra); `warnings` from EXEC-20. A run needs attention if `rerun` or
+  `no_outcome` is non-empty.
 
 ## Scenarios
 

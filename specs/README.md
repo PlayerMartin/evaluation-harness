@@ -36,6 +36,7 @@ on the **dev** split, run the final harness once on the **eval** split.
 evalharness prepare <benchmark>     build datasets/<benchmark>/ and the pinned Pi image evalharness-pi:<version>
 evalharness run <setup.yaml>        new run in runs/<name>-<YYYYMMDD-HHMMSS>/
 evalharness run <run-dir>           resume that run
+evalharness regrade <run-dir>       regrade its trials without outcome.json (--concurrency N)
 ```
 
 Commands run from the project folder; `datasets/`, `runs/`, `.cache/` and `.env` are relative to it.

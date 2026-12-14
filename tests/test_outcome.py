@@ -104,9 +104,9 @@ def test_provider_error() -> None:
 
 
 def test_thinking_only_reply() -> None:
-    """EXEC-6 scenario: a reply spends max_tokens on thinking -> length, an agent class, not listed for re-run."""
+    """EXEC-6 scenario: a reply spends max_tokens on thinking -> length error, listed for a re-run (RES-10)."""
     record = trial_record(TRIAL, TASK, attempt(reward=0.0, replies=[reply("length", output=64000)]))
-    assert (record.outcome, record.needs_rerun) == ("error", False)
+    assert (record.outcome, record.needs_rerun) == ("error", True)
 
 
 def test_error_before_agent() -> None:

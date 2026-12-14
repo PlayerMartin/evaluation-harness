@@ -66,3 +66,22 @@ def run_attempt(harbor: list[str], attempt_dir: Path, config: dict[str, object],
     sessions = sorted((attempt_dir / "agent" / "sessions").glob("*.jsonl"))
     if sessions:
         sessions[-1].replace(attempt_dir / "pi-session.jsonl")
+
+
+def run_regrade(harbor: list[str], source: Path, task_dir: Path, attempt_dir: Path, env: dict[str, str]) -> None:
+    """EXEC-23: Harbor regrades `source` into the new attempt dir; its console output goes to harbor.log."""
+    attempt_dir.mkdir(parents=True)
+    with (attempt_dir / "harbor.log").open("w", encoding="utf-8") as log:
+        command = [
+            *harbor,
+            "trials",
+            "regrade",
+            str(source.resolve()),
+            "-p",
+            str(task_dir.resolve()),
+            "-o",
+            str(attempt_dir.parent.resolve()),
+            "--trial-name",
+            attempt_dir.name,
+        ]
+        subprocess.run(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env, check=False)

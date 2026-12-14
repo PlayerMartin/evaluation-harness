@@ -4,7 +4,7 @@ import shutil
 import signal
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
@@ -80,9 +80,12 @@ def run(
     )
     todo = [t for t in trials if not outcome_path(run_dir, t.id).is_file()]  # EXEC-12
     print(f"run {run_dir}: {len(todo)} of {len(trials)} trials to run, {setup.concurrency} at a time")
-    interrupted = execute(context, todo)
+    interrupted = execute(setup.concurrency, todo, lambda trial, stop: run_trial(context, trial, stop))
+    finish(run_dir, runs_root, trials, "resume" if resume else "new", interrupted)
 
-    # EXEC-16, RES-6, RES-10: results are written after every invocation, also an interrupted one.
+
+def finish(run_dir: Path, runs_root: Path, trials: list[Trial], invocation: str, interrupted: bool) -> None:
+    """EXEC-16, RES-6, RES-10: results are written after every invocation, also an interrupted one."""
     trial_ids = [t.id for t in trials]
     records = read_records(run_dir, trial_ids)
     counts = write_results(run_dir, records, len(trials))
@@ -92,7 +95,6 @@ def run(
         if attempt_dir is not None:
             found += [f"{record.trial_id} {w}" for w in warnings(read_attempt(attempt_dir))]
     time = datetime.now().isoformat(timespec="seconds")
-    invocation = "resume" if resume else "new"
     entry = log_entry(time, run_dir.name, invocation, interrupted, counts, records, found)
     append_log(runs_root, entry)
     print(
@@ -126,11 +128,11 @@ def new_run_dir(setup_file: Path, setup: Setup, runs_root: Path) -> Path:
     return run_dir
 
 
-def execute(context: RunContext, todo: list[Trial]) -> bool:
-    """EXEC-3: `concurrency` attempts at once. Returns whether Ctrl-C stopped the run."""
+def execute(concurrency: int, todo: list[Trial], work: Callable[[Trial, threading.Event], None]) -> bool:
+    """EXEC-3: `concurrency` attempts at once, each doing `work`. Returns whether Ctrl-C stopped the run."""
     stop = threading.Event()
-    executor = ThreadPoolExecutor(max_workers=context.setup.concurrency)
-    futures = [executor.submit(run_trial, context, trial, stop) for trial in todo]
+    executor = ThreadPoolExecutor(max_workers=concurrency)
+    futures = [executor.submit(work, trial, stop) for trial in todo]
     try:
         # On Windows, Ctrl-C can interrupt a sleep but never a wait on a future.
         while not all(f.done() for f in futures):
