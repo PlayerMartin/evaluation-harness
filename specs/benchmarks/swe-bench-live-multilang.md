@@ -22,12 +22,12 @@ writes every task dir from one dataset row.
     `notionnext-org__NotionNext-4338`;
   - 3 JS rows whose `docker_image` does not exist on Docker Hub (manifest request 401, 2026-12-11):
     `Automattic__mongoose-16153`, `proj4js__proj4js-560`, `Mintplex-Labs__anything-llm-5252`;
-  - 12 rows whose gold patch scored 0.0 in our verifier (dev acceptance, `runs/acceptance-swe-bench-live-multilang-20261212-032305`):
+  - 12 rows whose gold patch scored 0.0 in our verifier (dev acceptance, `runs/archive/acceptance-swe-bench-live-multilang-20261212-032305`):
     `TanStack__router-4751`, `TanStack__router-4978`, `cloudflare__workers-sdk-10032`, `cloudflare__workers-sdk-10209`,
     `excalidraw__excalidraw-9760`, `recharts__recharts-6124`, `remotion-dev__remotion-5529`, `vercel__ai-7326` (TS);
     `facebook__stylex-1209`, `hotwired__turbo-1421`, `open-gsd__gsd-core-2079`, `open-gsd__gsd-core-2233` (JS);
   - 1 JS row whose F2P id holds a test duration, so it recurs only by chance (`FileSystem :: #writeFile :: set
-    lastModified (102ms)`; dev re-acceptance, `runs/acceptance-swe-bench-live-multilang-20261213-142240`):
+    lastModified (102ms)`; dev re-acceptance, `runs/archive/acceptance-swe-bench-live-multilang-20261213-142240`):
     `camunda__camunda-modeler-5121`.
 
   | Split | Rows | Kept | Dev | Eval |
@@ -82,7 +82,7 @@ writes every task dir from one dataset row.
        - with a terminal (upstream's id): ` ✓  @tanstack/eslint-plugin-router  src/__tests__/… > …`
        - without: `@tanstack/eslint-plugin-router:  ✓  @tanstack/eslint-plugin-router  src/__tests__/… > …`
        Without a terminal 856 P2P ids had no match and the gold patch scored 0.0; with one, 1.0
-       (`runs/live-verifier-tty-20261213-113850`).
+       (`runs/archive/live-verifier-tty-20261213-113850`).
      - `run_tests.sh` has 3 lines: `rebuild_cmds`, `test_cmds`, `print_cmds`, each list joined with ` ; ` as
        upstream (e.g. `pnpm install ; pnpm run build`). Exit codes are ignored.
      - The log is only what `print_cmds` prints (stdout and stderr), saved as `/logs/verifier/post_patch_log.txt`;

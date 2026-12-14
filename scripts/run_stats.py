@@ -126,7 +126,7 @@ def cv_panel(ax: Axes, records: list[dict], tasks: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "run_dirs", type=Path, nargs="+", help="run directories, pooled, e.g. runs/sanity-glm-20261207-184545"
+        "run_dirs", type=Path, nargs="+", help="run directories, pooled, e.g. runs/archive/sanity-glm-20261207-184545"
     )
     run_dirs: list[Path] = parser.parse_args().run_dirs
     records = []
