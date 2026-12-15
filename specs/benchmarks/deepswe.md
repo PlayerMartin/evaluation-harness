@@ -25,7 +25,7 @@ iteration.
 - **DSW-4** Task id = the task dir name as downloaded (e.g. `arktype-json-schema-refs-dependencies`). A task without
   `[metadata] language` fails `prepare` (PREP-6); tasks in other languages are filtered out.
 - **DSW-5** Upstream's collect hook (`git diff --binary <base> HEAD`) captures only committed changes; Pi doesn't
-  commit, so the adapter replaces it. Before agent setup, an `[environment.healthcheck]` adds every file untracked
+  commit, so the adapter replaces it. Before agent setup, an `[environment.healthcheck]` (timeout 300 s) adds every file untracked
   at that point to `.git/info/exclude` (anchored paths) and sets a repo-local git identity (`user.name` `agent`,
   `user.email` `agent@localhost`), as SBP-5. After the agent phase, the single `[[verifier.collect]]` hook writes
   all of the agent's changes against `[metadata] base_commit_hash` (commits, new files and binaries included;

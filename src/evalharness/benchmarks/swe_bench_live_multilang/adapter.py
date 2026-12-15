@@ -79,6 +79,7 @@ HEALTHCHECK = (
     # SBL-6: the start as the image ships it; some images ship tracked files changed against the base.
     f'start=$({GIT} stash create) && {GIT} update-ref refs/start "${{start:-HEAD}}"'
 )
+HEALTHCHECK_TIMEOUT_SEC = 300.0  # SBL-6: Harbor's 30 s default timed out when several containers started at once
 COLLECT_TIMEOUT_SEC = 300.0
 # SBL-10: RepoLaunch images keep refs newer than the base; the agent could read the fix from them offline.
 STRIP_HISTORY = (
@@ -283,7 +284,7 @@ def task_toml(row: Row) -> str:
     # https://github.com/microsoft/RepoLaunch/blob/c4b623d930f3728e5338664bb634021b98492cbf/launch/core/platforms/base.py#L26-L27
     environment["cpus"] = 4
     environment["memory_mb"] = 16384
-    environment["healthcheck"] = {"command": HEALTHCHECK}
+    environment["healthcheck"] = {"command": HEALTHCHECK, "timeout_sec": HEALTHCHECK_TIMEOUT_SEC}
     doc["environment"] = environment
     return tomlkit.dumps(doc)
 

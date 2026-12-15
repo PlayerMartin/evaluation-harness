@@ -136,6 +136,7 @@ def test_transform(registry: Path, tmp_path: Path) -> None:
     assert healthcheck.startswith("cd /app && ")
     assert "config user.name agent && " in healthcheck and "config user.email agent@localhost && " in healthcheck
     assert healthcheck.endswith("ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude")
+    assert doc["environment"]["healthcheck"]["timeout_sec"] == 300.0
     [collect] = doc["verifier"]["collect"]
     assert collect["command"].endswith(
         f"add -A && git -c safe.directory='*' diff --cached --binary {BASE} > /logs/artifacts/model.patch.tmp && "

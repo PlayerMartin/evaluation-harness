@@ -71,6 +71,7 @@ HEALTHCHECK = (
     # PMX-7: the start as the image ships it; some images ship tracked files changed against the base.
     f'start=$({GIT} stash create) && {GIT} update-ref refs/start "${{start:-HEAD}}"'
 )
+HEALTHCHECK_TIMEOUT_SEC = 300.0  # PMX-7: Harbor's 30 s default timed out when several containers started at once
 COLLECT_TIMEOUT_SEC = 300.0
 # PMX-5: the oracle applies the gold patch as upstream's runner applies any patch:
 # https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax/blob/e661ecbfd2286cd61016ca1a096b17e1d39a7629/src/evaluation/test_run.py#L271
@@ -254,7 +255,7 @@ def task_toml(record: Record) -> str:
     # https://huggingface.co/datasets/swe-bench-promax/SWE-Bench-ProMax/blob/e661ecbfd2286cd61016ca1a096b17e1d39a7629/src/evaluation/test_run.py#L15-L16
     environment["cpus"] = 4
     environment["memory_mb"] = 12288
-    environment["healthcheck"] = {"command": HEALTHCHECK}
+    environment["healthcheck"] = {"command": HEALTHCHECK, "timeout_sec": HEALTHCHECK_TIMEOUT_SEC}
     doc["environment"] = environment
     return tomlkit.dumps(doc)
 

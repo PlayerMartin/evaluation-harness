@@ -13,7 +13,8 @@
   reach the verifier. Upstream SWE-bench Pro has `collect = []`, which must be removed first.
 - SWE-bench Pro with separate verifier + patch collect: oracle 1.0 on 21/21 tasks (all 11 repos), no-op 0.0.
 - `[environment.healthcheck]` runs in the agent container after start, before agent setup, repeated until exit 0
-  (else the trial fails after `retries`, default 3) (source read 2026-12-05).
+  (else the trial fails after `retries`, default 3) (source read 2026-12-05). Each run is cut at `timeout_sec`
+  (default 30 s), and a timeout fails the trial at once, without a retry (source read 2026-12-15).
 - Collect hooks are best-effort: a failing or timed-out hook is only a warning in `trial.log` (source read
   2026-12-05).
 - The verifier ignores the test script's exit code; only the reward file counts (source read 2026-12-05).

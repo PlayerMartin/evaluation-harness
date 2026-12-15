@@ -127,6 +127,7 @@ def test_task_toml(hf: Path, tmp_path: Path) -> None:
     assert environment["healthcheck"]["command"].endswith(
         "stash create) && git -c safe.directory='*' update-ref refs/start \"${start:-HEAD}\""
     )
+    assert environment["healthcheck"]["timeout_sec"] == 300.0
     verifier = doc["verifier"]
     assert (verifier["environment_mode"], verifier["network_mode"], verifier["timeout_sec"]) == (
         "separate",

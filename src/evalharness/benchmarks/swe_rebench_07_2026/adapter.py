@@ -32,6 +32,7 @@ HEALTHCHECK = (
     # SRB-5: the start as the image ships it; some images ship tracked files changed against the base.
     f'start=$({GIT} stash create) && {GIT} update-ref refs/start "${{start:-HEAD}}"'
 )
+HEALTHCHECK_TIMEOUT_SEC = 300.0  # SRB-5: Harbor's 30 s default timed out when several containers started at once
 COLLECT_TIMEOUT_SEC = 300.0
 # SRB-8: as DeepSWE (DSW-8); upstream's 3000 s would end trials by wall-clock time, the turn limit is the budget.
 AGENT_TIMEOUT_SEC = 5400.0
@@ -119,7 +120,7 @@ def transform(task_dir: Path, doc: TOMLDocument, base_commit: str) -> None:
     verifier["collect"] = collect  # pyright: ignore[reportIndexIssue]
     doc["agent"]["network_mode"] = "no-network"  # pyright: ignore[reportIndexIssue]
     doc["agent"]["timeout_sec"] = AGENT_TIMEOUT_SEC  # pyright: ignore[reportIndexIssue]
-    doc["environment"]["healthcheck"] = {"command": HEALTHCHECK}  # pyright: ignore[reportIndexIssue]
+    doc["environment"]["healthcheck"] = {"command": HEALTHCHECK, "timeout_sec": HEALTHCHECK_TIMEOUT_SEC}  # pyright: ignore[reportIndexIssue]
     (task_dir / "task.toml").write_text(tomlkit.dumps(doc), encoding="utf-8", newline="\n")  # PREP-15
 
     # SRB-6: upstream's script runs unchanged, after the wrapper applied the patch.

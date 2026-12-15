@@ -32,6 +32,7 @@ HEALTHCHECK = (
     f"cd /app && {GIT} config user.name agent && {GIT} config user.email agent@localhost && "
     f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude"
 )
+HEALTHCHECK_TIMEOUT_SEC = 300.0  # DSW-5: Harbor's 30 s default timed out when several containers started at once
 COLLECT_TIMEOUT_SEC = 300.0
 # DSW-5: also covered by Harbor's /logs/artifacts convention dir; declared twice, Harbor marks it skipped and
 # `harbor trials regrade` refuses the trial.
@@ -114,7 +115,7 @@ def transform(task_dir: Path, doc: TOMLDocument) -> None:
     collect = tomlkit.aot()
     collect.append({"command": collect_command(base_commit), "timeout_sec": COLLECT_TIMEOUT_SEC})
     doc["verifier"]["collect"] = collect  # pyright: ignore[reportIndexIssue]
-    doc["environment"]["healthcheck"] = {"command": HEALTHCHECK}  # pyright: ignore[reportIndexIssue]
+    doc["environment"]["healthcheck"] = {"command": HEALTHCHECK, "timeout_sec": HEALTHCHECK_TIMEOUT_SEC}  # pyright: ignore[reportIndexIssue]
     doc["artifacts"] = tomlkit.array()
     (task_dir / "task.toml").write_text(tomlkit.dumps(doc), encoding="utf-8", newline="\n")  # PREP-15
     test_sh = task_dir / "tests" / "test.sh"

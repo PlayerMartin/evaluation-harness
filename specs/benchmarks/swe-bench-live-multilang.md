@@ -63,7 +63,7 @@ writes every task dir from one dataset row.
   | `tests/test.sh`, `tests/grade.py` | shared by all tasks, kept in the adapter package |
 
 - **SBL-6** Collect as SRB-5, in `/testbed` (every checked image's workdir): before agent setup an
-  `[environment.healthcheck]` adds every file untracked at that point to `.git/info/exclude` (anchored paths), sets a
+  `[environment.healthcheck]` (timeout 300 s) adds every file untracked at that point to `.git/info/exclude` (anchored paths), sets a
   repo-local git identity (`user.name` `agent`, `user.email` `agent@localhost`) and records the starting worktree as `refs/start` (`git stash create`, a commit of the tracked files as the image ships them; `HEAD` if they are unchanged); after the agent phase
   one `[[verifier.collect]]` hook (timeout 300 s) writes all of the agent's changes against `refs/start` (commits, new
   files and binaries included; git-ignored and excluded files left out) to `/logs/artifacts/model.patch`. It writes `model.patch.tmp` and renames it to `model.patch` only once `git diff` has finished, so a hook that fails (e.g. `git add` on a leftover `.git/index.lock`) or times out leaves no `model.patch`, never a partial one.
