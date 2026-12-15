@@ -18,7 +18,7 @@ NAME = "swe-bench-live-multilang"  # SBL-1
 BASE_URL = "https://huggingface.co/datasets/SWE-bench-Live/MultiLang/resolve"  # SBL-1
 REVISION = "b0c7fbf2a4b5c67823518c9a249cbdc4d61d67f2"  # SBL-1, PREP-2
 SPLITS = ("ts", "js")  # SBL-1, SBL-9
-EXPECTED_TASKS = 195  # SBL-3
+EXPECTED_TASKS = 194  # SBL-3
 # SBL-2: the gold patch changes no JS/TS file.
 NOT_JS_TS = {
     "stdlib-js__stdlib-7672",
@@ -49,6 +49,8 @@ GOLD_FAILS = {
 }
 # SBL-2: an F2P id holds a test duration, so it recurs only by chance.
 DURATION_IDS = {"camunda__camunda-modeler-5121"}
+# SBL-2: the gold patch scored both 0.0 and 1.0 in the repeated gold check (D80).
+FLAKY_GOLD = {"formbricks__formbricks-6302"}
 
 INSTANCE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # SBL-4
 BASE_COMMIT = re.compile(r"[0-9a-f]{40}")  # SBL-4
@@ -116,7 +118,7 @@ class Row:
 
     @property
     def kept(self) -> bool:
-        dropped = NOT_JS_TS | MISSING_IMAGE | GOLD_FAILS | DURATION_IDS  # SBL-2
+        dropped = NOT_JS_TS | MISSING_IMAGE | GOLD_FAILS | DURATION_IDS | FLAKY_GOLD  # SBL-2
         return self.instance_id not in dropped
 
     @property

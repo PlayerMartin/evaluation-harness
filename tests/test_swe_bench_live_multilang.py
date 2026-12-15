@@ -17,9 +17,11 @@ PARSER = (
     "def parser(log: str) -> dict[str, str]:\n    return dict(line.split(' ', 1)[::-1] for line in log.splitlines())\n"
 )
 # SBL-2: kept counts per split; the excluded rows all go into the JS file.
-TS_IDS = [f"org__ts-repo-{i}" for i in range(103)]
+TS_IDS = [f"org__ts-repo-{i}" for i in range(102)]
 JS_IDS = [f"org__js-repo-{i}" for i in range(92)]
-EXCLUDED_IDS = sorted(adapter.NOT_JS_TS | adapter.MISSING_IMAGE | adapter.GOLD_FAILS | adapter.DURATION_IDS)
+EXCLUDED_IDS = sorted(
+    adapter.NOT_JS_TS | adapter.MISSING_IMAGE | adapter.GOLD_FAILS | adapter.DURATION_IDS | adapter.FLAKY_GOLD
+)
 
 
 def record(instance_id: str, **changes: object) -> dict[str, object]:
@@ -66,17 +68,17 @@ def tree_bytes(root: Path) -> dict[str, bytes]:
 
 
 def test_fresh(hf: Path, tmp_path: Path) -> None:
-    """PREP-5, PREP-7, PREP-15, SBL-1..5, SBL-9: both pinned files read; 195 tasks kept, the 24 excluded rows absent;
+    """PREP-5, PREP-7, PREP-15, SBL-1..5, SBL-9: both pinned files read; 194 tasks kept, the 25 excluded rows absent;
     a fresh split by split name; one task dir per row with the files of SBL-5; LF only."""
     datasets = tmp_path / "datasets"
     summary = run_prepare(hf, datasets)
-    assert summary.startswith("prepared swe-bench-live-multilang: 195 tasks (59 dev, 136 eval)")
+    assert summary.startswith("prepared swe-bench-live-multilang: 194 tasks (59 dev, 135 eval)")
     dataset = datasets / NAME
     assert read_index(dataset) == sorted(TS_IDS + JS_IDS)
     rows = [json.loads(line) for line in (dataset / "index.jsonl").read_text(encoding="utf-8").splitlines()]
     assert {row["id"]: row["stratum"] for row in rows} == {t: "ts" for t in TS_IDS} | {t: "js" for t in JS_IDS}
     split = read_split(dataset)
-    assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (59, 136)
+    assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (59, 135)
     assert sum(t in TS_IDS for t in split.dev) == 31
     task = dataset / "tasks" / TS_IDS[0]
     assert sorted(tree_bytes(task)) == [
@@ -204,7 +206,7 @@ def test_duplicate_id(hf: Path, tmp_path: Path) -> None:
 def test_wrong_count(hf: Path, tmp_path: Path) -> None:
     """PREP-5, SBL-3: the filter keeps a different number -> fails reporting expected and actual."""
     write_parquet(hf, "ts", [record(i) for i in TS_IDS + ["org__extra-1"]])
-    with pytest.raises(EvalHarnessError, match="expected 195 tasks, the adapter kept 196"):
+    with pytest.raises(EvalHarnessError, match="expected 194 tasks, the adapter kept 195"):
         run_prepare(hf, tmp_path / "datasets")
 
 

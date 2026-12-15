@@ -28,15 +28,17 @@ writes every task dir from one dataset row.
     `facebook__stylex-1209`, `hotwired__turbo-1421`, `open-gsd__gsd-core-2079`, `open-gsd__gsd-core-2233` (JS);
   - 1 JS row whose F2P id holds a test duration, so it recurs only by chance (`FileSystem :: #writeFile :: set
     lastModified (102ms)`; dev re-acceptance, `runs/archive/acceptance-swe-bench-live-multilang-20261213-142240`):
-    `camunda__camunda-modeler-5121`.
+    `camunda__camunda-modeler-5121`;
+  - 1 TS row whose gold patch scored 0.0 and 1.0 in two clean runs of the repeated gold check (D80,
+    `runs/acceptance-swe-bench-live-multilang-20261215-070644`): `formbricks__formbricks-6302`.
 
   | Split | Rows | Kept | Dev | Eval |
   |---|---|---|---|---|
-  | `ts` | 111 | 103 | 25 | 78 |
+  | `ts` | 111 | 102 | 24 | 78 |
   | `js` | 108 | 92 | 24 | 68 |
-  | **Total** | **219** | **195** | **49** | **146** |
+  | **Total** | **219** | **194** | **48** | **146** |
 
-- **SBL-3** Expected task count: 195 (PREP-5).
+- **SBL-3** Expected task count: 194 (PREP-5).
 - **SBL-4** Task id = `instance_id` (e.g. `owid__owid-grapher-5115`). Every row of both files is checked before
   anything is written; any other shape fails `prepare` (PREP-6), naming the row: the columns `instance_id`,
   `base_commit`, `docker_image`, `problem_statement`, `patch`, `test_patch`, `log_parser` are strings and
@@ -113,8 +115,8 @@ writes every task dir from one dataset row.
     enforces the protocol's ban on future commits and PRs, D32), verifier `public` (`rebuild_cmds` install packages,
     as upstream).
 - **SBL-9** Stratum = split (`ts`, `js`). `dev_fraction` 0.3 (SPLIT-4). The split is the one made with seed 0 from the
-  208 tasks kept before the 12 gold failures were dropped, with those 12 and `camunda__camunda-modeler-5121` (all
-  dev) removed from `split.json` by hand (SPLIT-6 keeps it): the Dev/Eval columns of SBL-2. A fresh split of the 195
+  208 tasks kept before the 12 gold failures were dropped, with those 12, `camunda__camunda-modeler-5121` and
+  `formbricks__formbricks-6302` (all dev) removed from `split.json` by hand (SPLIT-6 keeps it): the Dev/Eval columns of SBL-2. A fresh split of the 194
   tasks would differ.
 - **SBL-10** No future history (DSW-5): RepoLaunch images keep commits newer than `base_commit` (branches, tags and the
   `origin` remote's refs; up to 19,483 commits in the dev acceptance). The Dockerfile's `RUN`, in `/testbed`, removes
