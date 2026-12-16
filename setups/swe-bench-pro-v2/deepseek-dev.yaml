@@ -2,7 +2,7 @@ name: deepseek-dev
 dataset: swe-bench-pro-v2
 split: dev
 repetitions: 1
-concurrency: 3
+concurrency: 4
 endpoint:
   base_url: https://llm.ai.e-infra.cz/v1
   api: openai-completions

@@ -2,7 +2,7 @@ name: glm-swe-gen-js-dev
 dataset: swe-gen-js
 split: dev
 repetitions: 5
-concurrency: 3
+concurrency: 4
 endpoint:
   base_url: https://llm.ai.e-infra.cz/v1
   api: openai-completions

@@ -2,7 +2,7 @@ name: deepseek-swe-rebench-dev
 dataset: swe-rebench-07-2026
 split: dev
 repetitions: 5
-concurrency: 3
+concurrency: 4
 endpoint:
   base_url: https://llm.ai.e-infra.cz/v1
   api: openai-completions

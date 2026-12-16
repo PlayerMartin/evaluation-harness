@@ -2,7 +2,7 @@ name: deepseek-deepswe-probe
 dataset: deepswe
 split: dev
 repetitions: 3
-concurrency: 2
+concurrency: 4
 endpoint:
   base_url: https://llm.ai.e-infra.cz/v1
   api: openai-completions
