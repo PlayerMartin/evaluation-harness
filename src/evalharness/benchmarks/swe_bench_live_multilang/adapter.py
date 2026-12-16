@@ -18,7 +18,7 @@ NAME = "swe-bench-live-multilang"  # SBL-1
 BASE_URL = "https://huggingface.co/datasets/SWE-bench-Live/MultiLang/resolve"  # SBL-1
 REVISION = "b0c7fbf2a4b5c67823518c9a249cbdc4d61d67f2"  # SBL-1, PREP-2
 SPLITS = ("ts", "js")  # SBL-1, SBL-9
-EXPECTED_TASKS = 194  # SBL-3
+EXPECTED_TASKS = 195  # SBL-3
 # SBL-2: the gold patch changes no JS/TS file.
 NOT_JS_TS = {
     "stdlib-js__stdlib-7672",
@@ -35,7 +35,6 @@ MISSING_IMAGE = {"Automattic__mongoose-16153", "proj4js__proj4js-560", "Mintplex
 # SBL-2: the gold patch scores 0.0 in our verifier (dev acceptance 2026-12-12).
 GOLD_FAILS = {
     "TanStack__router-4751",
-    "TanStack__router-4978",
     "cloudflare__workers-sdk-10032",
     "cloudflare__workers-sdk-10209",
     "excalidraw__excalidraw-9760",

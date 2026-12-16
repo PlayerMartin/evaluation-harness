@@ -22,10 +22,12 @@ writes every task dir from one dataset row.
     `notionnext-org__NotionNext-4338`;
   - 3 JS rows whose `docker_image` does not exist on Docker Hub (manifest request 401, 2026-12-11):
     `Automattic__mongoose-16153`, `proj4js__proj4js-560`, `Mintplex-Labs__anything-llm-5252`;
-  - 12 rows whose gold patch scored 0.0 in our verifier (dev acceptance, `runs/archive/acceptance-swe-bench-live-multilang-20261212-032305`):
-    `TanStack__router-4751`, `TanStack__router-4978`, `cloudflare__workers-sdk-10032`, `cloudflare__workers-sdk-10209`,
+  - 11 rows whose gold patch scored 0.0 in our verifier (dev acceptance, `runs/archive/acceptance-swe-bench-live-multilang-20261212-032305`):
+    `TanStack__router-4751`, `cloudflare__workers-sdk-10032`, `cloudflare__workers-sdk-10209`,
     `excalidraw__excalidraw-9760`, `recharts__recharts-6124`, `remotion-dev__remotion-5529`, `vercel__ai-7326` (TS);
-    `facebook__stylex-1209`, `hotwired__turbo-1421`, `open-gsd__gsd-core-2079`, `open-gsd__gsd-core-2233` (JS);
+    `facebook__stylex-1209`, `hotwired__turbo-1421`, `open-gsd__gsd-core-2079`, `open-gsd__gsd-core-2233` (JS).
+    A 12th, `TanStack__router-4978`, is kept: it failed only without a terminal, and its gold scored 1.0 twice under
+    SBL-7's (`runs/archive/live-verifier-tty-20261213-113850`, `runs/archive/live-verifier-tty-20261215-225312`);
   - 1 JS row whose F2P id holds a test duration, so it recurs only by chance (`FileSystem :: #writeFile :: set
     lastModified (102ms)`; dev re-acceptance, `runs/archive/acceptance-swe-bench-live-multilang-20261213-142240`):
     `camunda__camunda-modeler-5121`;
@@ -34,11 +36,11 @@ writes every task dir from one dataset row.
 
   | Split | Rows | Kept | Dev | Eval |
   |---|---|---|---|---|
-  | `ts` | 111 | 102 | 24 | 78 |
+  | `ts` | 111 | 103 | 25 | 78 |
   | `js` | 108 | 92 | 24 | 68 |
-  | **Total** | **219** | **194** | **48** | **146** |
+  | **Total** | **219** | **195** | **49** | **146** |
 
-- **SBL-3** Expected task count: 194 (PREP-5).
+- **SBL-3** Expected task count: 195 (PREP-5).
 - **SBL-4** Task id = `instance_id` (e.g. `owid__owid-grapher-5115`). Every row of both files is checked before
   anything is written; any other shape fails `prepare` (PREP-6), naming the row: the columns `instance_id`,
   `base_commit`, `docker_image`, `problem_statement`, `patch`, `test_patch`, `log_parser` are strings and
@@ -115,9 +117,10 @@ writes every task dir from one dataset row.
     enforces the protocol's ban on future commits and PRs, D32), verifier `public` (`rebuild_cmds` install packages,
     as upstream).
 - **SBL-9** Stratum = split (`ts`, `js`). `dev_fraction` 0.3 (SPLIT-4). The split is the one made with seed 0 from the
-  208 tasks kept before the 12 gold failures were dropped, with those 12, `camunda__camunda-modeler-5121` and
-  `formbricks__formbricks-6302` (all dev) removed from `split.json` by hand (SPLIT-6 keeps it): the Dev/Eval columns of SBL-2. A fresh split of the 194
-  tasks would differ.
+  208 tasks kept before the 12 gold failures were dropped, with the 11 still dropped, `camunda__camunda-modeler-5121`
+  and `formbricks__formbricks-6302` (all dev) removed from `split.json` by hand (SPLIT-6 keeps it): the Dev/Eval
+  columns of SBL-2. `TanStack__router-4978` was removed with the 12 and put back, so it keeps its dev role. A fresh
+  split of the 195 tasks would differ.
 - **SBL-10** No future history (DSW-5): RepoLaunch images keep commits newer than `base_commit` (branches, tags and the
   `origin` remote's refs; up to 19,483 commits in the dev acceptance). The Dockerfile's `RUN`, in `/testbed`, removes
   every remote, deletes every ref except the branch `HEAD` points to, deletes `FETCH_HEAD`, `ORIG_HEAD`,
