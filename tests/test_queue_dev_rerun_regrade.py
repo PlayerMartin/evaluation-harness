@@ -11,7 +11,7 @@ import queue_dev_rerun_regrade as rr
 import yaml
 from queue_dev_rerun_regrade import Step
 
-from evalharness.benchmarks.swe_bench_live_multilang.adapter import FLAKY_GOLD
+from evalharness.benchmarks.swe_bench_live_multilang.adapter import FLAKY_GOLD, GOLD_FAILS, VERIFIER_TIMEOUT
 from evalharness.dataset import read_split, write_split
 from evalharness.split import Split
 
@@ -294,6 +294,7 @@ def test_real_steps_are_valid() -> None:
     assert (REPO / rr.GLM_LIVE).is_dir() or (REPO / "runs" / rr.GLM_LIVE_NAME).is_dir()
     assert all((REPO / rr.DS_PROMAX / "trials" / t).is_dir() for t in rr.LOST_PATCH)
     live_dev = set(read_split(REPO / "datasets" / rr.LIVE).dev)
-    assert rr.HARDWARE_TASKS <= live_dev
+    # D92: the hardware tasks failed their gold check alone and have left the split since.
+    assert rr.HARDWARE_TASKS <= live_dev | GOLD_FAILS | VERIFIER_TIMEOUT
     # D80: a task the flaky check found flaky has left the split since.
     assert set(rr.FLAKY_ORACLE_TASKS + rr.FLAKY_COMMIT_TASKS) <= live_dev | FLAKY_GOLD

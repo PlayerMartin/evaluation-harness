@@ -18,7 +18,7 @@ NAME = "swe-bench-live-multilang"  # SBL-1
 BASE_URL = "https://huggingface.co/datasets/SWE-bench-Live/MultiLang/resolve"  # SBL-1
 REVISION = "b0c7fbf2a4b5c67823518c9a249cbdc4d61d67f2"  # SBL-1, PREP-2
 SPLITS = ("ts", "js")  # SBL-1, SBL-9
-EXPECTED_TASKS = 195  # SBL-3
+EXPECTED_TASKS = 189  # SBL-3
 # SBL-2: the gold patch changes no JS/TS file.
 NOT_JS_TS = {
     "stdlib-js__stdlib-7672",
@@ -32,7 +32,7 @@ NOT_JS_TS = {
 }
 # SBL-2: docker_image missing on Docker Hub (manifest request 401, 2026-12-11).
 MISSING_IMAGE = {"Automattic__mongoose-16153", "proj4js__proj4js-560", "Mintplex-Labs__anything-llm-5252"}
-# SBL-2: the gold patch scores 0.0 in our verifier (dev acceptance 2026-12-12).
+# SBL-2: the gold patch scores 0.0 in our verifier
 GOLD_FAILS = {
     "TanStack__router-4751",
     "cloudflare__workers-sdk-10032",
@@ -45,11 +45,20 @@ GOLD_FAILS = {
     "hotwired__turbo-1421",
     "open-gsd__gsd-core-2079",
     "open-gsd__gsd-core-2233",
+    "taiga-family__taiga-ui-11501",
+    "stdlib-js__stdlib-5914",
 }
 # SBL-2: an F2P id holds a test duration, so it recurs only by chance.
 DURATION_IDS = {"camunda__camunda-modeler-5121"}
-# SBL-2: the gold patch scored both 0.0 and 1.0 in the repeated gold check (D80).
+# SBL-2: the gold patch scored both 0.0 and 1.0 in the repeated gold check.
 FLAKY_GOLD = {"formbricks__formbricks-6302"}
+# SBL-2: the gold check hits the 3000 s verifier timeout, alone on an idle machine.
+VERIFIER_TIMEOUT = {
+    "TanStack__router-4629",
+    "better-auth__better-auth-4175",
+    "maplibre__maplibre-gl-js-6216",
+    "puppeteer__puppeteer-14826",
+}
 
 INSTANCE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # SBL-4
 BASE_COMMIT = re.compile(r"[0-9a-f]{40}")  # SBL-4
@@ -118,7 +127,7 @@ class Row:
 
     @property
     def kept(self) -> bool:
-        dropped = NOT_JS_TS | MISSING_IMAGE | GOLD_FAILS | DURATION_IDS | FLAKY_GOLD  # SBL-2
+        dropped = NOT_JS_TS | MISSING_IMAGE | GOLD_FAILS | DURATION_IDS | FLAKY_GOLD | VERIFIER_TIMEOUT  # SBL-2
         return self.instance_id not in dropped
 
     @property
