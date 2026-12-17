@@ -41,8 +41,8 @@ FLAKY_ORACLE_TASKS = [
 ]
 FLAKY_COMMIT_TASKS = ["Automattic__mongoose-15534"]
 DS_PROMAX = "runs/dev-baselines/saturated/deepseek-promax-dev-20261212-120909"
-DS_SWE_REBENCH = "runs/dev-baselines/deepseek-swe-rebench-dev-20261212-084221"
-DS_LIVE = "runs/dev-baselines/deepseek-live-dev-20261212-170815"
+DS_SWE_REBENCH = "runs/archive/.old-baselines/deepseek-swe-rebench-dev-20261212-084221"
+DS_LIVE = "runs/archive/.old-baselines/deepseek-live-dev-20261212-170815"
 GLM_LIVE_NAME = "glm-live-dev-20261213-230232"
 GLM_LIVE = f"runs/dev-baselines/{GLM_LIVE_NAME}"
 # Q-V6, D83: its collect failed and it was graded 0.0 without an error, so only a re-run can grade it.
