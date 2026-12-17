@@ -23,7 +23,14 @@ def docker_succeeds(docker: list[str], args: list[str]) -> bool:
     return subprocess.run([*docker, *args], capture_output=True).returncode == 0
 
 
-def remove_containers(docker: list[str], remove_running: bool) -> str:
+def ready(name: str, idle_before: set[str] | None) -> bool:
+    """Whether an idle container, network or image may go now: at once in a one-shot cleanup, else only if it was
+    idle in the previous round too. Harbor's "compose up" creates, then starts a container, creates a network before
+    attaching to it and pulls an image before using it; one round's listing can catch any of them in between."""
+    return idle_before is None or name in idle_before
+
+
+def remove_containers(docker: list[str], remove_running: bool, idle_before: set[str] | None, idle: set[str]) -> str:
     listing = docker_lines(
         docker,
         [
@@ -35,20 +42,28 @@ def remove_containers(docker: list[str], remove_running: bool) -> str:
             '{{.ID}} {{.Label "com.docker.compose.project"}} {{.State}}',
         ],
     )
-    containers = []
+    removed = 0
+    kept = 0
     for line in listing:
         container_id, project, state = line.split()
         if not HARBOR_PROJECT.search(project):
             continue
-        if state == "running" and not remove_running:
+        if remove_running:
+            subprocess.run([*docker, "rm", "--force", container_id], capture_output=True, check=True)
+            removed += 1
             continue
-        containers.append(container_id)
-    if containers:
-        subprocess.run([*docker, "rm", "--force", *containers], capture_output=True, check=True)
-    return f"removed {len(containers)} containers"
+        if state == "running":
+            continue
+        idle.add(container_id)
+        # Without --force, docker refuses a container that started since the listing, instead of killing it.
+        if ready(container_id, idle_before) and docker_succeeds(docker, ["rm", container_id]):
+            removed += 1
+        else:
+            kept += 1
+    return f"removed {removed} containers, kept {kept} idle for the next round"
 
 
-def remove_networks(docker: list[str]) -> str:
+def remove_networks(docker: list[str], idle_before: set[str] | None, idle: set[str]) -> str:
     listing = docker_lines(
         docker,
         [
@@ -66,12 +81,13 @@ def remove_networks(docker: list[str]) -> str:
         name, project = line.split()
         if not HARBOR_PROJECT.search(project):
             continue
+        idle.add(name)
         # A network that a running attempt still uses cannot be removed; that is expected during a run.
-        if docker_succeeds(docker, ["network", "rm", name]):
+        if ready(name, idle_before) and docker_succeeds(docker, ["network", "rm", name]):
             removed += 1
         else:
             in_use += 1
-    return f"removed {removed} networks, kept {in_use} in use"
+    return f"removed {removed} networks, kept {in_use} in use or new"
 
 
 def task_image_patterns(path: Path) -> list[str]:
@@ -80,7 +96,7 @@ def task_image_patterns(path: Path) -> list[str]:
     return [line for line in lines if line and not line.startswith("#")]
 
 
-def remove_task_images(docker: list[str], patterns: list[str]) -> str:
+def remove_task_images(docker: list[str], patterns: list[str], idle_before: set[str] | None, idle: set[str]) -> str:
     removed = 0
     in_use = 0
     for pattern in patterns:
@@ -92,26 +108,36 @@ def remove_task_images(docker: list[str], patterns: list[str]) -> str:
             # Images pulled by digest only (e.g. ProMax, SWE-rebench) have no tag, and Docker may list no digest
             # for them, so they go by ID.
             image = f"{repository}:{tag}" if tag != "<none>" else image_id
+            idle.add(image)
             # Without --force, docker refuses to remove an image any container, running or stopped, still uses.
-            if docker_succeeds(docker, ["rmi", image]):
+            if ready(image, idle_before) and docker_succeeds(docker, ["rmi", image]):
                 removed += 1
             else:
                 in_use += 1
-    return f"removed {removed} task images, kept {in_use} in use"
+    return f"removed {removed} task images, kept {in_use} in use or new"
 
 
-def cleanup(docker: list[str], remove_running: bool, remove_images: bool) -> list[str]:
-    """One summary line per removal step."""
-    lines = [remove_containers(docker, remove_running), remove_networks(docker)]
+def cleanup(
+    docker: list[str], remove_running: bool, remove_images: bool, idle_before: set[str] | None
+) -> tuple[list[str], set[str]]:
+    """One summary line per removal step, and what was idle this round (pass it as idle_before to the next round).
+
+    idle_before None removes everything idle at once: for a one-shot cleanup between runs."""
+    idle: set[str] = set()
+    lines = [
+        remove_containers(docker, remove_running, idle_before, idle),
+        remove_networks(docker, idle_before, idle),
+    ]
     if remove_images:
-        lines.append(remove_task_images(docker, task_image_patterns(TASK_IMAGES_FILE)))
-    return lines
+        lines.append(remove_task_images(docker, task_image_patterns(TASK_IMAGES_FILE), idle_before, idle))
+    return lines, idle
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Remove stopped Harbor containers and every Harbor network nothing uses; safe during a run. "
-        "During a run, repeat it beside the run with scripts/cleanup_docker_loop.py."
+        description="Remove stopped Harbor containers and every Harbor network nothing uses, at once, "
+        "for between runs. During a run, use scripts/cleanup_docker_loop.py, "
+        "which removes only what stayed idle for a whole round."
     )
     parser.add_argument(
         "--running",
@@ -121,10 +147,11 @@ def main() -> None:
     parser.add_argument(
         "--images",
         action="store_true",
-        help="also remove every task image listed in task_images.txt that no container uses; safe during a run",
+        help="also remove every task image listed in task_images.txt that no container uses",
     )
     args = parser.parse_args()
-    for line in cleanup(DOCKER, remove_running=args.running, remove_images=args.images):
+    lines, _ = cleanup(DOCKER, remove_running=args.running, remove_images=args.images, idle_before=None)
+    for line in lines:
         print(line)
 
 
