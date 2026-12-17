@@ -41,3 +41,30 @@
 - Default thinking level without `defaultThinkingLevel` in settings: `medium` (docs/settings.md, 2026-12-09). With
   deepseek-v4.1-flash on cerit that default fails (HTTP 400, facts/cerit.md).
 - Never give a host-run Pi bash/read tools near benchmark data: DeepSeek searched the host for gold patches.
+
+## Extension hooks (source read 2026-12-17: 1.5.2 from `evalharness-pi:1.5.2`, `dist/core/extensions/types.d.ts`, `docs/`)
+
+Every hook the harness-feature designs use exists in 1.5.2; none tried in a trial yet. The host's global
+`pi` is 0.87.1, not ours: read 1.5.2 from the image.
+
+| Hook | 1.5.2 | Shape | Used by |
+|---|---|---|---|
+| `pi.on("tool_call")` | ✓ | returns `{block?, reason?, terminate?}`; to rewrite args, mutate `event.input` in place | P3 bash guard |
+| `pi.on("tool_result")` | ✓ | returns `{content?, details?, structuredContent?, isError?, usage?}`; replacing `content` without `structuredContent` drops it. Typed events per built-in (`isBashToolResult`, …) | C1, A1, L1 |
+| `pi.on("turn_end")` | ✓ | returns `{entries?, continue?}` (boundary result) | turn limit, A1 bash edits |
+| `pi.on("agent_before_settle")` | ✓ | same `{entries?, continue?}`: may append entries and request one more run; skipped on abort. `agent_end` is not final (retries, queued messages follow) | V2, S2, H1 |
+| `pi.on("session_start")`, `before_agent_start` | ✓ | `before_agent_start` may return `{message?, systemPrompt?}` | L1/L2 server start, prompt guidance |
+| `pi.registerTool(def)` | ✓ | same name as a built-in (`read`, `bash`, `edit`, `write`, `grep`, `find`, `ls`) replaces it silently (docs "Overriding Built-in Tools"); `defaultActive: false` registers inactive | P1, T2, T3, L2, X1, P3 `submit_plan` |
+| `pi.setActiveTools` / `getActiveTools` | ✓ | on `pi`, not `ctx`; the active set is what the model is told about | P3 |
+| `ctx.modelRegistry.complete(model, {messages}, opts)` | ✓ | returns the `AssistantMessage` (with `usage`); example `custom-compaction.ts` | X1, V2, S2 |
+| `pi.exec(cmd, args, opts)` | ✓ | runs a process | A1, T3 |
+| `pi.appendEntry(customType, data)` | ✓ | writes a custom entry into the session | second-model token logging |
+| `pi.sendMessage` / `sendUserMessage` | ✓ | inject a message | P3 "plan accepted" |
+
+- Built-in `grep`, `find`, `ls` exist but are off; default tools `read`, `bash`, `edit`, `write`. Enable via settings
+  `defaultTools: ["+grep", "+find", "+ls"]` or `--tools +grep,+find,+ls` (T1).
+- `ModelRegistry` has no session access, so a `complete()` call's tokens are not in `pi-session.jsonl` unless the
+  extension writes them (`appendEntry`) (inferred from the types, unverified).
+- Agentic second sessions with tools (H1 test writer): no API; example `subagent/` spawns a child `pi` process.
+- Examples shipped in 1.5.2: `todo.ts`, `plan-mode/`, `subagent/`, `custom-compaction.ts`, `tool-override.ts`,
+  `truncated-tool.ts`.
