@@ -16,10 +16,14 @@ exactly the Pi agent dir built for the run.
 - **AGENT-3** A new run builds `<run-dir>/pi-agent/` (what `PI_CODING_AGENT_DIR` points to), containing only:
   - `models.json`: one provider with id `endpoint`, built from the setup's `endpoint` (API key as an env variable
     reference), and a model from `model` (`id`, context window, `max_tokens`, reasoning on);
-  - `settings.json`: provider `endpoint` and the model as default, `thinking` as default thinking level;
+  - `settings.json`: provider `endpoint` and the model as default, `thinking` as default thinking level, and a
+    retry budget of 10 retries, 2 s base delay, 60 s maximum delay (`retry.maxRetries`, `baseDelayMs`,
+    `maxAgentDelayMs`): backoff 2, 4, 8, 16, 32 s then 60 s, about 6 min in all. Pi's default (3 retries, 14 s) gives
+    up during the 429 bursts of a shared endpoint, which allows fewer parallel requests than the run's concurrency
+    needs whenever others use the key;
   - a copy of each extension in `agent.extensions`, at `extensions/<basename>`.
 
-  Every other Pi setting (compaction, retries, tools) is Pi's default.
+  Every other Pi setting (compaction, provider-level retries, tools) is Pi's default.
 - **AGENT-4** The agent dir works on the host as is: `PI_CODING_AGENT_DIR=<run-dir>/pi-agent pi` starts the same
   harness.
 - **AGENT-5** Each attempt gets its own writable copy of the agent dir (Pi writes state files into it).
@@ -66,4 +70,6 @@ exactly the Pi agent dir built for the run.
 - **Done before the limit** (AGENT-10): the model replies without a tool call in turn 99 → the run ends after 99 turns;
   the notice is in the session but no request 100 is made.
 - **Rate limited** (AGENT-10): a reply fails with 429 and Pi's retry succeeds → the agent still gets 100 turns.
+- **Long rate limit** (AGENT-3): the endpoint answers 5 requests in a row with 429 → Pi waits 2, 4, 8, 16, 32 s and
+  the 6th request succeeds; with Pi's default it gives up after the 4th.
 - **No network** (AGENT-13): agent phase without network → connecting to any host but the endpoint fails.

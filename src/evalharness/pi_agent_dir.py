@@ -11,6 +11,8 @@ PROVIDER = "endpoint"  # AGENT-3
 # SETUP-8: the setup's level is sent as `reasoning_effort` verbatim. Unmapped, Pi sends xhigh and max as "high" and
 # off as no field (the model then thinks at its default); minimal and medium are not offered.
 THINKING_LEVEL_MAP = {"off": "none", "minimal": None, "medium": None, "xhigh": "xhigh", "max": "max"}
+# AGENT-3: Pi's default (3 retries, 14 s) gives up during a shared endpoint's 429 bursts; this waits about 6 min.
+RETRY = {"maxRetries": 10, "baseDelayMs": 2000, "maxAgentDelayMs": 60000}
 
 
 def extension_name(path: Path) -> str:
@@ -78,7 +80,12 @@ def models_json(setup: Setup) -> dict[str, object]:
 
 
 def settings_json(setup: Setup) -> dict[str, object]:
-    return {"defaultProvider": PROVIDER, "defaultModel": setup.model.id, "defaultThinkingLevel": setup.model.thinking}
+    return {
+        "defaultProvider": PROVIDER,
+        "defaultModel": setup.model.id,
+        "defaultThinkingLevel": setup.model.thinking,
+        "retry": RETRY,
+    }
 
 
 def build_agent_dir(setup: Setup, dest: Path) -> None:

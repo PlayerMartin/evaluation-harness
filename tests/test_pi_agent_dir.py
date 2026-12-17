@@ -93,7 +93,7 @@ def test_broken_symlink(tmp_path: Path) -> None:
 
 
 def test_models_and_settings(tmp_path: Path) -> None:
-    """AGENT-3, SETUP-7, SETUP-8: provider `endpoint`, key as an env reference, reasoning on, no thinking budget."""
+    """AGENT-3, SETUP-7, SETUP-8: provider `endpoint`, key as an env reference, reasoning on, no thinking budget, retry budget."""
     dest = tmp_path / "pi-agent"
     build_agent_dir(make_setup([]), dest)
     models = json.loads((dest / "models.json").read_text(encoding="utf-8"))
@@ -122,7 +122,12 @@ def test_models_and_settings(tmp_path: Path) -> None:
         }
     }
     settings = json.loads((dest / "settings.json").read_text(encoding="utf-8"))
-    assert settings == {"defaultProvider": "endpoint", "defaultModel": "glm-5.3-flash", "defaultThinkingLevel": "high"}
+    assert settings == {
+        "defaultProvider": "endpoint",
+        "defaultModel": "glm-5.3-flash",
+        "defaultThinkingLevel": "high",
+        "retry": {"maxRetries": 10, "baseDelayMs": 2000, "maxAgentDelayMs": 60000},
+    }
     assert list((dest / "extensions").iterdir()) == []
 
 
