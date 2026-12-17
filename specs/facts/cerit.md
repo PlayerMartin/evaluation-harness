@@ -27,6 +27,9 @@
   deepseek-v4.1-flash: `https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017`, `fp8`, `extra_body`
   `{max_tokens: 64000, max_completion_tokens: 64000}`. Whether `extra_body` overrides a client's larger value is
   unverified. `deepseek-v4.1-flash-thinking` is the same backend with `chat_template_kwargs: {thinking: true}`.
+- 2026-12-17: deepseek-v4.1-flash `model_source` is now `.../DeepSeek-V4.1-Flash-1214` (same name, same `fp8`,
+  same `extra_body`); the docs still list 1017. `supported_openai_params` lacks `reasoning_effort` (glm-5.3-flash
+  lists it), but replies still think, ~1.3–1.6× more per reply at `max` than with 1017, in fewer turns.
 - Context window of glm-5.3-flash and deepseek-v4.1-flash: 1,048,576 tokens (2026-12-05). The server rejects a
   longer prompt with HTTP 400 `This model's maximum context length is 1048576 tokens`; `/v1/models` and
   `/v1/model/info` report `max_input_tokens` and `max_output_tokens` 1048576. The docs' model table
