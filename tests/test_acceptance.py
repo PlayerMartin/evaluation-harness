@@ -8,7 +8,14 @@ import pytest
 
 from evalharness.acceptance.accept import accept
 from evalharness.acceptance.facts import read_task, task_benchmark
-from evalharness.acceptance.gates import Probe, definition_reasons, duplicates, image_reasons, time_dependent_reasons
+from evalharness.acceptance.gates import (
+    Probe,
+    definition_reasons,
+    duplicates,
+    image_reasons,
+    is_test_path,
+    time_dependent_reasons,
+)
 from evalharness.acceptance.task import AcceptanceTask
 from evalharness.cli import main
 from evalharness.dataset import read_excluded, write_excluded
@@ -373,3 +380,11 @@ def test_cli_needs_one_target(project: Path, capsys: pytest.CaptureFixture[str])
     """ACC-27: neither a benchmark nor --resume -> exit 1 with a message."""
     assert main(["accept"]) == 1
     assert "either a benchmark or --resume" in capsys.readouterr().err
+
+
+def test_test_paths() -> None:
+    """ACC-13: test folders, test file names and test runner configs are test paths; other files are not."""
+    tests = ["lib/__tests/a.js", "src/a.test.ts", "test.sh", "ts/test.tsconfig.json", "vitest.new.config.ts"]
+    tests += ["packages/x/jest.config.js", "karma.conf.js", ".mocharc.yml", "a/__snapshots__/b.snap"]
+    assert all(is_test_path(p) for p in tests)
+    assert not any(is_test_path(p) for p in ["vite.config.ts", "scripts/build-tests.mjs", "src/testing.ts"])

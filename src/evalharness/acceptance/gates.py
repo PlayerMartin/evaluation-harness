@@ -39,6 +39,7 @@ VERSION_LINE = re.compile(r'^\s*"[^"]+"\s*:\s*"[\d^~]')
 # ACC-13, ACC-21: test paths.
 TEST_SEGMENTS = {
     "__tests__",
+    "__tests",
     "__snapshots__",
     "__mocks__",
     "__fixtures__",
@@ -52,7 +53,11 @@ TEST_SEGMENTS = {
     "testdata",
     "test-data",
 }
-TEST_NAME = re.compile(r"(?:[.\-_]test|\.spec)\.(?:js|jsx|ts|tsx|mjs|cjs|mts|cts)$|\.test-d\.ts$|\.snap$|^test\.\w+$")
+TEST_NAME = re.compile(
+    r"(?:[.\-_]test|\.spec)\.(?:js|jsx|ts|tsx|mjs|cjs|mts|cts)$|\.test-d\.ts$|\.snap$|^test\."
+    # Test runner configs: they choose which tests run and how, not the code under test.
+    r"|^(?:vitest|jest|playwright)(?:\.[\w-]+)?\.config\.\w+$|^karma\.conf\.\w+$|^\.mocharc"
+)
 PROBE_PREFIX = "acceptance-"
 
 

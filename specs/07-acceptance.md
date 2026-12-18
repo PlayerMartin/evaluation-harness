@@ -93,11 +93,13 @@ Which tasks of a prepared dataset are fit for research use. `evalharness accept`
 ### Task definition
 
 Every gate here only reads task files and only flags: `review`. "Added lines" of a patch are its `+` lines without
-the `+++` header, "removed lines" its `-` lines without `---`. A test path is one with a segment `__tests__`,
+the `+++` header, "removed lines" its `-` lines without `---`. A test path is one with a segment `__tests__`, `__tests`,
 `__snapshots__`, `__mocks__`, `__fixtures__`, `test`, `tests`, `spec`, `specs`, `e2e`, `fixture`, `fixtures`,
 `testdata` or `test-data`, or a name ending in `.test.<ext>`, `.spec.<ext>`, `-test.<ext>`, `_test.<ext>`
 (`<ext>` one of `js`, `jsx`, `ts`, `tsx`, `mjs`, `cjs`, `mts`, `cts`), `.test-d.ts` or `.snap`, or a name
-`test.<ext>` with any extension (e.g. DeepSWE's `test.sh` runner).
+starting with `test.` (e.g. DeepSWE's `test.sh` runner, `test.tsconfig.json`), or a test runner's config:
+`vitest.config.<ext>`, `vitest.<name>.config.<ext>` (likewise `jest`, `playwright`), `karma.conf.<ext>` or
+`.mocharc*`.
 
 - **ACC-10** Hidden interface: the agent can only guess a name the hidden tests need. Flagged:
   - a name the gold patch's added lines export (`export [default] [async] function|function*|const|let|var|class|
