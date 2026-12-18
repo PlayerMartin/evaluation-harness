@@ -6,6 +6,7 @@ from pathlib import Path
 
 from evalharness import EvalHarnessError
 from evalharness.benchmarks.deepswe import adapter as deepswe
+from evalharness.benchmarks.dev_sanity import adapter as dev_sanity
 from evalharness.benchmarks.swe_bench_live_multilang import adapter as swe_bench_live_multilang
 from evalharness.benchmarks.swe_bench_pro_v2 import adapter as swe_bench_pro_v2
 from evalharness.benchmarks.swe_bench_promax import adapter as swe_bench_promax
@@ -34,6 +35,7 @@ def prepare(
         swe_rebench_07_2026.NAME,
         swe_gen_js.NAME,
         swe_bench_promax.NAME,
+        dev_sanity.NAME,
     )
     if benchmark not in known:  # PREP-1
         raise EvalHarnessError(f"Unknown benchmark {benchmark!r}; known: {', '.join(known)}")
@@ -60,6 +62,9 @@ def prepare(
                 upstream_tasks = swe_gen_js.fetch(Path(upstream_dir) / "repo", gen_js_url, gen_js_commit)
                 tasks = swe_gen_js.build(upstream_tasks, staging / "tasks")
                 expected_tasks, dev_fraction = swe_gen_js.EXPECTED_TASKS, DEV_FRACTION  # SGJ-9
+            elif benchmark == dev_sanity.NAME:
+                tasks = dev_sanity.build(datasets_root, staging / "tasks")
+                expected_tasks, dev_fraction = dev_sanity.EXPECTED_TASKS, dev_sanity.DEV_FRACTION  # DSN-6
             elif benchmark == swe_bench_promax.NAME:
                 files = swe_bench_promax.fetch(Path(upstream_dir), promax_base_url)
                 tasks = swe_bench_promax.build(files, staging / "tasks")

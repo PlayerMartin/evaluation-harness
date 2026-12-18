@@ -20,6 +20,7 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [benchmarks/swe-rebench-07-2026.md](benchmarks/swe-rebench-07-2026.md) | SWE-rebench 07-2026 TypeScript adapter | `SRB` |
 | [benchmarks/swe-gen-js.md](benchmarks/swe-gen-js.md) | SWE-gen-JS TS/JS adapter | `SGJ` |
 | [benchmarks/swe-bench-promax.md](benchmarks/swe-bench-promax.md) | SWE-Bench ProMax v1 TypeScript adapter | `PMX` |
+| [benchmarks/dev-sanity.md](benchmarks/dev-sanity.md) | Fixed dev subset of DeepSWE, SWE-rebench and Live | `DSN` |
 | [open-questions.md](open-questions.md) | Undecided points | `Q` |
 | [facts/](facts/) | Verified behaviour of Harbor, Pi and the cerit endpoint | — |
 
