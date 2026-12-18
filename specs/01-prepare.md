@@ -20,6 +20,7 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
     tasks/<task-id>/    Harbor task dirs
     index.jsonl         one {"id", "stratum"} per task, sorted by id
     split.json          02-split.md
+    excluded.json       PREP-17
   ```
 
 - **PREP-8** Every task dir MUST be a valid Harbor task as written, needing no change at run time.
@@ -28,7 +29,8 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
   SPLIT-7) run before anything is written, so a failed `prepare` leaves the old dataset untouched.
 - **PREP-11** `prepare` creates `split.json` only if it doesn't exist (SPLIT-6).
 - **PREP-12** `prepare` MUST NOT pull or build task images.
-- **PREP-13** `index.jsonl` and `split.json` are versioned with the project; `tasks/` is not (regenerable, PREP-9).
+- **PREP-13** `index.jsonl`, `split.json` and `excluded.json` are versioned with the project; `tasks/` is not
+  (regenerable, PREP-9).
 - **PREP-14** `prepare` then builds the pinned Pi (AGENT-2), unless that version is already built.
 - **PREP-15** The dataset is byte-identical on Linux and Windows: task files keep upstream's line endings (LF),
   whatever the host's git `core.autocrlf`, and files `prepare` writes use LF. Task files run in Linux containers,
@@ -41,6 +43,15 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
   - Why in the container and not only in an image check: Harbor may run another image than the one built from
     the task's Dockerfile (facts/harbor.md).
   - Any further check every benchmark needs goes into the same shared start checks.
+- **PREP-17** Exclusions: `datasets/<benchmark>/excluded.json` lists every task the adapter builds but the dataset
+  leaves out, each with its reason, keys sorted: `{"<task-id>": "<reason>"}`. Adapters filter only by rule (e.g.
+  language); single tasks are dropped here: out of scope (e.g. a mislabelled language) or dropped by acceptance
+  (ACC-3). An acceptance run adds its automatic drops itself (ACC-15); every other entry is added by hand.
+  `prepare` never writes it.
+  - `prepare` leaves excluded tasks out of `tasks/` and `index.jsonl`. PREP-5's expected count is that of the
+    dataset after the exclusions, so a new exclusion also lowers the adapter's expected count.
+  - An excluded id the adapter doesn't produce fails `prepare`, naming it (a stale exclusion).
+  - No file: nothing is excluded.
 
 ## Scenarios
 
@@ -53,4 +64,10 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
 - **Wrong count** (PREP-5): filter keeps a different number → `prepare` fails reporting expected and actual.
 - **History checked at start** (PREP-16): every adapter's prepared task → its healthcheck runs the shared start
   checks against its base, before it records anything newer than the base.
+- **Excluded** (PREP-17): the adapter builds the expected count plus 2 tasks, `excluded.json` names those 2 →
+  `prepare` → neither is in `tasks/` or `index.jsonl`; the index has the expected count.
+- **Exclusion not counted** (PREP-5, PREP-17): `excluded.json` names a task but the expected count still includes it
+  → `prepare` fails reporting expected, kept and excluded counts.
+- **Stale exclusion** (PREP-17): `excluded.json` names an id the adapter doesn't produce → `prepare` fails naming
+  it; no dataset written.
 - **Windows checkout** (PREP-15): host git with `core.autocrlf=true` → no task file contains CRLF.

@@ -19,17 +19,9 @@ BASE = "0123456789abcdef0123456789abcdef01234567"
 PARSER = (
     "def parser(log: str) -> dict[str, str]:\n    return dict(line.split(' ', 1)[::-1] for line in log.splitlines())\n"
 )
-# SBL-2: kept counts per split; the excluded rows all go into the JS file.
+# SBL-2: counts per split, every row kept (exclusions are PREP-17's).
 TS_IDS = [f"org__ts-repo-{i}" for i in range(98)]
 JS_IDS = [f"org__js-repo-{i}" for i in range(91)]
-EXCLUDED_IDS = sorted(
-    adapter.NOT_JS_TS
-    | adapter.MISSING_IMAGE
-    | adapter.GOLD_FAILS
-    | adapter.DURATION_IDS
-    | adapter.FLAKY_GOLD
-    | adapter.VERIFIER_TIMEOUT
-)
 
 
 def record(instance_id: str, **changes: object) -> dict[str, object]:
@@ -63,7 +55,7 @@ def hf(tmp_path: Path) -> Path:
     """The pinned Hugging Face revision in miniature: the two parquet files under <base>/<revision>/data/."""
     hf = tmp_path / "hf"
     write_parquet(hf, "ts", [record(i) for i in TS_IDS])
-    write_parquet(hf, "js", [record(i) for i in JS_IDS + EXCLUDED_IDS])
+    write_parquet(hf, "js", [record(i) for i in JS_IDS])
     return hf
 
 
@@ -76,7 +68,7 @@ def tree_bytes(root: Path) -> dict[str, bytes]:
 
 
 def test_fresh(hf: Path, tmp_path: Path) -> None:
-    """PREP-5, PREP-7, PREP-15, SBL-1..5, SBL-9: both pinned files read; 189 tasks kept, the 30 excluded rows absent;
+    """PREP-5, PREP-7, PREP-15, SBL-1..5, SBL-9: both pinned files read; 189 tasks kept;
     a fresh split by split name; one task dir per row with the files of SBL-5; LF only."""
     datasets = tmp_path / "datasets"
     summary = run_prepare(hf, datasets)
@@ -197,19 +189,18 @@ def test_patches_byte_exact(hf: Path, tmp_path: Path) -> None:
     ],
 )
 def test_bad_row(hf: Path, tmp_path: Path, changes: dict[str, object], message: str) -> None:
-    """PREP-6, PREP-10, SBL-4: a row of unexpected shape fails prepare, naming the row; no dataset written. Excluded
-    rows are checked too."""
-    odd = EXCLUDED_IDS[0]
-    write_parquet(hf, "js", [record(i) for i in JS_IDS] + [record(i, **changes) for i in EXCLUDED_IDS])
+    """PREP-6, PREP-10, SBL-4: a row of unexpected shape fails prepare, naming the row; no dataset written."""
+    odd = JS_IDS[-1]
+    write_parquet(hf, "js", [record(i) for i in JS_IDS[:-1]] + [record(odd, **changes)])
     datasets = tmp_path / "datasets"
-    with pytest.raises(EvalHarnessError, match=f"js row {len(JS_IDS)} \\({odd}\\): {message}"):
+    with pytest.raises(EvalHarnessError, match=f"js row {len(JS_IDS) - 1} \\({odd}\\): {message}"):
         run_prepare(hf, datasets)
     assert list(datasets.iterdir()) == []
 
 
 def test_duplicate_id(hf: Path, tmp_path: Path) -> None:
     """PREP-6, SBL-4: an instance_id in both files fails prepare."""
-    write_parquet(hf, "js", [record(i) for i in JS_IDS + EXCLUDED_IDS + [TS_IDS[0]]])
+    write_parquet(hf, "js", [record(i) for i in JS_IDS + [TS_IDS[0]]])
     with pytest.raises(EvalHarnessError, match=f"instance_id {TS_IDS[0]} occurs twice"):
         run_prepare(hf, tmp_path / "datasets")
 
@@ -217,7 +208,7 @@ def test_duplicate_id(hf: Path, tmp_path: Path) -> None:
 def test_wrong_count(hf: Path, tmp_path: Path) -> None:
     """PREP-5, SBL-3: the filter keeps a different number -> fails reporting expected and actual."""
     write_parquet(hf, "ts", [record(i) for i in TS_IDS + ["org__extra-1"]])
-    with pytest.raises(EvalHarnessError, match="expected 189 tasks, the adapter kept 190"):
+    with pytest.raises(EvalHarnessError, match=r"expected 189 tasks, kept 190 \(0 excluded\)"):
         run_prepare(hf, tmp_path / "datasets")
 
 

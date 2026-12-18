@@ -1,7 +1,7 @@
 # Adapter: dev-sanity
 
 A fixed subset of the dev tasks of three prepared datasets, run as one dataset to pre-screen harness features
-(notes D28, D99). Unlike the other adapters it has no upstream: it copies task dirs from the local datasets.
+Unlike the other adapters it has no upstream: it copies task dirs from the local datasets.
 
 ## Requirements
 

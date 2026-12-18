@@ -14,6 +14,7 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [04-pi-agent.md](04-pi-agent.md) | Pi inside a Harbor trial | `AGENT` |
 | [05-execution.md](05-execution.md) | Outcomes, resume, interruption | `EXEC` |
 | [06-results.md](06-results.md) | Trial records and summary | `RES` |
+| [07-acceptance.md](07-acceptance.md) | Which tasks of a dataset are fit for research use | `ACC` |
 | [benchmarks/deepswe.md](benchmarks/deepswe.md) | DeepSWE 1.1 TS/JS adapter (held-out) | `DSW` |
 | [benchmarks/swe-bench-live-multilang.md](benchmarks/swe-bench-live-multilang.md) | SWE-bench-Live MultiLang TS/JS adapter | `SBL` |
 | [benchmarks/swe-rebench-07-2026.md](benchmarks/swe-rebench-07-2026.md) | SWE-rebench 07-2026 TypeScript adapter | `SRB` |
@@ -35,6 +36,8 @@ evalharness prepare <benchmark>     build datasets/<benchmark>/ and the pinned P
 evalharness run <setup.yaml>        new run in runs/<name>-<YYYYMMDD-HHMMSS>/
 evalharness run <run-dir>           resume that run
 evalharness regrade <run-dir>       regrade its trials without outcome.json (--concurrency N)
+evalharness accept <benchmark>      acceptance run in runs/acceptance-<benchmark>-<YYYYMMDD-HHMMSS>/ (--concurrency N)
+evalharness accept --resume <dir>   resume that acceptance run
 ```
 
 Commands run from the project folder; `datasets/`, `runs/`, `.cache/` and `.env` are relative to it.

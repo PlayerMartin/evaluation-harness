@@ -60,7 +60,7 @@ mcp_servers = []
 [solution.env]
 """
 
-# DSW-2: kept languages with the kept counts; the mislabelled and dropped tasks and other languages are filtered out.
+# DSW-2: kept languages with the kept counts; other languages are filtered out (exclusions are PREP-17's).
 TS_IDS = [f"ts-task-{i:02d}" for i in range(32)]
 JS_IDS = [f"js-task-{i:02d}" for i in range(5)]
 OTHER_IDS = {"go-task-00": "go", "go-task-01": "go", "py-task-00": "python"}
@@ -81,7 +81,7 @@ def write_task(dataset: Path, task_id: str, language: str, toml: str = UPSTREAM_
 def registry(tmp_path: Path) -> Path:
     """The fixture dir of the fake Harbor download: what `datacurve/deep-swe-1-1` contains, in miniature."""
     dataset = tmp_path / "registry" / "deep-swe-1-1"
-    for task_id in TS_IDS + sorted(adapter.MISLABELLED) + sorted(adapter.DROPPED):
+    for task_id in TS_IDS:
         write_task(dataset, task_id, "typescript")
     for task_id in JS_IDS:
         write_task(dataset, task_id, "javascript")
@@ -101,7 +101,7 @@ def tree_bytes(root: Path) -> dict[str, bytes]:
 
 def test_fresh(registry: Path, tmp_path: Path) -> None:
     """PREP-5, PREP-7, PREP-15, DSW-1..4, DSW-9, SPLIT-9: the pinned dataset is downloaded; 37 TS/JS tasks kept,
-    mislabelled, dropped and other languages filtered out; split 12 dev / 25 eval by language; LF only."""
+    other languages filtered out; split 12 dev / 25 eval by language; LF only."""
     datasets = tmp_path / "datasets"
     summary = run_prepare(registry, datasets)
     assert summary.startswith("prepared deepswe: 37 tasks (12 dev, 25 eval)")
@@ -221,7 +221,7 @@ def test_no_language(registry: Path, tmp_path: Path) -> None:
 def test_wrong_count(registry: Path, tmp_path: Path) -> None:
     """PREP-5, DSW-3: the filter keeps a different number -> fails reporting expected and actual."""
     write_task(registry / "deep-swe-1-1", "ts-task-extra", "typescript")
-    with pytest.raises(EvalHarnessError, match="expected 37 tasks, the adapter kept 38"):
+    with pytest.raises(EvalHarnessError, match=r"expected 37 tasks, kept 38 \(0 excluded\)"):
         run_prepare(registry, tmp_path / "datasets")
 
 

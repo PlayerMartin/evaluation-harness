@@ -42,10 +42,10 @@ adapter hardens both.
   `[environment.healthcheck]`, `environment/Dockerfile` present, `tests/` holding exactly `config.json`,
   `swan_log_parsers.py` and `test.sh`, and a `base_commit` of 40 lowercase hex digits in `tests/config.json`.
 - **SRB-8** Network: upstream's agent inherits the environment's `public`; the adapter sets `[agent] network_mode =
-  "no-network"` (with AGENT-13 the agent reaches only the model endpoint; the fix is a public merged PR, D32). The
+  "no-network"` (with AGENT-13 the agent reaches only the model endpoint; the fix is a public merged PR). The
   verifier stays `public` as upstream's: its container copies the task's `[environment]`. The agent timeout is 5400 s
-  as DeepSWE (DSW-8; upstream's 3000 s would end trials by wall-clock time, while the turn limit is the real budget,
-  D33, D57). Beyond SRB-5–8 nothing changes: instruction (issue plus an `## Interface` section), image, the verifier
+  as DeepSWE (DSW-8; upstream's 3000 s would end trials by wall-clock time, while the turn limit is the real budget).
+  Beyond SRB-5–8 nothing changes: instruction (issue plus an `## Interface` section), image, the verifier
   timeout (3000 s), resources (1 CPU, 4096 MB memory, 10240 MB storage), the verifier's `env`.
 - **SRB-9** Stratum = language (`typescript`, a single stratum). With SPLIT-4 defaults the split is the Dev/Eval
   columns of SRB-2.
@@ -62,9 +62,11 @@ adapter hardens both.
 
 ## Acceptance (before research use)
 
-- **Valid** (PREP-8): Harbor's task linter reports no problems on any task.
-- **Gold passes** (SRB-5, 6): Harbor's oracle agent → reward 1.0 on all 24.
-- **No-op fails** (SRB-6): an agent that changes nothing → reward 0.0 on a sample.
-- **Commits kept** (SRB-5): agent commits the gold patch, then edits nothing → reward 1.0.
-- **Base is HEAD** (SRB-5): in every image, the workdir is a git repo and `git rev-parse HEAD` equals `base_commit`.
-- **No future history** (SRB-5): in every image, no commit newer than the base is reachable.
+Shared gates in [07-acceptance.md](../07-acceptance.md) (ACC); the facts they read here:
+
+- **SRB-10** Facts for acceptance (ACC-26), from the task dir:
+  - Repo dir: the image's workdir (SRB-5); image: the `FROM` of `environment/Dockerfile`.
+  - Repo, base commit, F2P, P2P, gold patch and test patch: `tests/config.json` `repo`, `base_commit`,
+    `FAIL_TO_PASS`, `PASS_TO_PASS`, `patch`, `test_patch`.
+  - Per-test results: upstream's `verifier/report.json`, whose `fail_to_pass` and `pass_to_pass` mark each graded
+    test `PASSED` or `NOT_FOUND` (failed or missing).

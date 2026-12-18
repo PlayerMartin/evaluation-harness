@@ -1,0 +1,5 @@
+{
+  "httpx-deterministic-cookie-store": "Out of scope: labelled typescript upstream, the gold patch changes only Python files",
+  "koota-composite-trait-aspects": "Verified issue in the task (manual review)",
+  "prometheus-transactional-reload-status": "Out of scope: labelled typescript upstream, the gold patch changes only Go files"
+}

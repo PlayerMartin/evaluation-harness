@@ -29,48 +29,7 @@ NAME = "swe-bench-live-multilang"  # SBL-1
 BASE_URL = "https://huggingface.co/datasets/SWE-bench-Live/MultiLang/resolve"  # SBL-1
 REVISION = "b0c7fbf2a4b5c67823518c9a249cbdc4d61d67f2"  # SBL-1, PREP-2
 SPLITS = ("ts", "js")  # SBL-1, SBL-9
-EXPECTED_TASKS = 189  # SBL-3
-# SBL-2: the gold patch changes no JS/TS file.
-NOT_JS_TS = {
-    "stdlib-js__stdlib-7672",
-    "MultiQC__MultiQC-3242",
-    "asciidwango__js-primer-1834",
-    "asciidwango__js-primer-1837",
-    "simple-icons__simple-icons-13659",
-    "reactjs__react-rails-1418",
-    "notionnext-org__NotionNext-4316",
-    "notionnext-org__NotionNext-4338",
-}
-# SBL-2: docker_image missing on Docker Hub (manifest request 401, 2026-12-11).
-MISSING_IMAGE = {"Automattic__mongoose-16153", "proj4js__proj4js-560", "Mintplex-Labs__anything-llm-5252"}
-# SBL-2: the gold patch scores 0.0 in our verifier
-GOLD_FAILS = {
-    "TanStack__router-4751",
-    "cloudflare__workers-sdk-10032",
-    "cloudflare__workers-sdk-10209",
-    "excalidraw__excalidraw-9760",
-    "recharts__recharts-6124",
-    "remotion-dev__remotion-5529",
-    "vercel__ai-7326",
-    "facebook__stylex-1209",
-    "hotwired__turbo-1421",
-    "open-gsd__gsd-core-2079",
-    "open-gsd__gsd-core-2233",
-    "taiga-family__taiga-ui-11501",
-    "stdlib-js__stdlib-5914",
-}
-# SBL-2: an F2P id holds a test duration, so it recurs only by chance.
-DURATION_IDS = {"camunda__camunda-modeler-5121"}
-# SBL-2: the gold patch scored both 0.0 and 1.0 in the repeated gold check.
-FLAKY_GOLD = {"formbricks__formbricks-6302"}
-# SBL-2: the gold check hits the 3000 s verifier timeout, alone on an idle machine.
-VERIFIER_TIMEOUT = {
-    "TanStack__router-4629",
-    "better-auth__better-auth-4175",
-    "maplibre__maplibre-gl-js-6216",
-    "puppeteer__puppeteer-14826",
-}
-
+EXPECTED_TASKS = 189  # SBL-3, after excluded.json (PREP-5, PREP-17)
 INSTANCE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # SBL-4
 BASE_COMMIT = re.compile(r"[0-9a-f]{40}")  # SBL-4
 STRING_COLUMNS = (
@@ -123,11 +82,6 @@ class Row:
     print_cmds: tuple[str, ...]
     fail_to_pass: tuple[str, ...]
     pass_to_pass: tuple[str, ...]
-
-    @property
-    def kept(self) -> bool:
-        dropped = NOT_JS_TS | MISSING_IMAGE | GOLD_FAILS | DURATION_IDS | FLAKY_GOLD | VERIFIER_TIMEOUT  # SBL-2
-        return self.instance_id not in dropped
 
     @property
     def run_tests_sh(self) -> str:
@@ -217,8 +171,6 @@ def build(files: dict[str, Path], out: Path) -> list[Task]:
     out.mkdir(parents=True)
     tasks = []
     for row in sorted(rows, key=lambda r: r.instance_id):
-        if not row.kept:
-            continue
         write_task(row, out / row.instance_id)
         tasks.append(Task(id=row.instance_id, stratum=row.split))  # SBL-9
     return tasks

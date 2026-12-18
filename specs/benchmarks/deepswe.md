@@ -10,10 +10,9 @@ iteration.
   `sha256:5affcd534fd90ac85d202d4c63f8b35ddc942140afdd5d60014a21365440a2f5`: 113 tasks already in Harbor format,
   each referencing a prebuilt task image. Fetched with `harbor datasets download <name>@<digest> --export -o <dir>`;
   the Harbor command is a parameter (default `["harbor"]`), so tests need no network.
-- **DSW-2** Keep only tasks whose `[metadata] language` is `typescript` or `javascript`, except:
-  - two whose label is wrong (their gold patch changes no TS/JS file): `httpx-deterministic-cookie-store` (Python)
-    and `prometheus-transactional-reload-status` (Go);
-  - `koota-composite-trait-aspects`, dropped for a verified issue in the task.
+- **DSW-2** Keep only tasks whose `[metadata] language` is `typescript` or `javascript` (40). `excluded.json`
+  (PREP-17) drops 3 of them, each with its reason: two whose label is wrong (their gold patch changes only Python or
+  Go files) and one with a verified issue in the task. The table counts the tasks after exclusions.
 
   | Language | Tasks | Dev | Eval |
   |---|---|---|---|
@@ -57,13 +56,12 @@ iteration.
 
 ## Acceptance (before research use)
 
-- **Valid** (PREP-8): Harbor's task linter reports no problems on any task.
-- **Gold passes** (DSW-5, 6): Harbor's oracle agent (applies `solution.patch` without committing) → reward 1.0 on all
-  37. This also proves uncommitted changes reach the verifier.
-- **No-op fails** (DSW-6): an agent that changes nothing → reward 0.0 on a sample.
-- **Commits kept** (DSW-5): agent commits the gold patch, then edits nothing → reward 1.0.
-- **Base is HEAD** (DSW-5): in every task image, `git rev-parse HEAD` and `git rev-parse <base_commit_hash>` print
-  the same commit.
-- **No future history** (DSW-5): in every task image, no commit newer than the base is reachable
-  (`git rev-list --all --not <base> --count` = 0), there is no remote and the worktree is clean. Held on the 6 dev
-  images (2026-12-09).
+Shared gates in [07-acceptance.md](../07-acceptance.md) (ACC); the facts they read here:
+
+- **DSW-10** Facts for acceptance (ACC-26), from the task dir:
+  - Repo dir `/app` (DSW-5); image: `[environment] docker_image`.
+  - Repo: `[metadata] repository_url`; base commit, F2P and P2P: `tests/config.json` `base_commit`,
+    `f2p_node_ids`, `p2p_node_ids`.
+  - Gold patch `solution/solution.patch`; test patch `tests/test.patch`.
+  - Per-test results: the grader's `verifier/ctrf.json`, one entry per graded test named `[f2p] <id>` or
+    `[p2p] <id>`; a test passes when its `status` is `passed` (the grader counts a missing test as failed).

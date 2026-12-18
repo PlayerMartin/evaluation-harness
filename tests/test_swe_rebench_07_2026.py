@@ -190,7 +190,7 @@ def test_no_language(registry: Path, tmp_path: Path) -> None:
 def test_wrong_count(registry: Path, tmp_path: Path) -> None:
     """PREP-5, SRB-3: the filter keeps a different number -> fails reporting expected and actual."""
     write_task(registry / "swe-rebench-07-2026", "org__ts-extra-0", "typescript")
-    with pytest.raises(EvalHarnessError, match="expected 24 tasks, the adapter kept 25"):
+    with pytest.raises(EvalHarnessError, match=r"expected 24 tasks, kept 25 \(0 excluded\)"):
         run_prepare(registry, tmp_path / "datasets")
 
 

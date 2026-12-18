@@ -6,11 +6,11 @@ Shape change (PREP-6) and wrong count (PREP-5) are tested with each adapter, e.g
 from pathlib import Path
 
 import pytest
-from test_swe_bench_live_multilang import hf, run_prepare, tree_bytes  # noqa: F401  (hf is a fixture)
+from test_swe_bench_live_multilang import TS_IDS, hf, record, run_prepare, tree_bytes, write_parquet  # noqa: F401  (hf is a fixture)
 
 from evalharness import EvalHarnessError
 from evalharness.benchmarks.swe_bench_live_multilang import adapter
-from evalharness.dataset import read_index, read_split, split_path, write_split
+from evalharness.dataset import read_index, read_split, split_path, write_excluded, write_split
 from evalharness.prepare import prepare
 from evalharness.split import Split
 
@@ -76,6 +76,45 @@ def test_split_drift_on_prepare(hf: Path, tmp_path: Path) -> None:  # noqa: F811
     with pytest.raises(EvalHarnessError, match="org__gone-1"):
         run_prepare(hf, datasets)
     assert (dataset / "index.jsonl").read_bytes() == index_before
+
+
+def test_excluded(hf: Path, tmp_path: Path) -> None:  # noqa: F811
+    """PREP-5, PREP-17: the adapter builds the expected count plus 2, excluded.json names those 2 -> neither in
+    tasks/ or index.jsonl, the index has the expected count."""
+    extra = ["org__ts-extra-1", "org__ts-extra-2"]
+    write_parquet(hf, "ts", [record(i) for i in TS_IDS + extra])
+    datasets = tmp_path / "datasets"
+    dataset = datasets / NAME
+    dataset.mkdir(parents=True)
+    write_excluded(dataset, {extra[0]: "Gold fails (ACC-6)", extra[1]: "manual"})
+    run_prepare(hf, datasets)
+    ids = read_index(dataset)
+    assert len(ids) == adapter.EXPECTED_TASKS and not set(extra) & set(ids)
+    assert sorted(p.name for p in (dataset / "tasks").iterdir()) == ids
+
+
+def test_exclusion_not_counted(hf: Path, tmp_path: Path) -> None:  # noqa: F811
+    """PREP-5, PREP-17: an exclusion the expected count still includes -> prepare fails with the counts."""
+    datasets = tmp_path / "datasets"
+    dataset = datasets / NAME
+    dataset.mkdir(parents=True)
+    write_excluded(dataset, {TS_IDS[0]: "manual"})
+    expected = adapter.EXPECTED_TASKS
+    with pytest.raises(EvalHarnessError, match=f"expected {expected} tasks, kept {expected - 1} \\(1 excluded\\)"):
+        run_prepare(hf, datasets)
+    assert not (dataset / "index.jsonl").exists()
+
+
+def test_stale_exclusion(hf: Path, tmp_path: Path) -> None:  # noqa: F811
+    """PREP-17, PREP-10: an excluded id the adapter doesn't produce -> prepare fails naming it, nothing written."""
+    datasets = tmp_path / "datasets"
+    datasets.mkdir()
+    dataset = datasets / NAME
+    dataset.mkdir()
+    write_excluded(dataset, {"org__gone-1": "manual"})
+    with pytest.raises(EvalHarnessError, match="org__gone-1"):
+        run_prepare(hf, datasets)
+    assert not (dataset / "index.jsonl").exists()
 
 
 def test_unknown_benchmark(tmp_path: Path) -> None:

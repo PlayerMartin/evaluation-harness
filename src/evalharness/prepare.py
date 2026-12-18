@@ -9,7 +9,16 @@ from evalharness.benchmarks.deepswe import adapter as deepswe
 from evalharness.benchmarks.dev_sanity import adapter as dev_sanity
 from evalharness.benchmarks.swe_bench_live_multilang import adapter as swe_bench_live_multilang
 from evalharness.benchmarks.swe_rebench_07_2026 import adapter as swe_rebench_07_2026
-from evalharness.dataset import check_split, read_split, split_path, tasks_dir, write_index, write_split
+from evalharness.dataset import (
+    check_split,
+    excluded_path,
+    read_excluded,
+    read_split,
+    split_path,
+    tasks_dir,
+    write_index,
+    write_split,
+)
 from evalharness.split import DEV_FRACTION, SEED, Split, make_split
 
 
@@ -50,8 +59,17 @@ def prepare(
                 upstream_tasks = deepswe.fetch(Path(upstream_dir), harbor)
                 tasks = deepswe.build(upstream_tasks, staging / "tasks")
                 expected_tasks, dev_fraction = deepswe.EXPECTED_TASKS, deepswe.DEV_FRACTION  # SPLIT-9
-        if len(tasks) != expected_tasks:  # PREP-5
-            raise EvalHarnessError(f"{benchmark}: expected {expected_tasks} tasks, the adapter kept {len(tasks)}")
+        excluded = read_excluded(dataset_dir)  # PREP-17
+        stale = sorted(set(excluded) - {t.id for t in tasks})
+        if stale:
+            raise EvalHarnessError(f"{excluded_path(dataset_dir)}: no such task {', '.join(stale)}")
+        for task_id in excluded:
+            shutil.rmtree(staging / "tasks" / task_id)
+        tasks = [t for t in tasks if t.id not in excluded]
+        if len(tasks) != expected_tasks:  # PREP-5: counted after the exclusions
+            raise EvalHarnessError(
+                f"{benchmark}: expected {expected_tasks} tasks, kept {len(tasks)} ({len(excluded)} excluded)"
+            )
         new_split: Split | None = None
         if split_path(dataset_dir).is_file():  # SPLIT-6: an existing split is only checked, never rewritten
             split = read_split(dataset_dir)

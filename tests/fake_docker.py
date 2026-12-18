@@ -1,7 +1,10 @@
-"""Stands in for `docker image inspect <tag>` and `docker build ... -t <tag> <dir>`.
+"""Stands in for `docker image inspect <tag>`, `docker build ... -t <tag> <dir>`, `docker pull <image>`,
+`docker image rm` and `docker builder prune`.
 
 Called as `fake_docker.py <state-dir> <docker args>`. `<state-dir>/images.json` lists the images that exist; every
 build appends its args to `builds.json`. If `<state-dir>/build-fails` exists, a build prints its text and fails.
+A pull fails for the images listed in `pull-fails.json`; pulls, removals and prunes append their args to
+`calls.jsonl`, one line each (several tasks call it at once).
 """
 
 import json
@@ -24,6 +27,15 @@ def main() -> int:
             print((state / "build-fails").read_text(encoding="utf-8"), file=sys.stderr)
             return 1
         images_file.write_text(json.dumps([*images, args[args.index("-t") + 1]]), encoding="utf-8")
+        return 0
+    if args[0] == "pull" or args[:2] in (["image", "rm"], ["builder", "prune"]):
+        with (state / "calls.jsonl").open("a", encoding="utf-8", newline="\n") as calls:
+            calls.write(json.dumps(args) + "\n")
+        fails_file = state / "pull-fails.json"
+        fails = json.loads(fails_file.read_text(encoding="utf-8")) if fails_file.is_file() else []
+        if args[0] == "pull" and args[1] in fails:
+            print(f"Error response from daemon: manifest for {args[1]} not found", file=sys.stderr)
+            return 1
         return 0
     print(f"fake docker: unexpected command {args}", file=sys.stderr)
     return 2

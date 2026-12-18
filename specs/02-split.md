@@ -1,7 +1,8 @@
 # 02 Split
 
-Divide each dataset into a fixed `dev` part (harness iteration) and `eval` part (final measurement). The split
-never changes during the research, and `dev` has the same task mix as `eval`.
+Divide each dataset into a fixed `dev` part (harness iteration) and `eval` part (final measurement). The split is
+made once the dataset's tasks are accepted (SPLIT-10), never changes during the research, and `dev` has the same
+task mix as `eval`.
 
 ## Requirements
 
@@ -24,6 +25,10 @@ never changes during the research, and `dev` has the same task mix as `eval`.
 - **SPLIT-8** Running `eval` needs no extra flag or confirmation.
 - **SPLIT-9** A benchmark spec MAY set its adapter's own `dev_fraction` instead of the default (SPLIT-4); the seed
   stays 0. `split.json` records the fraction used (SPLIT-5).
+- **SPLIT-10** The research split is made after acceptance (07-acceptance.md): every task acceptance dropped is in
+  `excluded.json` (PREP-17), every reviewed task is modified or excluded. Then `split.json` is deleted by hand and
+  `prepare` creates it anew over the remaining tasks (SPLIT-2–4, seed 0). Excluding a task later breaks SPLIT-7, so
+  no task is excluded once the research split exists.
 
 ## Scenarios
 
@@ -32,5 +37,7 @@ never changes during the research, and `dev` has the same task mix as `eval`.
 - **Reproducible** (SPLIT-3): same index, fraction and seed; split created, file deleted, created again → identical.
 - **Protected** (SPLIT-6): existing `split.json` → `prepare` → file unchanged.
 - **Drift** (SPLIT-7): split lists a task missing from the index → `run` fails before any trial, naming the task.
+- **After acceptance** (SPLIT-7, 10): `excluded.json` names a task that `split.json` lists → `prepare` fails on the
+  drift; `split.json` deleted, `prepare` again → a new split without the excluded task.
 - **Adapter fraction** (SPLIT-2, 9): adapter `dev_fraction` 0.15, strata of 33 and 5 tasks → 5 and 1 in dev
   (`round_half_up(4.95)`, `round_half_up(0.75)`); `split.json` has `"dev_fraction": 0.15`.

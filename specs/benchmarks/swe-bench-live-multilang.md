@@ -15,31 +15,10 @@ writes every task dir from one dataset row.
   - Grading reproduced from `microsoft/SWE-bench-Live` @ `f04ca5c17493fea076b3ae0eee7d21916c074bda`
     (`evaluation/evaluation.py`) and its runtime `microsoft/RepoLaunch` @
     `c4b623d930f3728e5338664bb634021b98492cbf` (`launch/core/platforms/linux.py`, `launch/scripts/parser.py`).
-- **SBL-2** Keep every row of both files, except:
-  - 8 JS rows whose gold patch changes no JS/TS file (JSON, Markdown, Python, Ruby, CSS only):
-    `stdlib-js__stdlib-7672`, `MultiQC__MultiQC-3242`, `asciidwango__js-primer-1834`, `asciidwango__js-primer-1837`,
-    `simple-icons__simple-icons-13659`, `reactjs__react-rails-1418`, `notionnext-org__NotionNext-4316`,
-    `notionnext-org__NotionNext-4338`;
-  - 3 JS rows whose `docker_image` does not exist on Docker Hub (manifest request 401, 2026-12-11):
-    `Automattic__mongoose-16153`, `proj4js__proj4js-560`, `Mintplex-Labs__anything-llm-5252`;
-  - 11 rows whose gold patch scored 0.0 in our verifier (dev acceptance, `runs/archive/acceptance-swe-bench-live-multilang-20261212-032305`):
-    `TanStack__router-4751`, `cloudflare__workers-sdk-10032`, `cloudflare__workers-sdk-10209`,
-    `excalidraw__excalidraw-9760`, `recharts__recharts-6124`, `remotion-dev__remotion-5529`, `vercel__ai-7326` (TS);
-    `facebook__stylex-1209`, `hotwired__turbo-1421`, `open-gsd__gsd-core-2079`, `open-gsd__gsd-core-2233` (JS).
-    A 12th, `TanStack__router-4978`, is kept: it failed only without a terminal, and its gold scored 1.0 twice under
-    SBL-7's (`runs/archive/live-verifier-tty-20261213-113850`, `runs/archive/live-verifier-tty-20261215-225312`);
-  - 1 JS row whose F2P id holds a test duration, so it recurs only by chance (`FileSystem :: #writeFile :: set
-    lastModified (102ms)`; dev re-acceptance, `runs/archive/acceptance-swe-bench-live-multilang-20261213-142240`):
-    `camunda__camunda-modeler-5121`;
-  - 1 TS row whose gold patch scored 0.0 and 1.0 in two clean runs of the repeated gold check (D80,
-    `runs/acceptance-swe-bench-live-multilang-20261215-070644`): `formbricks__formbricks-6302`;
-  - 2 rows whose gold patch scored 0.0 again in a gold check alone on an idle machine, because the expected tests
-    never report (`runs/acceptance-swe-bench-live-multilang-20261216-151236`): `taiga-family__taiga-ui-11501` (TS;
-    221 of 265 F2P ids missing, they depend on interleaved nx output), `stdlib-js__stdlib-5914` (JS; an unrelated
-    failing test stops `make test` before `@stdlib/plot` and `@stdlib/string`, which hold every expected test);
-  - 4 TS rows whose gold check hit the 3000 s verifier timeout (SBL-8) in the same run, alone on an idle machine:
-    `TanStack__router-4629`, `better-auth__better-auth-4175`, `maplibre__maplibre-gl-js-6216`,
-    `puppeteer__puppeteer-14826`.
+- **SBL-2** Keep every row of both files (219). `excluded.json` (PREP-17) drops 30 of them, each with its reason
+  and the run that showed it: gold patches that change no JS/TS file (out of scope), images missing on Docker Hub,
+  gold patches that fail, are flaky, never report the expected tests or hit the verifier timeout, and an F2P id
+  holding a test duration. The table counts the tasks after exclusions.
 
   | Split | Rows | Kept | Dev | Eval |
   |---|---|---|---|---|
@@ -135,12 +114,12 @@ writes every task dir from one dataset row.
   - Resources (agent and verifier): 4 CPUs, 16384 MB memory, upstream's grading limits (RepoLaunch
     `launch/core/platforms/base.py`: `CPU_CORES = 4`, `MEM_LIMIT = "16g"`, applied in `linux.py`
     `_start_container`). No storage limit (upstream sets none).
-  - Timeouts: agent 5400 s and image build 1800 s, as DeepSWE (DSW-8); the turn limit is the real agent budget
-    (D57). Upstream sets none for the agent.
+  - Timeouts: agent 5400 s and image build 1800 s, as DeepSWE (DSW-8); the turn limit is the real agent budget.
+    Upstream sets none for the agent.
   - Verifier 3000 s. Upstream has in effect none: 150 × 60 minutes per command. 1800 s was too short, e.g.
     qwen-code-3310's gold took 1971 s, and 10 DeepSeek trials got no reward from it.
   - Network: environment `public`, agent `no-network` (with AGENT-13 the agent reaches only the model endpoint;
-    enforces the protocol's ban on future commits and PRs, D32), verifier `public` (`rebuild_cmds` install packages,
+    enforces the protocol's ban on future commits and PRs), verifier `public` (`rebuild_cmds` install packages,
     as upstream).
 - **SBL-9** Stratum = split (`ts`, `js`). `dev_fraction` 0.3 (SPLIT-4). The split is the one made with seed 0 from the
   208 tasks kept before the 12 gold failures were dropped, with the 11 still dropped, `camunda__camunda-modeler-5121`
@@ -158,8 +137,7 @@ writes every task dir from one dataset row.
 
 ## Scenarios
 
-- **Fresh** (SBL-2, 3, 5): fake parquet files with kept and excluded rows → `prepare` → one task dir per kept row,
-  with the files of SBL-5; excluded rows absent.
+- **Fresh** (SBL-2, 3, 5): fake parquet files → `prepare` → one task dir per row, with the files of SBL-5.
 - **History stripped** (SBL-10): kept row → `environment/Dockerfile` is `FROM <docker_image>` plus the `RUN` of
   SBL-10, ending in the check against the row's `base_commit`; `task.toml` names no `docker_image`.
 - **Test files reset** (SBL-7): a repo whose shipped test file differs from its commit; an agent patch that edits
@@ -179,14 +157,13 @@ writes every task dir from one dataset row.
 
 ## Acceptance (before research use)
 
-- **Valid** (PREP-8): Harbor's task linter reports no problems on any task.
-- **Gold passes** (SBL-6, 7): Harbor's oracle agent → reward 1.0 on all 208 (network on in the verifier; registry
-  drift can break `rebuild_cmds`, so a failure is investigated, and the task dropped if it is upstream's).
-- **No-op fails** (SBL-7): an agent that changes nothing → reward 0.0 on a sample.
-- **Commits kept** (SBL-6): agent commits the gold patch, then edits nothing → reward 1.0.
-- **python3** (SBL-7): `python3 --version` works in every image.
-- **Base is HEAD** (SBL-6): in every image, `/testbed` is a git repo and `git rev-parse HEAD` equals `base_commit`.
-- **No future history** (SBL-10): in every image built from `environment/Dockerfile`, no commit newer than the base
-  is reachable (`git rev-list --all --not <base> --count` = 0). The gold run's healthcheck confirms it in the
-  container Harbor actually starts.
-- **Pi runs** (AGENT-2): every image is glibc (Debian bookworm on the 200 checked 2026-12-10).
+Shared gates in [07-acceptance.md](../07-acceptance.md) (ACC); the facts they read here:
+
+- **SBL-11** Facts for acceptance (ACC-26), from the task dir:
+  - Repo dir `/testbed` (SBL-6); image: the `FROM` of `environment/Dockerfile`.
+  - Repo and base commit: `[metadata] repo`, `base_commit`; F2P and P2P: `tests/config.json` `FAIL_TO_PASS`,
+    `PASS_TO_PASS`.
+  - Gold patch `solution/solution.patch`; test patch `tests/test.patch`.
+  - Per-test results: `verifier/status.json`, judged as SBL-7 judges them: each id resolved with
+    `resolve_test_case`; an F2P test passes when its status contains `pass`; a P2P test fails when it has no status
+    or its status contains `fail`.
