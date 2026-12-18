@@ -41,6 +41,11 @@
 - Default thinking level without `defaultThinkingLevel` in settings: `medium` (docs/settings.md, 2026-12-09). With
   deepseek-v4.1-flash on cerit that default fails (HTTP 400, facts/cerit.md).
 - Never give a host-run Pi bash/read tools near benchmark data: DeepSeek searched the host for gold patches.
+- `bash` takes an optional `timeout` in seconds, no default (`dist/core/tools/bash.js`, 1.5.2). On timeout Pi kills
+  the command's process group and the tool result is an error: output so far plus `Command timed out after <n>
+  seconds`. A background job (`cmd &`) doesn't hold the call: it returns at once and the job keeps running. Setting
+  `event.input.timeout` in a `tool_call` handler applies; the session keeps the arguments as the model wrote them
+  (2026-12-18, Pi 1.5.2 from `evalharness-pi:1.5.2` in `debian:12.15-slim`, fake endpoint scripting the calls).
 
 ## Extension hooks (source read 2026-12-17: 1.5.2 from `evalharness-pi:1.5.2`, `dist/core/extensions/types.d.ts`, `docs/`)
 

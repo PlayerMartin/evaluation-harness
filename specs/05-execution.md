@@ -36,7 +36,9 @@ recorded, never retried automatically.
 - **EXEC-19** Classification reads only the attempt dir (RES-1), so it can be repeated over a finished run without
   running anything.
 - **EXEC-20** Warnings never change an outcome; they go to the run log (RES-10): Harbor's `trial.log` reports a
-  failed collect hook; Pi's stderr has an `Extension error` (an extension threw; Pi carried on without it).
+  failed collect hook; Pi's stderr has an `Extension error` (an extension threw; Pi carried on without it); the
+  session's last reply has stop reason `length` (cut at `max_tokens`, which ends the run: still `failed`, EXEC-5, but
+  otherwise it looks like a plain wrong solution).
 
 ### Final outcome
 
@@ -95,7 +97,8 @@ Grade finished trials again with the verifier of the dataset as prepared now, wi
 - **Provider error** (EXEC-6): session ended on HTTP 503 after Pi's retries, verifier gave 0.0 → `error`
   (`provider`).
 - **Thinking-only reply** (EXEC-5): a reply spends all of `max_tokens` on thinking, Pi ends, the verifier gives 0.0
-  for the empty patch → `failed`, not `error`, no re-run listed.
+  for the empty patch → `failed`, not `error`, no re-run listed; the run log has the warning that the last reply
+  was cut at `max_tokens` (EXEC-20).
 - **Resume** (EXEC-12, 17): interrupted with 10 passed/failed, 1 `provider` error, 2 `extension` errors, 4 without
   outcome (cancelled) → `run <run-dir>` runs exactly those 4; each new attempt is numbered after the cancelled one.
 - **Edited setup** (EXEC-11): setup file edited after the run started → resume uses the copy in the run dir.

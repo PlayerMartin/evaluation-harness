@@ -103,9 +103,12 @@ def test_provider_error() -> None:
 
 
 def test_thinking_only_reply() -> None:
-    """EXEC-5 scenario: a reply spends max_tokens on thinking, verifier gives 0.0 -> failed, no re-run."""
-    record = trial_record(TRIAL, TASK, attempt(reward=0.0, replies=[reply("length", output=64000)]))
+    """EXEC-5 scenario, EXEC-20: a reply spends max_tokens on thinking, verifier gives 0.0 -> failed, no re-run,
+    one warning naming the cut."""
+    files = attempt(reward=0.0, replies=[reply(), reply("length", output=64000)])
+    record = trial_record(TRIAL, TASK, files)
     assert (record.outcome, record.reward, record.needs_rerun) == ("failed", 0.0, False)
+    assert warnings(files) == ["last reply cut at max_tokens (stop reason length, 64000 output tokens)"]
 
 
 def test_error_before_agent() -> None:

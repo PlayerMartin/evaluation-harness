@@ -1,6 +1,5 @@
 import json
 import os
-import shutil
 import subprocess
 import tomllib
 from pathlib import Path
@@ -8,6 +7,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from git_bash import git_bash
 
 from evalharness import EvalHarnessError
 from evalharness.benchmarks.swe_bench_live_multilang import adapter, grade
@@ -227,18 +227,6 @@ def test_download_fails(tmp_path: Path) -> None:
     with pytest.raises(EvalHarnessError, match=f"downloading .*/{adapter.REVISION}/data/ts-00000-of-00001.parquet"):
         run_prepare(tmp_path / "missing", datasets)
     assert list(datasets.iterdir()) == []
-
-
-def git_bash() -> str | None:
-    # On Windows, System32's bash.exe is WSL's; Git for Windows ships its own bash next to git.
-    found = shutil.which("bash")
-    if found and "system32" not in found.lower():
-        return found
-    git_exe = shutil.which("git")
-    if git_exe is None:
-        return None
-    candidate = Path(git_exe).parents[1] / "usr" / "bin" / "bash.exe"
-    return str(candidate) if candidate.exists() else None
 
 
 # Windows' default core.autocrlf=true would turn this test's LF files into CRLF.

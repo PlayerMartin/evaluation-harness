@@ -39,6 +39,14 @@
   `MODEL_CONNECTION` is `None`, so the endpoint must be in `agent.extra_allowed_hosts`.
 - Agent phase `no-network` + `extra_allowed_hosts`: endpoint reachable; GitHub, PyPI, raw IPs blocked. `docker exec`
   into the container inherits the lock.
+- How a blocked connection fails (oracle probe in a Live image, agent `no-network` + endpoint allowed, 2026-12-18):
+  the egress sidecar redirects all TCP to a transparent proxy (gost) that allows by hostname, so the TCP connect
+  succeeds and the proxy resets it: HTTPS and raw-IP HTTPS fail in 0.1 s (curl `SSL_ERROR_SYSCALL`, Node
+  `ECONNRESET`), HTTP in 0.0 s (`Empty reply`); a non-HTTP TCP connect (port 22) "connects", then is closed after
+  5 s (the proxy's sniffing timeout). DNS resolves every name; the endpoint answers (HTTP 401 without a key). One
+  `npm view` takes 71 s to fail with npm's default retries (0.7 s with `--fetch-retries=0`): the slow failures in
+  trials are npm's retry backoff per package (a plain `npm install` ~5 min) plus the model's own retry loops, not
+  the network.
 - Agent setup (`install`) runs under the environment's network policy; Harbor switches to the agent-phase policy
   only for the agent run. Upstream SWE-bench Pro: environment `public`, agent `no-network`, verifier `public`
   (source read 2026-12-06).

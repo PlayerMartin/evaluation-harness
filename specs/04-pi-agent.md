@@ -47,7 +47,7 @@ exactly the Pi agent dir built for the run.
 - **AGENT-11** A run ended by the turn limit is graded like any finished run (EXEC-5).
 - **AGENT-12** Pi runs non-interactively in the task's working directory with the task instruction as the prompt,
   verbatim. EvalHarness adds no prompt text; a listed built-in extension adds only what its requirement states
-  (AGENT-10, AGENT-16).
+  (AGENT-10, AGENT-16, AGENT-17).
 - **AGENT-13** The agent phase uses the task's network policy, plus the hostname of `endpoint.base_url` as the only
   extra allowed host.
 - **AGENT-14** Pi's session is the transcript: system prompt, task prompt, every reply with its thinking and tool
@@ -64,6 +64,14 @@ exactly the Pi agent dir built for the run.
   and one guideline (use it for 3 or more steps or requirements, write the list first, one item in progress, mark
   each completed at once), fixed strings in the file. It sends no messages and never starts a turn. A setup uses it
   by listing it in `agent.extensions` (default: no todo tool).
+- **AGENT-17** The built-in extension `src/evalharness/extensions/bash_timeout.ts` gives every `bash` call without
+  its own `timeout` argument a timeout of 600 s (a constant in the file); a timeout the model sets is kept. Pi's
+  `bash` has none by default, so a command that never ends (a server started in the foreground, an install the
+  model wraps in retry loops against the blocked network) holds the agent until the trial's timeout. On timeout Pi
+  kills the command's process group and the result is the output so far plus `Command timed out after 600 seconds`;
+  the run goes on. A job the command starts in the background (`server &`) returns at once and keeps running. The
+  session records the call's arguments as the model wrote them. It adds no prompt text, sends no messages and never
+  starts a turn. A setup uses it by listing it in `agent.extensions` (default: no timeout).
 
 ## Scenarios
 
@@ -84,4 +92,8 @@ exactly the Pi agent dir built for the run.
 - **Rate limited** (AGENT-10): a reply fails with 429 and Pi's retry succeeds → the agent still gets 100 turns.
 - **Long rate limit** (AGENT-3): the endpoint answers 5 requests in a row with 429 → Pi waits 2, 4, 8, 16, 32 s and
   the 6th request succeeds; with Pi's default it gives up after the 4th.
-- **No network** (AGENT-13): agent phase without network → connecting to any host but the endpoint fails.
+- **No network** (AGENT-13): agent phase without network → connecting to any host but the endpoint fails at once
+  (HTTP, HTTPS or a raw IP: reset within a second); the endpoint answers.
+- **Bash timeout** (AGENT-17): bash timeout listed, the model runs `sleep 30` with the timeout lowered to 5 s → the
+  result ends `Command timed out after 5 seconds` after 5 s and no `sleep 30` process is left; a call with
+  `timeout: 20` running 8 s finishes; `sleep 1000 &` returns at once and the process keeps running.

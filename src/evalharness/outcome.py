@@ -132,6 +132,10 @@ def warnings(files: AttemptFiles) -> list[str]:
         f"collect hook failed: {short(line)}" for line in files.trial_log.splitlines() if COLLECT_FAILED.search(line)
     ]
     found += [f"Pi: {short(line)}" for line in files.pi_stderr.splitlines() if "Extension error" in line]
+    last = files.replies[-1] if files.replies else None
+    if last and last.stop_reason == "length":
+        # A cut reply ends Pi's run; graded as failed (EXEC-5), it would otherwise pass for a plain wrong solution.
+        found.append(f"last reply cut at max_tokens (stop reason length, {last.output} output tokens)")
     return found
 
 

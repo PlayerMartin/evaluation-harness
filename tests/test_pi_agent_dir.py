@@ -9,6 +9,7 @@ from evalharness.run_setup import Agent, Endpoint, Model, Setup
 
 TURN_LIMIT = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "turn_limit.ts"
 TODO = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "todo.ts"
+BASH_TIMEOUT = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "bash_timeout.ts"
 
 
 def make_setup(extensions: list[Path]) -> Setup:
@@ -186,3 +187,17 @@ def test_invalid_extension(tmp_path: Path, make, expected: str) -> None:  # noqa
     """AGENT-7, AGENT-8: every path exists and is something Pi's discovery loads."""
     with pytest.raises(EvalHarnessError, match=expected):
         check_extensions(make_setup([make(tmp_path)]))
+
+
+def test_bash_timeout(tmp_path: Path) -> None:
+    """AGENT-17: the built-in bash timeout is listed like any extension -> copied as is; only a bash call without a
+    timeout gets 600 s; no prompt text, no messages, no turns. Bash timeout runs in real Pi only (manual smoke test)."""
+    setup = make_setup([BASH_TIMEOUT])
+    check_extensions(setup)
+    dest = tmp_path / "pi-agent"
+    build_agent_dir(setup, dest)
+    source = (dest / "extensions" / "bash_timeout.ts").read_text(encoding="utf-8")
+    assert source == BASH_TIMEOUT.read_text(encoding="utf-8")
+    assert "const DEFAULT_TIMEOUT_SEC = 600;" in source and 'pi.on("tool_call"' in source
+    assert 'toolName !== "bash"' in source and "timeout === undefined" in source
+    assert "import " not in source and "sendMessage" not in source and "systemPrompt" not in source
