@@ -28,7 +28,7 @@ from evalharness.acceptance.trials import (
     remove_images,
     run_trial,
 )
-from evalharness.dataset import read_excluded, read_strata, tasks_dir, write_excluded
+from evalharness.dataset import read_excluded, read_reviewed, read_strata, reviewed_path, tasks_dir, write_excluded
 from evalharness.files import write_atomic
 
 GOLD_RUNS = 4  # ACC-6: online; one more offline
@@ -48,6 +48,7 @@ class Context:
     docker: list[str]
     environ: dict[str, str]
     lint_findings: dict[str, list[str]]
+    reviewed: dict[str, str]
     duplicates: dict[str, list[str]]
 
 
@@ -79,6 +80,10 @@ def accept(
     dataset_dir = datasets_root / benchmark
     strata = read_strata(dataset_dir)
     tasks = [read_task(task_benchmark(benchmark, s), tasks_dir(dataset_dir) / i) for i, s in strata.items()]
+    reviewed = read_reviewed(dataset_dir)  # ACC-31
+    unknown = sorted(set(reviewed) - set(strata))
+    if unknown:
+        raise EvalHarnessError(f"{reviewed_path(dataset_dir)}: no such task {', '.join(unknown)}")
     finished = finished_tasks(run_dir / "acceptance.jsonl")  # ACC-16
     todo = [t for t in tasks if t.id not in finished]
 
@@ -91,6 +96,7 @@ def accept(
         environ=environ,
         lint_findings=lint(harbor, [t.dir for t in todo], environ) if todo else {},
         duplicates=duplicates(tasks),
+        reviewed=reviewed,
     )
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
         futures = [pool.submit(check_task, task, context) for task in todo]
@@ -152,6 +158,10 @@ def check_task(task: AcceptanceTask, context: Context) -> dict:
             run_trials(task, context, record, drop, undecided, review)
         finally:
             remove_images(context.docker, task.image)
+    # ACC-31: a task kept after a manual review has its review reasons accepted; they stay in the record.
+    if task.id in context.reviewed:
+        record["reviewed"] = {"reason": context.reviewed[task.id], "reasons": review}
+        review = []
     result = verdict(drop, undecided, review)
     return {"task": task.id, "verdict": result.verdict, "reasons": list(result.reasons)} | record
 

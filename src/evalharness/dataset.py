@@ -36,6 +36,22 @@ def read_excluded(dataset_dir: Path) -> dict[str, str]:
         raise EvalHarnessError(f"{path}: invalid exclusions ({exc})") from exc
 
 
+def reviewed_path(dataset_dir: Path) -> Path:
+    return dataset_dir / "reviewed.json"
+
+
+def read_reviewed(dataset_dir: Path) -> dict[str, str]:
+    """ACC-31: the tasks kept after a manual review, with why; no file means none."""
+    path = reviewed_path(dataset_dir)
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {str(task_id): str(reason) for task_id, reason in data.items()}
+    except (ValueError, AttributeError) as exc:
+        raise EvalHarnessError(f"{path}: invalid reviewed tasks ({exc})") from exc
+
+
 def write_excluded(dataset_dir: Path, excluded: dict[str, str]) -> None:
     write_atomic(excluded_path(dataset_dir), json.dumps(dict(sorted(excluded.items())), indent=2) + "\n")
 

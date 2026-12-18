@@ -21,6 +21,7 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
     index.jsonl         one {"id", "stratum"} per task, sorted by id
     split.json          02-split.md
     excluded.json       PREP-17
+    reviewed.json       ACC-31
   ```
 
 - **PREP-8** Every task dir MUST be a valid Harbor task as written, needing no change at run time.
@@ -29,8 +30,8 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
   SPLIT-7) run before anything is written, so a failed `prepare` leaves the old dataset untouched.
 - **PREP-11** `prepare` creates `split.json` only if it doesn't exist (SPLIT-6).
 - **PREP-12** `prepare` MUST NOT pull or build task images.
-- **PREP-13** `index.jsonl`, `split.json` and `excluded.json` are versioned with the project; `tasks/` is not
-  (regenerable, PREP-9).
+- **PREP-13** `index.jsonl`, `split.json`, `excluded.json` and `reviewed.json` are versioned with the project;
+  `tasks/` is not (regenerable, PREP-9).
 - **PREP-14** `prepare` then builds the pinned Pi (AGENT-2), unless that version is already built.
 - **PREP-15** The dataset is byte-identical on Linux and Windows: task files keep upstream's line endings (LF),
   whatever the host's git `core.autocrlf`, and files `prepare` writes use LF. Task files run in Linux containers,

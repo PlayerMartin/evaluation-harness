@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from evalharness import EvalHarnessError
 from evalharness.acceptance.accept import accept
 from evalharness.acceptance.facts import read_task, task_benchmark
 from evalharness.acceptance.gates import (
@@ -388,3 +389,38 @@ def test_test_paths() -> None:
     tests += ["packages/x/jest.config.js", "karma.conf.js", ".mocharc.yml", "a/__snapshots__/b.snap"]
     assert all(is_test_path(p) for p in tests)
     assert not any(is_test_path(p) for p in ["vite.config.ts", "scripts/build-tests.mjs", "src/testing.ts"])
+
+
+def write_reviewed(project: Path, reviewed: dict[str, str]) -> None:
+    path = project / "datasets" / LIVE / "reviewed.json"
+    path.write_text(json.dumps(reviewed), encoding="utf-8", newline="\n")
+
+
+def test_reviewed(project: Path) -> None:
+    """Reviewed (ACC-31): a listed task's review reasons no longer make it `review`; they are kept with the reason."""
+    for task_id in ("org__a-1", "org__b-2"):
+        instruction = project / "datasets" / LIVE / "tasks" / task_id / "instruction.md"
+        instruction.write_text("Broken, see <img src=x>.", encoding="utf-8", newline="\n")
+    write_reviewed(project, {"org__a-1": "the screenshot only repeats the text"})
+    run_accept(project)
+    assert accepted(project)["pass"] == ["org__a-1"]
+    assert records(project)["org__a-1"]["reviewed"] == {
+        "reason": "the screenshot only repeats the text",
+        "reasons": ["Embedded media (ACC-11)"],
+    }
+    assert accepted(project)["review"] == {"org__b-2": ["Embedded media (ACC-11)"]}
+
+
+def test_reviewed_drop(project: Path) -> None:
+    """Reviewed drop (ACC-31): a listed task whose gold fails is still dropped."""
+    write_reviewed(project, {"org__a-1": "kept"})
+    trial_scenarios(project, {"org__a-1": {"gold-1": {"reward": 0.0}}})
+    run_accept(project)
+    assert accepted(project)["drop"] == {"org__a-1": ["Gold fails (ACC-6)"]}
+
+
+def test_stale_review(project: Path) -> None:
+    """Stale review (ACC-31): an id not in the index fails the run, naming it."""
+    write_reviewed(project, {"org__gone-9": "kept"})
+    with pytest.raises(EvalHarnessError, match="org__gone-9"):
+        run_accept(project)

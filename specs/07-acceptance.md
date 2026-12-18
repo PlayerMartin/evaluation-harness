@@ -18,7 +18,7 @@ Which tasks of a prepared dataset are fit for research use. `evalharness accept`
   |---|---|---|
   | `drop` | the task can't be graded as shipped: ACC-5 (image can't be pulled), ACC-6 (gold not passing every online run), ACC-7 (no-op passes) | added to `excluded.json` (PREP-17) by the run, with what went wrong as reason: `Image unavailable (ACC-5)`, `Gold fails (ACC-6)`, `No-op passes (ACC-7)` |
   | `undecided` | a trial got no reward: an infrastructure error in all 3 tries, or a verifier timeout | run again (ACC-16); never dropped for this alone |
-  | `review` | any other failed gate | reviewed by hand, then modified (the adapter changes the task, specified in its benchmark spec) or listed in `excluded.json` |
+  | `review` | any other failed gate, unless the task is in `reviewed.json` (ACC-31) | reviewed by hand, then modified (the adapter changes the task, specified in its benchmark spec), listed in `excluded.json`, or kept and listed in `reviewed.json` |
   | `pass` | every gate passes | used |
 
   Every issue with the task definition (instruction, tests, test ids) is a `review`, never an automatic `drop`.
@@ -167,6 +167,11 @@ Not checked, reported with the results:
   `accepted.json`, `{"pass": [ids], "drop": {id: [reasons]}, "review": {id: [reasons]}, "undecided": {id:
   [reasons]}}` from the last line of each task, one printed summary line, and each `drop` added to the dataset's
   `excluded.json` with its reason (ACC-3), the entries already there kept.
+- **ACC-31** Reviewed tasks: `datasets/<benchmark>/reviewed.json`, written by hand, lists the tasks a manual review
+  kept as they are, each with a free-text reason: `{"<task-id>": "<reason>"}`. A listed task's review reasons no
+  longer make it `review`; they are kept in its line under `reviewed`, with the reason. Drops and `undecided` are
+  never reviewed away: a wrong drop is removed from `excluded.json`. An id that isn't a task of the dataset fails
+  the run, naming it.
 - **ACC-16** Resume: given its run dir, a run skips the tasks whose last line in `acceptance.jsonl` isn't
   `undecided`, and checks the rest again (new lines appended).
 
@@ -192,6 +197,10 @@ Not checked, reported with the results:
   tries.
 - **Verifier timeout** (ACC-30): a gold run ends in `VerifierTimeoutError` → `undecided` after that one try.
 - **Healthcheck** (ACC-30, 5): every try ends in `HealthcheckError` → `review` (ACC-5).
+- **Reviewed** (ACC-31): a task flagged for embedded media and listed in `reviewed.json` → `pass`, its reasons kept
+  under `reviewed` with the reason; an unlisted task with the same flag → `review`.
+- **Reviewed drop** (ACC-31): a task in `reviewed.json` whose gold fails → still `drop`.
+- **Stale review** (ACC-31): `reviewed.json` names an id not in `index.jsonl` → the run fails naming it.
 - **Resume** (ACC-16): a run dir whose `acceptance.jsonl` holds 3 tasks, one of them `undecided`, of 5 → the
   `undecided` one and the 2 others run.
 - **Dev-sanity** (ACC-26): a `dev-sanity` task from Live is read with Live's facts.
