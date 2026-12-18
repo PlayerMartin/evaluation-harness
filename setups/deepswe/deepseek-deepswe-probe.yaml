@@ -15,3 +15,4 @@ model:
 agent:
   extensions:
     - ../../src/evalharness/extensions/turn_limit.ts
+    - ../../src/evalharness/extensions/bash_timeout.ts
