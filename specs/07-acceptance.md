@@ -47,9 +47,11 @@ Which tasks of a prepared dataset are fit for research use. `evalharness accept`
   newer than the base is reachable (PREP-16, ACC-30), and the no-op run's probe (ACC-7) that HEAD is the base commit
   and that the image is glibc (`getconf GNU_LIBC_VERSION` prints `glibc`; Pi needs it, AGENT-2). A failed check:
   `review`. A tool the verifier needs (e.g. Live's `python3`) isn't checked: without it every gold run fails (ACC-6).
-- **ACC-24** Shipped changes: in the no-op run's probe, `git status --porcelain --untracked-files=no` lists nothing. A
-  listed file is a tracked file changed after the base commit and before the agent starts (a half-applied stash, a
-  pre-edited test, a regenerated file); the agent sees it as the repo's state. `review`, naming the files.
+- **ACC-24** Shipped changes: in the no-op run's probe, `git status --porcelain --untracked-files=no` lists nothing
+  but lockfiles (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, in any folder), which package managers rewrite
+  on most installs. A listed file is a tracked file changed after the base commit and before the agent starts (a
+  half-applied stash, a pre-edited test, a regenerated file); the agent sees it as the repo's state. `review`, naming
+  the files.
 - **ACC-25** Named branch: every branch the instruction names, matched case-insensitively by
   `\b(?:branch|checkout|switch)\b[^.\n]{0,40}?\b(main|master|develop|trunk)\b` or
   `\b(main|master|develop|trunk)\s+branch\b`, exists in the no-op run's probe (`git rev-parse --verify --quiet
@@ -188,7 +190,8 @@ Not checked, reported with the results:
 - **P2P fails without the fix** (ACC-18): a P2P test fails in the no-op run, passes with gold → `review`.
 - **Duration in an id** (ACC-8): a P2P id `suite > writes a file (102ms)`, `102ms` neither in the test patch nor
   in the repo → `review`, naming the test; `retries after 500ms`, `500ms` in the test patch → not flagged.
-- **Shipped changes** (ACC-24): the probe's `git status` lists `test/a.test.js` → `review`, naming it.
+- **Shipped changes** (ACC-24): the probe's `git status` lists `test/a.test.js` → `review`, naming it; it lists only
+  `package-lock.json` and `packages/x/yarn.lock` → not flagged.
 - **Named branch** (ACC-25): instruction "branch from main", the image has only `master` → `review`.
 - **Static flags** (ACC-10–14, 19–22): a task for each gate's pattern is flagged, a task without it isn't.
 - **Definition flags only** (ACC-3, 10–14, 19–22): hidden interface and snapshots flagged, every other gate passes →

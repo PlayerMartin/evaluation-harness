@@ -146,8 +146,11 @@ def image_reasons(task: AcceptanceTask, probe: Probe) -> list[str]:
         reasons.append(f"Bad image (ACC-5): HEAD {probe.head or 'missing'} is not the base {task.base_commit}")
     if not probe.glibc.startswith("glibc"):
         reasons.append(f"Bad image (ACC-5): not glibc ({probe.glibc or 'no output'})")
-    if probe.status:
-        reasons.append(f"Shipped changes (ACC-24): {', '.join(s.strip() for s in probe.status)}")
+    # ACC-24: `git status --porcelain` puts a 2-letter code and a space before the path; package managers rewrite
+    # lockfiles on most installs, so a changed lockfile says nothing about the task.
+    shipped = [line.strip() for line in probe.status if line[3:].split("/")[-1] not in LOCKFILES]
+    if shipped:
+        reasons.append(f"Shipped changes (ACC-24): {', '.join(shipped)}")
     missing = sorted(set(named_branches(task.instruction)) - set(probe.branches))
     if missing:
         reasons.append(f"Missing branch (ACC-25): {', '.join(missing)} not in the image")

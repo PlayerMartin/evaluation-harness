@@ -246,6 +246,14 @@ def test_shipped_changes() -> None:
     ]
 
 
+def test_shipped_lockfiles() -> None:
+    """Shipped changes (ACC-24): changed lockfiles alone are not flagged."""
+    probe = Probe(
+        head=BASE, status=(" M package-lock.json", " M packages/x/yarn.lock"), branches=(), glibc="glibc 2.36", found=()
+    )
+    assert image_reasons(live_task(), probe) == []
+
+
 def test_static_flags() -> None:
     """Static flags (ACC-10–13, 19–22): each gate's pattern is flagged; the plain task is not."""
     assert definition_reasons(live_task()) == []
