@@ -16,10 +16,7 @@ if ! grep -q '[^[:space:]]' "$PATCH"; then
 fi
 
 cd /testbed || exit 1
-# Test patch first; rejected hunks are dropped and exit codes ignored, as upstream's apply_patch:
-# https://github.com/microsoft/RepoLaunch/blob/c4b623d930f3728e5338664bb634021b98492cbf/launch/core/platforms/linux.py#L203-L222
-git apply --reject --whitespace=nowarn /tests/test.patch
-git apply --reject --whitespace=nowarn "$PATCH"
+bash /tests/apply.sh "$PATCH" /tests/test.patch
 
 # Interactive bash in a terminal (`script`), as upstream: tools print differently without one, breaking test ids:
 # https://github.com/microsoft/RepoLaunch/blob/c4b623d930f3728e5338664bb634021b98492cbf/launch/core/platforms/linux.py#L245-L257

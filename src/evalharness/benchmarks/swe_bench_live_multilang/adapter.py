@@ -86,7 +86,7 @@ LIST_COLUMNS = ("rebuild_cmds", "test_cmds", "print_cmds", "FAIL_TO_PASS", "PASS
 NON_EMPTY = ("docker_image", "problem_statement", "patch", "test_patch", "test_cmds", "print_cmds", "FAIL_TO_PASS")
 
 PACKAGE_DIR = Path(__file__).parent
-SHARED_TEST_FILES = ("test.sh", "grade.py")  # SBL-5
+SHARED_TEST_FILES = ("test.sh", "apply.sh", "grade.py")  # SBL-5
 
 # SBL-10: RepoLaunch images keep refs newer than the base; the agent could read the fix from them offline.
 STRIP_HISTORY = (

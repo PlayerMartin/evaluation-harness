@@ -69,7 +69,7 @@ writes every task dir from one dataset row.
   | `tests/parser.py` | `log_parser`, unchanged |
   | `tests/run_tests.sh` | the joined commands (SBL-7) |
   | `tests/config.json` | `{"instance_id", "log", "FAIL_TO_PASS", "PASS_TO_PASS"}`; `log` is the log path of SBL-7 |
-  | `tests/test.sh`, `tests/grade.py` | shared by all tasks, kept in the adapter package |
+  | `tests/test.sh`, `tests/apply.sh`, `tests/grade.py` | shared by all tasks, kept in the adapter package |
 
 - **SBL-6** Collect as SRB-5, in `/testbed` (every checked image's workdir): before agent setup an
   `[environment.healthcheck]` (timeout 300 s) first runs the start checks (PREP-16), then adds every file untracked at that point to `.git/info/exclude` (anchored paths), sets a
@@ -82,9 +82,28 @@ writes every task dir from one dataset row.
   1. A missing `model.patch` gives no reward, an EXEC-6 error (the collect hook failed: the agent's changes were
      lost, not absent). A patch that is only whitespace gives reward 0.0 without running anything (upstream counts it
      `empty_patch`, never evaluated).
-  2. In `/testbed`, applies `test.patch`, then `model.patch`, each with `git apply --reject --whitespace=nowarn`; a
-     failed apply is ignored (rejected hunks are dropped), as upstream. So agent edits to files the test patch also
-     touches partly survive: a known gap, reproduced unchanged (D29).
+  2. In `/testbed`, fresh from the image and so in its shipped state, `apply.sh`:
+     1. records the shipped state of every path `test.patch` touches, as git lists them (`git apply --numstat -z`
+        on the patch and on its reverse, so both names of a rename); absent paths stay absent;
+     2. applies `model.patch`;
+     3. puts every such path back to its shipped state, deleting it where the image has none;
+     4. applies `test.patch`.
+
+     Both patches with `git apply --reject --whitespace=nowarn`; a failed apply is ignored (rejected hunks are
+     dropped), as upstream. So the agent's edits to files the test patch touches never reach the graded tests, as in
+     SWE-bench, DeepSWE (DSW) and SWE-rebench (SRB); its edits to every other file count. Upstream applies the test
+     patch first and the agent's patch on top, so such edits landed in other tests (git applies a hunk at an offset)
+     and failed correct fixes, e.g. 10 of 10 on `grommet__grommet-7718`. The shipped state, not `base_commit`: some
+     images ship tracked files changed against the base, and the gold check applied the test patch to them. No
+     gold patch touches a file its test patch touches (all 189 tasks), so no correct fix loses a change.
+
+     Known limitation, as upstream and SWE-bench: test files the agent creates or edits outside the test patch stay
+     and run, since every `run_tests.sh` runs the whole suite. In the 98 tasks whose F2P ids name no file (only
+     suite and test name), an agent test with the same name as a graded one reports under the same id, and the
+     task's parser decides which result counts (most keep the last, some the first), in the runner's report order.
+     That can fail a correct fix, or let an agent's passing copy hide a graded test that fails. Not closed: telling
+     test files from source files differs per repo, and a wrong guess would delete part of a fix. Observed 0 times in
+     the 430 Live dev-baseline trials (166 new agent test files, none named like a graded test of another file).
   3. Runs `run_tests.sh` as upstream runs its commands: in an interactive bash with a terminal.
      - Command: `script -qec "bash -i /tests/run_tests.sh" /dev/null`. `bash -i` is interactive (reads
        `~/.bashrc`); `script` (util-linux, in every Debian image) gives it a terminal.
@@ -143,6 +162,12 @@ writes every task dir from one dataset row.
   with the files of SBL-5; excluded rows absent.
 - **History stripped** (SBL-10): kept row → `environment/Dockerfile` is `FROM <docker_image>` plus the `RUN` of
   SBL-10, ending in the check against the row's `base_commit`; `task.toml` names no `docker_image`.
+- **Test files reset** (SBL-7): a repo whose shipped test file differs from its commit; an agent patch that edits
+  that test file, a source file, a second test file and creates a file the test patch also creates; a test patch
+  that edits the first test file, creates the new file and renames the second test file to a non-ASCII name → after
+  `apply.sh` the source file has the agent's edit, the first test file is the shipped version plus the test patch,
+  the new file is the test patch's, the second test file exists only under its new name, renamed from the shipped
+  version.
 - **Bad row** (SBL-4): a row with a 7-digit `base_commit` → `prepare` fails naming the row; no dataset written.
 - **Resolved** (SBL-7): parser output with every F2P passing and every P2P passing → reward 1.0.
 - **P2P missing** (SBL-7): one P2P test without a result → reward 0.0.

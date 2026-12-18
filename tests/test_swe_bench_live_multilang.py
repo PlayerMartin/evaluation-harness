@@ -1,4 +1,7 @@
 import json
+import os
+import shutil
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -92,6 +95,7 @@ def test_fresh(hf: Path, tmp_path: Path) -> None:
         "solution/solution.patch",
         "solution/solve.sh",
         "task.toml",
+        "tests/apply.sh",
         "tests/config.json",
         "tests/grade.py",
         "tests/parser.py",
@@ -223,6 +227,95 @@ def test_download_fails(tmp_path: Path) -> None:
     with pytest.raises(EvalHarnessError, match=f"downloading .*/{adapter.REVISION}/data/ts-00000-of-00001.parquet"):
         run_prepare(tmp_path / "missing", datasets)
     assert list(datasets.iterdir()) == []
+
+
+def git_bash() -> str | None:
+    # On Windows, System32's bash.exe is WSL's; Git for Windows ships its own bash next to git.
+    found = shutil.which("bash")
+    if found and "system32" not in found.lower():
+        return found
+    git_exe = shutil.which("git")
+    if git_exe is None:
+        return None
+    candidate = Path(git_exe).parents[1] / "usr" / "bin" / "bash.exe"
+    return str(candidate) if candidate.exists() else None
+
+
+# Windows' default core.autocrlf=true would turn this test's LF files into CRLF.
+GIT_ENV = {**os.environ, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.autocrlf", "GIT_CONFIG_VALUE_0": "false"}
+
+
+def git(repo: Path, *args: str) -> str:
+    command = ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args]
+    return subprocess.run(command, cwd=repo, env=GIT_ENV, check=True, capture_output=True, text=True).stdout
+
+
+def write_files(root: Path, files: dict[str, str | None]) -> None:
+    """None deletes the file."""
+    for name, text in files.items():
+        if text is None:
+            (root / name).unlink(missing_ok=True)
+            continue
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8", newline="\n")
+
+
+def patch_between(repo: Path, before: dict[str, str | None], after: dict[str, str | None]) -> str:
+    repo.mkdir()
+    git(repo, "init", "-q")
+    write_files(repo, before)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "before")
+    write_files(repo, after)
+    git(repo, "add", "-A")
+    return git(repo, "diff", "--cached", "--binary")
+
+
+@pytest.mark.skipif(git_bash() is None, reason="needs bash (Git Bash on Windows)")
+def test_test_files_reset(tmp_path: Path) -> None:
+    """SBL-7: apply.sh keeps the agent's source edit; every file the test patch touches is as shipped plus the test
+    patch: the agent's edits dropped, the image's own change kept, the file the patch creates its own, the file it
+    renames (to a name git quotes) renamed from the shipped version."""
+    old_test = "".join(f"o{i}\n" for i in range(8))
+    committed: dict[str, str | None] = {"src/a.ts": "one\n", "test/a.test.ts": "t1\nt2\n", "test/old.test.ts": old_test}
+    shipped = committed | {"test/a.test.ts": "t1\nt2\nshipped\n"}
+    agent = shipped | {
+        "src/a.ts": "two\n",
+        "test/a.test.ts": "agent\nt1\nt2\nshipped\n",
+        "test/new.test.ts": "mine\n",
+        "test/old.test.ts": "agent\n" + old_test,
+    }
+    hidden = shipped | {
+        "test/a.test.ts": "t1\nt2\nshipped\nhidden\n",
+        "test/new.test.ts": "hidden\n",
+        "test/old.test.ts": None,
+        "test/\u00fc.test.ts": old_test + "renamed\n",
+    }
+    agent_patch = tmp_path / "model.patch"
+    agent_patch.write_text(patch_between(tmp_path / "agent", shipped, agent), encoding="utf-8", newline="\n")
+    test_patch = tmp_path / "test.patch"
+    test_patch.write_text(patch_between(tmp_path / "hidden", shipped, hidden), encoding="utf-8", newline="\n")
+    assert 'rename to "test/\\303\\274.test.ts"' in test_patch.read_text(encoding="utf-8")
+    repo = tmp_path / "testbed"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    write_files(repo, committed)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "base")
+    write_files(repo, shipped)  # the image ships a test file changed against its commit
+
+    script = (Path(adapter.__file__).parent / "apply.sh").as_posix()
+    args = [str(git_bash()), script, agent_patch.as_posix(), test_patch.as_posix()]
+    subprocess.run(args, cwd=repo, env=GIT_ENV, check=True, capture_output=True)
+
+    names = ("src/a.ts", "test/a.test.ts", "test/new.test.ts", "test/\u00fc.test.ts")
+    assert {name: (repo / name).read_text(encoding="utf-8") for name in names} == {
+        "src/a.ts": "two\n",
+        "test/a.test.ts": "t1\nt2\nshipped\nhidden\n",
+        "test/new.test.ts": "hidden\n",
+        "test/\u00fc.test.ts": old_test + "renamed\n",
+    }
+    assert not (repo / "test/old.test.ts").exists()
 
 
 def test_resolved() -> None:
