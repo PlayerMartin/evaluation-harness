@@ -9,7 +9,7 @@ from evalharness.run_setup import load_setup, read_api_key
 
 SETUP = {
     "name": "glm-baseline-dev",
-    "dataset": "swe-bench-pro-v2",
+    "dataset": "deepswe",
     "split": "dev",
     "repetitions": 3,
     "concurrency": 3,
@@ -46,7 +46,7 @@ def test_valid_setup(tmp_path: Path) -> None:
     setup = load_setup(write_setup(tmp_path, SETUP))
     assert (setup.name, setup.dataset, setup.split, setup.repetitions, setup.concurrency) == (
         "glm-baseline-dev",
-        "swe-bench-pro-v2",
+        "deepswe",
         "dev",
         3,
         3,

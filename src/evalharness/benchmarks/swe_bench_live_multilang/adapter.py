@@ -12,6 +12,17 @@ import pyarrow.parquet as pq
 import tomlkit
 
 from evalharness import EvalHarnessError
+from evalharness.benchmarks.shared import (
+    COLLECT_TIMEOUT_SEC,
+    EXCLUDE_UNTRACKED,
+    GIT,
+    GIT_IDENTITY,
+    HEALTHCHECK_TIMEOUT_SEC,
+    RECORD_START,
+    collect_patch,
+    no_newer_history,
+    start_checks,
+)
 from evalharness.split import Task
 
 NAME = "swe-bench-live-multilang"  # SBL-1
@@ -77,18 +88,6 @@ NON_EMPTY = ("docker_image", "problem_statement", "patch", "test_patch", "test_c
 PACKAGE_DIR = Path(__file__).parent
 SHARED_TEST_FILES = ("test.sh", "grade.py")  # SBL-5
 
-# SBL-6: every checked image keeps the repo in /testbed (its workdir).
-GIT = "git -c safe.directory='*'"
-# Files untracked at the start come with the image and are in the verifier's fresh container too; as part of the
-# patch they would make it fail to apply. Images have no git identity, so the agent's `git commit` would fail.
-HEALTHCHECK = (
-    f"cd /testbed && {GIT} config user.name agent && {GIT} config user.email agent@localhost && "
-    f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude && "
-    # SBL-6: the start as the image ships it; some images ship tracked files changed against the base.
-    f'start=$({GIT} stash create) && {GIT} update-ref refs/start "${{start:-HEAD}}"'
-)
-HEALTHCHECK_TIMEOUT_SEC = 300.0  # SBL-6: Harbor's 30 s default timed out when several containers started at once
-COLLECT_TIMEOUT_SEC = 300.0
 # SBL-10: RepoLaunch images keep refs newer than the base; the agent could read the fix from them offline.
 STRIP_HISTORY = (
     f"cd /testbed"
@@ -255,9 +254,12 @@ def write_task(row: Row, task_dir: Path) -> None:
 
 
 def dockerfile(row: Row) -> str:
-    # SBL-10: the build fails if anything newer than the base is still reachable.
-    check = f'test "$({GIT} rev-list --all --not {row.base_commit} --count)" = 0'
-    return f"FROM {row.docker_image}\nRUN {STRIP_HISTORY} && {check}\n"
+    return f"FROM {row.docker_image}\nRUN {STRIP_HISTORY} && {no_newer_history(row.base_commit)}\n"
+
+
+def healthcheck(base_commit: str) -> str:
+    # PREP-16: before refs/start, whose commit is newer than the base.
+    return f"cd /testbed && {start_checks(base_commit)} && {GIT_IDENTITY} && {EXCLUDE_UNTRACKED} && {RECORD_START}"
 
 
 def task_toml(row: Row) -> str:
@@ -286,22 +288,17 @@ def task_toml(row: Row) -> str:
     environment = tomlkit.table()
     environment["network_mode"] = "public"
     environment["build_timeout_sec"] = 1800.0
-    environment["docker_image"] = row.docker_image
+    # SBL-10: no docker_image, else Harbor runs that image as is and never builds the Dockerfile that strips history.
     environment["os"] = "linux"
     # SBL-8: upstream's grading limits CPU_CORES and MEM_LIMIT:
     # https://github.com/microsoft/RepoLaunch/blob/c4b623d930f3728e5338664bb634021b98492cbf/launch/core/platforms/base.py#L26-L27
     environment["cpus"] = 4
     environment["memory_mb"] = 16384
-    environment["healthcheck"] = {"command": HEALTHCHECK, "timeout_sec": HEALTHCHECK_TIMEOUT_SEC}
+    environment["healthcheck"] = {"command": healthcheck(row.base_commit), "timeout_sec": HEALTHCHECK_TIMEOUT_SEC}
     doc["environment"] = environment
     return tomlkit.dumps(doc)
 
 
+# SBL-6: every checked image keeps the repo in /testbed (its workdir).
 def collect_command() -> str:
-    # SBL-6: staged against the start, so uncommitted work and commits both count.
-    # SBL-6: renamed only once complete, so a failed or cut-off hook leaves no patch for the verifier to miss.
-    return (
-        f"cd /testbed && mkdir -p /logs/artifacts && "
-        f"{GIT} add -A && {GIT} diff --cached --binary refs/start > /logs/artifacts/model.patch.tmp && "
-        "mv /logs/artifacts/model.patch.tmp /logs/artifacts/model.patch"
-    )
+    return f"cd /testbed && {collect_patch('refs/start')}"

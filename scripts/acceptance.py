@@ -20,17 +20,13 @@ HARBOR = ["harbor"]
 DOCKER = ["docker"]
 LINT_BATCH = 100  # task dirs per `harbor lint` call; Windows caps a command line at 32k characters
 
-# Image checks each spec asks for. SWE-gen-JS builds its images from Dockerfiles without git history, so it has
-# none; its "images build" and "baseline fast" checks are the oracle trial itself (a failed build or a healthcheck
-# over its 300 s timeout fails the trial).
+# Image checks each spec asks for.
 IMAGE_CHECKS: dict[str, list[str]] = {
     "swe-bench-live-multilang": ["head", "history", "python3", "glibc"],
     "swe-rebench-07-2026": ["head", "history"],
-    "swe-bench-promax": ["head", "history", "root"],
-    "swe-gen-js": [],
 }
 # The repo dir inside the image; SWE-rebench's images start in their repo (SRB-5), so no -w there.
-WORKDIR: dict[str, str] = {"swe-bench-live-multilang": "/testbed", "swe-bench-promax": "/testbed"}
+WORKDIR: dict[str, str] = {"swe-bench-live-multilang": "/testbed"}
 # Prints one key=value per line. BASE is replaced by the task's base commit.
 PROBE = """
 g() { git -c safe.directory='*' "$@"; }
@@ -71,7 +67,7 @@ def load_task(task_dir: Path) -> Task:
     image = config.get("environment", {}).get("docker_image")
     if image is None:
         first = (task_dir / "environment" / "Dockerfile").read_text(encoding="utf-8").splitlines()[0]
-        # SRB: a one-line `FROM <image>` Dockerfile; SGJ's Dockerfiles build the repo, so there is nothing to pull.
+        # SRB, SBL: the Dockerfile starts `FROM <image>`; anything else has nothing to pull.
         image = first.removeprefix("FROM ").strip() if first.startswith("FROM ") and len(first.split()) == 2 else None
     base_commit = config.get("metadata", {}).get("base_commit")
     tests_config = task_dir / "tests" / "config.json"
@@ -124,12 +120,6 @@ def probe_image(docker: list[str], dataset: str, task: Task) -> dict[str, str]:
     script = PROBE.replace("BASE", task.base_commit)
     command = [*docker, "run", "--rm", "--network", "none", "--entrypoint", "sh", *workdir, image, "-c", script]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    user = subprocess.run(
-        [*docker, "image", "inspect", "--format", "{{.Config.User}}", image],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    )
     base = subprocess.run(
         [*docker, "image", "inspect", "--format", "{{.Id}}", task.image],
         capture_output=True,
@@ -142,7 +132,6 @@ def probe_image(docker: list[str], dataset: str, task: Task) -> dict[str, str]:
     if result.returncode != 0:
         return {"error": f"docker run exit {result.returncode}: {result.stderr.strip()[-300:]}"}
     facts = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
-    facts["user"] = user.stdout.strip()
     return facts
 
 
@@ -158,8 +147,6 @@ def image_failures(checks: list[str], task: Task, facts: dict[str, str]) -> list
         failures.append(f"python3: {facts.get('python3')}")
     if "glibc" in checks and not facts.get("glibc", "").startswith("glibc"):
         failures.append(f"not glibc: {facts.get('glibc')}")
-    if "root" in checks and facts.get("user") not in ("", "root", "0", "0:0"):
-        failures.append(f"user {facts.get('user')}")
     return failures
 
 

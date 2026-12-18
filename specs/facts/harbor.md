@@ -9,6 +9,13 @@
   only with `--no-all`, for inspection.
 - `harbor lint` validates a task dir.
 - `[verifier] environment_mode = "separate"`: verifier runs in a fresh container from the task image.
+- `[environment] docker_image` set: Harbor runs that image as is and ignores `environment/Dockerfile` unless the
+  trial forces a build (`force_build`, default false); without it, Harbor builds the Dockerfile. A separate verifier
+  without its own image or `tests/Dockerfile` uses the same choice (`environments/definition.py`
+  `should_use_prebuilt_docker_image`, `models/task/verifier_mode.py`; source read 2026-12-18).
+  - So a Dockerfile that changes a named image has no effect: SWE-bench-Live's history-stripping Dockerfile never
+    ran in the dev baselines of 2026-12-13 and 2026-12-17, and agents read the fix from newer commits in up to 158
+    of 215 trials. Its acceptance check passed because it built the Dockerfile itself.
 - `[[verifier.collect]]` hooks run in the agent container after the agent phase; files written to `/logs/artifacts/`
   reach the verifier. Upstream SWE-bench Pro has `collect = []`, which must be removed first.
 - SWE-bench Pro with separate verifier + patch collect: oracle 1.0 on 21/21 tasks (all 11 repos), no-op 0.0.

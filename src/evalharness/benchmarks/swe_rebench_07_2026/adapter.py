@@ -10,6 +10,15 @@ import tomlkit
 from tomlkit.toml_document import TOMLDocument
 
 from evalharness import EvalHarnessError
+from evalharness.benchmarks.shared import (
+    COLLECT_TIMEOUT_SEC,
+    EXCLUDE_UNTRACKED,
+    GIT_IDENTITY,
+    HEALTHCHECK_TIMEOUT_SEC,
+    RECORD_START,
+    collect_patch,
+    start_checks,
+)
 from evalharness.split import Task
 
 NAME = "swe-rebench-07-2026"  # SRB-1
@@ -22,30 +31,13 @@ BASE_COMMIT = re.compile(r"[0-9a-f]{40}")  # SRB-7
 UPSTREAM_TEST = "upstream_test.sh"
 TEST_WRAPPER = Path(__file__).with_name("test.sh")
 
-# SRB-5: hooks run in the image's workdir, which is the repo in every TS image.
-GIT = "git -c safe.directory='*'"
-# Files untracked at the start come with the image and are in the verifier's fresh container too; as part of the
-# patch they would make it fail to apply. No image has a git identity, so the agent's `git commit` would fail.
-HEALTHCHECK = (
-    f"test -d .git && {GIT} config user.name agent && {GIT} config user.email agent@localhost && "
-    f"{GIT} ls-files --others --exclude-standard | sed 's|^|/|' >> .git/info/exclude && "
-    # SRB-5: the start as the image ships it; some images ship tracked files changed against the base.
-    f'start=$({GIT} stash create) && {GIT} update-ref refs/start "${{start:-HEAD}}"'
-)
-HEALTHCHECK_TIMEOUT_SEC = 300.0  # SRB-5: Harbor's 30 s default timed out when several containers started at once
-COLLECT_TIMEOUT_SEC = 300.0
 # SRB-8: as DeepSWE (DSW-8); upstream's 3000 s would end trials by wall-clock time, the turn limit is the budget.
 AGENT_TIMEOUT_SEC = 5400.0
 
 
+# SRB-5: hooks run in the image's workdir, which is the repo in every TS image.
 def collect_command() -> str:
-    # SRB-5: staged against the start, so uncommitted work and commits both count.
-    # SRB-5: renamed only once complete, so a failed or cut-off hook leaves no patch for the verifier to miss.
-    return (
-        f"mkdir -p /logs/artifacts && "
-        f"{GIT} add -A && {GIT} diff --cached --binary refs/start > /logs/artifacts/model.patch.tmp && "
-        "mv /logs/artifacts/model.patch.tmp /logs/artifacts/model.patch"
-    )
+    return collect_patch("refs/start")
 
 
 def fetch(dest: Path, harbor: list[str]) -> Path:
@@ -111,6 +103,11 @@ def check_shape(task_dir: Path, doc: TOMLDocument, config: dict[str, object]) ->
         raise EvalHarnessError(f"{NAME}: task {task_dir.name} has an unexpected shape; the adapter needs updating")
 
 
+def healthcheck(base_commit: str) -> str:
+    # PREP-16: before refs/start, whose commit is newer than the base.
+    return f"test -d .git && {start_checks(base_commit)} && {GIT_IDENTITY} && {EXCLUDE_UNTRACKED} && {RECORD_START}"
+
+
 def transform(task_dir: Path, doc: TOMLDocument, base_commit: str) -> None:
     """SRB-5, 6, 8: healthcheck before the agent, collect after it, grading in a fresh container, agent offline."""
     verifier = doc["verifier"]
@@ -120,7 +117,7 @@ def transform(task_dir: Path, doc: TOMLDocument, base_commit: str) -> None:
     verifier["collect"] = collect  # pyright: ignore[reportIndexIssue]
     doc["agent"]["network_mode"] = "no-network"  # pyright: ignore[reportIndexIssue]
     doc["agent"]["timeout_sec"] = AGENT_TIMEOUT_SEC  # pyright: ignore[reportIndexIssue]
-    doc["environment"]["healthcheck"] = {"command": HEALTHCHECK, "timeout_sec": HEALTHCHECK_TIMEOUT_SEC}  # pyright: ignore[reportIndexIssue]
+    doc["environment"]["healthcheck"] = {"command": healthcheck(base_commit), "timeout_sec": HEALTHCHECK_TIMEOUT_SEC}  # pyright: ignore[reportIndexIssue]
     (task_dir / "task.toml").write_text(tomlkit.dumps(doc), encoding="utf-8", newline="\n")  # PREP-15
 
     # SRB-6: upstream's script runs unchanged, after the wrapper applied the patch.

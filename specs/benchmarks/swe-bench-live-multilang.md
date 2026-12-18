@@ -72,7 +72,7 @@ writes every task dir from one dataset row.
   | `tests/test.sh`, `tests/grade.py` | shared by all tasks, kept in the adapter package |
 
 - **SBL-6** Collect as SRB-5, in `/testbed` (every checked image's workdir): before agent setup an
-  `[environment.healthcheck]` (timeout 300 s) adds every file untracked at that point to `.git/info/exclude` (anchored paths), sets a
+  `[environment.healthcheck]` (timeout 300 s) first runs the start checks (PREP-16), then adds every file untracked at that point to `.git/info/exclude` (anchored paths), sets a
   repo-local git identity (`user.name` `agent`, `user.email` `agent@localhost`) and records the starting worktree as `refs/start` (`git stash create`, a commit of the tracked files as the image ships them; `HEAD` if they are unchanged); after the agent phase
   one `[[verifier.collect]]` hook (timeout 300 s) writes all of the agent's changes against `refs/start` (commits, new
   files and binaries included; git-ignored and excluded files left out) to `/logs/artifacts/model.patch`. It writes `model.patch.tmp` and renames it to `model.patch` only once `git diff` has finished, so a hook that fails (e.g. `git add` on a leftover `.git/index.lock`) or times out leaves no `model.patch`, never a partial one.
@@ -134,13 +134,15 @@ writes every task dir from one dataset row.
   `MERGE_HEAD` and `CHERRY_PICK_HEAD`, expires every reflog and prunes unreachable objects (`git gc --prune=now`).
   The build fails unless `git rev-list --all --not <base_commit> --count` is then 0. The worktree, `HEAD` and the
   base commit's history are unchanged.
+  `task.toml` names no `docker_image`, so Harbor builds this Dockerfile for the agent and the verifier
+  (facts/harbor.md). The healthcheck checks the history again in the running container (PREP-16).
 
 ## Scenarios
 
 - **Fresh** (SBL-2, 3, 5): fake parquet files with kept and excluded rows → `prepare` → one task dir per kept row,
   with the files of SBL-5; excluded rows absent.
 - **History stripped** (SBL-10): kept row → `environment/Dockerfile` is `FROM <docker_image>` plus the `RUN` of
-  SBL-10, ending in the check against the row's `base_commit`.
+  SBL-10, ending in the check against the row's `base_commit`; `task.toml` names no `docker_image`.
 - **Bad row** (SBL-4): a row with a 7-digit `base_commit` → `prepare` fails naming the row; no dataset written.
 - **Resolved** (SBL-7): parser output with every F2P passing and every P2P passing → reward 1.0.
 - **P2P missing** (SBL-7): one P2P test without a result → reward 0.0.
@@ -160,5 +162,6 @@ writes every task dir from one dataset row.
 - **python3** (SBL-7): `python3 --version` works in every image.
 - **Base is HEAD** (SBL-6): in every image, `/testbed` is a git repo and `git rev-parse HEAD` equals `base_commit`.
 - **No future history** (SBL-10): in every image built from `environment/Dockerfile`, no commit newer than the base
-  is reachable (`git rev-list --all --not <base> --count` = 0).
+  is reachable (`git rev-list --all --not <base> --count` = 0). The gold run's healthcheck confirms it in the
+  container Harbor actually starts.
 - **Pi runs** (AGENT-2): every image is glibc (Debian bookworm on the 200 checked 2026-12-10).

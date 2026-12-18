@@ -20,7 +20,7 @@ Docker must be running for real runs.
 ## Use
 
 ```sh
-uv run evalharness prepare swe-bench-pro-v2   # once: build datasets/swe-bench-pro-v2/ (tasks + split)
+uv run evalharness prepare deepswe            # once: build datasets/deepswe/ (tasks + split)
 uv run evalharness run <setup.yaml>           # new run in runs/<name>-<timestamp>/
 uv run evalharness run runs/<run-dir>         # resume an interrupted run
 ```

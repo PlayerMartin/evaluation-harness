@@ -4,7 +4,7 @@ One file describes one experiment completely: what to run, against which model, 
 
 ```yaml
 name: glm-baseline-dev
-dataset: swe-bench-pro-v2       # a prepared dataset
+dataset: deepswe                # a prepared dataset
 split: dev                      # dev | eval
 repetitions: 3                  # trials per task
 concurrency: 3                  # attempts running at once
@@ -20,6 +20,7 @@ model:
 agent:
   extensions:                   # default: none
     - ../src/evalharness/extensions/turn_limit.ts   # built-in (AGENT-10)
+    - ../src/evalharness/extensions/todo.ts         # built-in (AGENT-16)
     - ../extensions/my-extension
     - ../extensions/single-file.ts
 ```

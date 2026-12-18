@@ -130,6 +130,8 @@ def test_history_stripped(hf: Path, tmp_path: Path) -> None:
     assert run.endswith(
         f"gc --prune=now --quiet && test \"$(git -c safe.directory='*' rev-list --all --not {BASE} --count)\" = 0"
     )
+    doc = tomllib.loads((datasets / NAME / "tasks" / TS_IDS[0] / "task.toml").read_text(encoding="utf-8"))
+    assert "docker_image" not in doc["environment"]
 
 
 def test_task_toml(hf: Path, tmp_path: Path) -> None:
@@ -157,7 +159,6 @@ def test_task_toml(hf: Path, tmp_path: Path) -> None:
     assert doc["agent"] == {"network_mode": "no-network", "timeout_sec": 5400.0}
     environment = doc["environment"]
     assert (environment["network_mode"], environment["cpus"], environment["memory_mb"]) == ("public", 4, 16384)
-    assert environment["docker_image"] == f"starryzhang/sweb.eval.x86_64.{JS_IDS[0]}"
 
 
 def test_run_tests_sh(hf: Path, tmp_path: Path) -> None:

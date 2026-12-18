@@ -14,12 +14,9 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [04-pi-agent.md](04-pi-agent.md) | Pi inside a Harbor trial | `AGENT` |
 | [05-execution.md](05-execution.md) | Outcomes, resume, interruption | `EXEC` |
 | [06-results.md](06-results.md) | Trial records and summary | `RES` |
-| [benchmarks/swe-bench-pro-v2.md](benchmarks/swe-bench-pro-v2.md) | SWE-bench Pro V2 JS/TS adapter | `SBP` |
 | [benchmarks/deepswe.md](benchmarks/deepswe.md) | DeepSWE 1.1 TS/JS adapter (held-out) | `DSW` |
 | [benchmarks/swe-bench-live-multilang.md](benchmarks/swe-bench-live-multilang.md) | SWE-bench-Live MultiLang TS/JS adapter | `SBL` |
 | [benchmarks/swe-rebench-07-2026.md](benchmarks/swe-rebench-07-2026.md) | SWE-rebench 07-2026 TypeScript adapter | `SRB` |
-| [benchmarks/swe-gen-js.md](benchmarks/swe-gen-js.md) | SWE-gen-JS TS/JS adapter | `SGJ` |
-| [benchmarks/swe-bench-promax.md](benchmarks/swe-bench-promax.md) | SWE-Bench ProMax v1 TypeScript adapter | `PMX` |
 | [benchmarks/dev-sanity.md](benchmarks/dev-sanity.md) | Fixed dev subset of DeepSWE, SWE-rebench and Live | `DSN` |
 | [open-questions.md](open-questions.md) | Undecided points | `Q` |
 | [facts/](facts/) | Verified behaviour of Harbor, Pi and the cerit endpoint | — |

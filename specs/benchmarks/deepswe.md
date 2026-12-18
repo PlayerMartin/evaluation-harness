@@ -25,9 +25,9 @@ iteration.
 - **DSW-4** Task id = the task dir name as downloaded (e.g. `arktype-json-schema-refs-dependencies`). A task without
   `[metadata] language` fails `prepare` (PREP-6); tasks in other languages are filtered out.
 - **DSW-5** Upstream's collect hook (`git diff --binary <base> HEAD`) captures only committed changes; Pi doesn't
-  commit, so the adapter replaces it. Before agent setup, an `[environment.healthcheck]` (timeout 300 s) adds every file untracked
+  commit, so the adapter replaces it. Before agent setup, an `[environment.healthcheck]` (timeout 300 s) runs the start checks against `base_commit_hash` (PREP-16), adds every file untracked
   at that point to `.git/info/exclude` (anchored paths) and sets a repo-local git identity (`user.name` `agent`,
-  `user.email` `agent@localhost`), as SBP-5. After the agent phase, the single `[[verifier.collect]]` hook writes
+  `user.email` `agent@localhost`). After the agent phase, the single `[[verifier.collect]]` hook writes
   all of the agent's changes against `[metadata] base_commit_hash` (commits, new files and binaries included;
   git-ignored and excluded files left out) as one patch to `/logs/artifacts/model.patch`. It writes `model.patch.tmp` and renames it to `model.patch` only once `git diff` has finished, so a hook that fails (e.g. `git add` on a leftover `.git/index.lock`) or times out leaves no `model.patch`, never a partial one. The base is the fixed
   sha, not a ref, so the agent can't move it; the agent can change the exclude list and the identity, which only

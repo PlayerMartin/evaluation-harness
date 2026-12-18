@@ -105,7 +105,7 @@ def remove_task_images(docker: list[str], patterns: list[str], idle_before: set[
         )
         for line in listing:
             repository, tag, image_id = line.split()
-            # Images pulled by digest only (e.g. ProMax, SWE-rebench) have no tag, and Docker may list no digest
+            # Images pulled by digest only (e.g. SWE-rebench) have no tag, and Docker may list no digest
             # for them, so they go by ID.
             image = f"{repository}:{tag}" if tag != "<none>" else image_id
             idle.add(image)

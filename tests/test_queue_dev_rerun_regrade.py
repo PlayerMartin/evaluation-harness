@@ -268,7 +268,7 @@ def position(kind: str, target: str = "", command_part: str = "") -> int:
 
 def test_real_steps_are_valid() -> None:
     """The real queue: Docker cleanup first (with running leftovers) and last; the GLM run moved and camunda dropped
-    before the Live re-prepare; all four datasets re-prepared before the flaky check; the flaky check alone before
+    before the Live re-prepare; all three datasets re-prepared before the flaky check; the flaky check alone before
     any agent work; re-runs DS first, then all regrades, DS first; no `uv sync`. Reads files only."""
     steps = rr.STEPS
     assert steps[0].command[-3:] == ("scripts/cleanup_docker.py", "--running", "--images")
@@ -278,21 +278,20 @@ def test_real_steps_are_valid() -> None:
             assert list(s.command[:3]) == rr.UV_RUN, s
     assert position("move", rr.GLM_LIVE_NAME) < position("drop", rr.LIVE) < position("command", command_part="prepare")
     prepares = [i for i, s in enumerate(steps) if "prepare" in s.command]
-    assert {steps[i].command[-1] for i in prepares} == {rr.LIVE, "deepswe", "swe-rebench-07-2026", "swe-bench-promax"}
+    assert {steps[i].command[-1] for i in prepares} == {rr.LIVE, "deepswe", "swe-rebench-07-2026"}
     flaky = [i for i, s in enumerate(steps) if "scripts/acceptance.py" in s.command]
     reruns = [i for i, s in enumerate(steps) if s.kind == "rerun"]
     regrades = [i for i, s in enumerate(steps) if s.kind == "regrade"]
     assert max(prepares) < min(flaky) and max(flaky) < min(reruns) and max(reruns) < min(regrades)
-    assert [steps[i].target for i in reruns] == [rr.DS_PROMAX, rr.DS_SWE_REBENCH, rr.DS_LIVE, rr.GLM_LIVE]
+    assert [steps[i].target for i in reruns] == [rr.DS_SWE_REBENCH, rr.DS_LIVE, rr.GLM_LIVE]
     assert [steps[i].target for i in regrades] == [rr.DS_LIVE, rr.GLM_LIVE]
     for i in flaky:
         command = steps[i].command
         assert command[command.index("--concurrency") + 1] == "1" and command[command.index("--repeat") + 1] == "3"
     # The run dirs and listed trials exist (the GLM run may still be in runs/ until step 2 moves it).
-    for target in (rr.DS_PROMAX, rr.DS_SWE_REBENCH, rr.DS_LIVE):
+    for target in (rr.DS_SWE_REBENCH, rr.DS_LIVE):
         assert (REPO / target / "setup.yaml").is_file(), target
     assert (REPO / rr.GLM_LIVE).is_dir() or (REPO / "runs" / rr.GLM_LIVE_NAME).is_dir()
-    assert all((REPO / rr.DS_PROMAX / "trials" / t).is_dir() for t in rr.LOST_PATCH)
     live_dev = set(read_split(REPO / "datasets" / rr.LIVE).dev)
     # D92: the hardware tasks failed their gold check alone and have left the split since.
     assert rr.HARDWARE_TASKS <= live_dev | GOLD_FAILS | VERIFIER_TIMEOUT

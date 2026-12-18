@@ -2,7 +2,7 @@
 
 The TypeScript tasks of the July 2026 SWE-rebench leaderboard snapshot, graded so the agent cannot influence its own
 grading. Upstream is in Harbor format but grades in the agent's own container and gives the agent network; the
-adapter hardens both, as SBP-5 and SBP-6 do.
+adapter hardens both.
 
 ## Requirements
 
@@ -24,7 +24,7 @@ adapter hardens both, as SBP-5 and SBP-6 do.
   `tests/config.json` holding a string `language` fails `prepare` (PREP-6); tasks in other languages are filtered out.
 - **SRB-5** Collect in the image's working directory (every TS image's workdir is its repo, e.g. `/vinext`;
   upstream's `test.sh` and Pi also start there): before agent setup an `[environment.healthcheck]` (timeout 300 s) checks
-  that the working directory holds `.git`, adds every file untracked at that point to `.git/info/exclude` (anchored paths),
+  that the working directory holds `.git`, runs the start checks against `base_commit` (PREP-16), adds every file untracked at that point to `.git/info/exclude` (anchored paths),
   sets a repo-local git identity (`user.name` `agent`, `user.email` `agent@localhost`) and records the starting worktree as `refs/start` (`git stash create`, a commit of the tracked files as the image ships them; `HEAD` if they are unchanged). After the agent
   phase one `[[verifier.collect]]` hook (timeout 300 s) writes all of the agent's changes against `refs/start`
   (commits, new files and binaries included; git-ignored and excluded files left out) to

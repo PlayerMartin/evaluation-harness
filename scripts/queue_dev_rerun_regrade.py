@@ -40,13 +40,10 @@ FLAKY_ORACLE_TASKS = [
     "nodejs__undici-5000",
 ]
 FLAKY_COMMIT_TASKS = ["Automattic__mongoose-15534"]
-DS_PROMAX = "runs/dev-baselines/saturated/deepseek-promax-dev-20261212-120909"
 DS_SWE_REBENCH = "runs/archive/.old-baselines/deepseek-swe-rebench-dev-20261212-084221"
 DS_LIVE = "runs/archive/.old-baselines/deepseek-live-dev-20261212-170815"
 GLM_LIVE_NAME = "glm-live-dev-20261213-230232"
 GLM_LIVE = f"runs/dev-baselines/{GLM_LIVE_NAME}"
-# Q-V6, D83: its collect failed and it was graded 0.0 without an error, so only a re-run can grade it.
-LOST_PATCH = ("angular__angular-c_55ac384__r1",)
 
 
 @dataclass(frozen=True)
@@ -75,12 +72,10 @@ STEPS: list[Step] = [
     Step("command", (*EVALHARNESS, "prepare", LIVE)),  # D77, D81, D83
     Step("command", (*EVALHARNESS, "prepare", "deepswe")),  # D83, D85
     Step("command", (*EVALHARNESS, "prepare", "swe-rebench-07-2026")),  # D83
-    Step("command", (*EVALHARNESS, "prepare", "swe-bench-promax")),  # D83
     # D80: alone, before anything else loads the machine; a dropped task shrinks the later steps by hand.
     acceptance("oracle", FLAKY_ORACLE_TASKS),
     acceptance("commit", FLAKY_COMMIT_TASKS),
     # DS first: its G7 headroom decides the sources (D70).
-    Step("rerun", target=DS_PROMAX, extra=LOST_PATCH),
     Step("rerun", target=DS_SWE_REBENCH),
     Step("rerun", target=DS_LIVE),
     Step("rerun", target=GLM_LIVE),

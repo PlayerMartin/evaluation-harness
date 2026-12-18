@@ -33,6 +33,14 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
 - **PREP-15** The dataset is byte-identical on Linux and Windows: task files keep upstream's line endings (LF),
   whatever the host's git `core.autocrlf`, and files `prepare` writes use LF. Task files run in Linux containers,
   where a CRLF test patch doesn't apply.
+- **PREP-16** No newer history: no agent ever sees a commit newer than its task's base. Every adapter's
+  `[environment.healthcheck]` runs the shared start checks (`evalharness/benchmarks/shared.py`) in the agent's
+  container, before agent setup and before it records any commit newer than the base (e.g. `refs/start`):
+  - `git rev-list --all --not <base> --count` must be 0, base = the task's base commit.
+  - A failing check fails the healthcheck, so the trial ends before agent setup (EXEC-6).
+  - Why in the container and not only in an image check: Harbor may run another image than the one built from
+    the task's Dockerfile (facts/harbor.md).
+  - Any further check every benchmark needs goes into the same shared start checks.
 
 ## Scenarios
 
@@ -43,4 +51,6 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
 - **Shape change** (PREP-6): an upstream task the adapter doesn't expect → `prepare` fails naming the task; no
   dataset written.
 - **Wrong count** (PREP-5): filter keeps a different number → `prepare` fails reporting expected and actual.
+- **History checked at start** (PREP-16): every adapter's prepared task → its healthcheck runs the shared start
+  checks against its base, before it records anything newer than the base.
 - **Windows checkout** (PREP-15): host git with `core.autocrlf=true` → no task file contains CRLF.

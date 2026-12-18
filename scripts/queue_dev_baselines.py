@@ -16,14 +16,12 @@ WAIT_SECONDS = 600
 EVALHARNESS_EXE = "evalharness.exe"
 # Commands as parameters so tests can substitute fakes, per AGENTS.md
 TASKLIST = ["tasklist"]
-DATASETS = ["swe-rebench-07-2026", "swe-bench-promax", "swe-bench-live-multilang"]
+DATASETS = ["swe-rebench-07-2026", "swe-bench-live-multilang"]
 # DS first: it screens (D12), so its baselines matter first; small sources first, so a broken one shows early.
 SETUPS = [
     "setups/swe-rebench-07-2026/deepseek-swe-rebench-dev.yaml",
-    "setups/swe-bench-promax/deepseek-promax-dev.yaml",
     "setups/swe-bench-live-multilang/deepseek-live-dev.yaml",
     "setups/swe-rebench-07-2026/glm-swe-rebench-dev.yaml",
-    "setups/swe-bench-promax/glm-promax-dev.yaml",
     "setups/swe-bench-live-multilang/glm-live-dev.yaml",
 ]
 # G7 (D47, D70): a source whose DS dev baseline solves more than this fails the headroom gate, so its GLM baseline
@@ -32,14 +30,12 @@ SATURATION = 0.85
 # The DS run each GLM run waits on.
 DS_OF_GLM = {
     "setups/swe-rebench-07-2026/glm-swe-rebench-dev.yaml": "setups/swe-rebench-07-2026/deepseek-swe-rebench-dev.yaml",
-    "setups/swe-bench-promax/glm-promax-dev.yaml": "setups/swe-bench-promax/deepseek-promax-dev.yaml",
     "setups/swe-bench-live-multilang/glm-live-dev.yaml": "setups/swe-bench-live-multilang/deepseek-live-dev.yaml",
 }
 STEPS: list[list[str]] = [
     ["uv", "sync"],  # pyarrow was installed alone while a run held the venv (plan.md todo)
     # Re-prepared: its tasks predate the 5400 s agent timeout (SRB-8); PREP-10 keeps the split.
     ["uv", "run", "evalharness", "prepare", "swe-rebench-07-2026"],
-    ["uv", "run", "evalharness", "prepare", "swe-bench-promax"],
     *(["uv", "run", "python", "scripts/acceptance.py", dataset, "--split", "dev"] for dataset in DATASETS),
     *(["uv", "run", "evalharness", "run", setup] for setup in SETUPS),
 ]
