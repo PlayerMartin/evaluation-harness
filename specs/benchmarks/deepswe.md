@@ -64,4 +64,5 @@ Shared gates in [07-acceptance.md](../07-acceptance.md) (ACC); the facts they re
     `f2p_node_ids`, `p2p_node_ids`.
   - Gold patch `solution/solution.patch`; test patch `tests/test.patch`.
   - Per-test results: the grader's `verifier/ctrf.json`, one entry per graded test named `[f2p] <id>` or
-    `[p2p] <id>`; a test passes when its `status` is `passed` (the grader counts a missing test as failed).
+    `[p2p] <id>`, with the id whitespace-stripped as the grader strips it; a test passes when its `status` is
+    `passed` (the grader counts a missing test as failed).
