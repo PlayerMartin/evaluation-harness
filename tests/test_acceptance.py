@@ -307,8 +307,77 @@ diff --git a/src/setup.js b/src/setup.js
         "Snapshots (ACC-21): test/__snapshots__/a.snap",
         "Dependency change (ACC-22)",
     ]
-    hidden = live_task(gold_patch=gold, test_patch=test, instruction="Fix it.")
+    graded = ("version.test.ts > parses versions",)
+    hidden = live_task(gold_patch=gold, test_patch=test, f2p=graded, instruction="Fix it.")
     assert "Hidden interface (ACC-10): parseVersion, src/version.ts" in definition_reasons(hidden)
+    ungraded = live_task(gold_patch=gold, test_patch=test, instruction="Fix it.")  # its F2P test is in another file
+    assert not any("ACC-10" in r for r in definition_reasons(ungraded))
+
+
+def test_embedded_media_in_code() -> None:
+    """ACC-11: an image only inside Markdown code is text, not flagged; outside it is flagged."""
+    code = "Remove embeds (`![alt](x.png)`).\n\n```jsx\n<img src={a} />\n```\n"
+    assert definition_reasons(live_task(instruction=code)) == []
+    assert definition_reasons(live_task(instruction=code + "See ![shot](x.png).")) == ["Embedded media (ACC-11)"]
+
+
+def test_new_test_graded_by_decoded_or_suite_title() -> None:
+    """ACC-19: a title is matched decoded and trimmed; a new suite's title matches a suite-level id."""
+
+    def test_patch(lines: str) -> str:
+        return f"diff --git a/a.test.js b/a.test.js\n--- a/a.test.js\n+++ b/a.test.js\n@@ -1 +1,3 @@\n{lines}"
+
+    escaped = test_patch("+test('\\nignores the h\\'X\\' tag', () => {\n")
+    graded = ("a.test.js > ignores the h'X' tag",)
+    assert definition_reasons(live_task(test_patch=escaped, f2p=graded)) == []
+    suite = test_patch("+  test.describe('with layout', () => {\n+    test('single node layout', () => {\n")
+    assert definition_reasons(live_task(test_patch=suite, f2p=("a.test.js::with layout [chromium]",))) == []
+    ungraded = live_task(test_patch=suite, f2p=("a.test.js::other suite [chromium]",))
+    assert definition_reasons(ungraded) == ["New tests not graded (ACC-19)"]
+
+
+def test_hidden_interface_in_prose() -> None:
+    """Hidden interface in prose (ACC-10): a name only in a comment or test title, a file in a named new package."""
+    gold = """diff --git a/src/marker.ts b/src/marker.ts
+--- a/src/marker.ts
++++ b/src/marker.ts
+@@ -1 +1,2 @@
++export class MarkerTag {}
+diff --git a/packages/group/alpha/lib/helper.js b/packages/group/alpha/lib/helper.js
+new file mode 100644
+--- /dev/null
++++ b/packages/group/alpha/lib/helper.js
+@@ -0,0 +1 @@
++module.exports = Helper;
+"""
+    test = """diff --git a/test/marker.test.ts b/test/marker.test.ts
+--- /dev/null
++++ b/test/marker.test.ts
+@@ -0,0 +1,4 @@
++// MarkerTag marks the item
++it("only MarkerTag marks it", () => isMarked(mark()));
++var Helper = require( './../lib/helper.js' );
+"""
+    graded = ("only MarkerTag marks it",)
+    task = live_task(gold_patch=gold, test_patch=test, f2p=graded, instruction="Add the package `Group/Alpha`.")
+    assert definition_reasons(task) == []
+    other_package = live_task(gold_patch=gold, test_patch=test, f2p=graded, instruction="Add the package `group/beta`.")
+    assert definition_reasons(other_package) == ["Hidden interface (ACC-10): packages/group/alpha/lib/helper.js"]
+
+
+def test_own_version() -> None:
+    """Own version (ACC-22): a new package.json whose only version line is its own version is not flagged."""
+    gold = """diff --git a/packages/alpha/package.json b/packages/alpha/package.json
+new file mode 100644
+--- /dev/null
++++ b/packages/alpha/package.json
+@@ -0,0 +1,4 @@
++{
++  "name": "alpha",
++  "version": "0.0.0"
++}
+"""
+    assert definition_reasons(live_task(gold_patch=gold)) == []
 
 
 def test_definition_flags_only(project: Path) -> None:
@@ -322,8 +391,9 @@ def test_definition_flags_only(project: Path) -> None:
 
 
 def test_duplicates() -> None:
-    """ACC-14: the same repo and F2P set -> both flagged, each naming the other."""
+    """ACC-14: the same repo, base commit and F2P set -> both flagged, each naming the other."""
     tasks = [live_task(id="t1"), live_task(id="t2"), live_task(id="t3", f2p=("other",))]
+    tasks.append(live_task(id="t4", base_commit="b" * 40))  # a later fix graded by the same test
     assert duplicates(tasks) == {"t1": ["t2"], "t2": ["t1"]}
 
 

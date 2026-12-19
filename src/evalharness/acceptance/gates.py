@@ -22,6 +22,8 @@ EXPORT_DECLARATION = re.compile(
 )
 EXPORT_LIST = re.compile(r"\bexport\s*(?:type\s*)?\{([^}]*)\}")
 IMPORT = re.compile(r"""(?:\bfrom\s*|\brequire\(\s*)['"]([^'"]+)['"]""")
+SUITE_TITLE = re.compile(r"""\b(?:describe|it|test)(?:\.\w+)*\(\s*(['"`])(.*?)\1""")
+COMMENT_LINE = ("//", "/*", "*")
 # ACC-11
 EMBEDDED_MEDIA = re.compile(
     r"!\[[^\]]*\]\(|<img\b|<video\b|https?://\S+\.(?:png|gif|jpe?g|webp|svg|mp4|mov|webm)\b"
@@ -29,13 +31,18 @@ EMBEDDED_MEDIA = re.compile(
     r"|https?://github\.com/user-attachments/assets/",
     re.IGNORECASE,
 )
+# Markdown shows code (fenced blocks, inline spans) as text: an image there is an example, not an image.
+MARKDOWN_CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 # ACC-19
-TEST_TITLE = re.compile(r"""\b(?:it|test)(?:\.(?:only|each|concurrent|skip))?\(\s*(['"`])(.*?)\1""")
+# A suite's title counts: some runners name a test only by its suite. An escaped quote doesn't end a title.
+TEST_TITLE = re.compile(r"""\b(?:describe|it|test)(?:\.(?:only|each|concurrent|skip))?\(\s*(['"`])((?:\\.|.)*?)\1""")
+ESCAPE = re.compile(r"\\(.)")
+ESCAPED = {"n": "\n", "t": "\t"}
 # ACC-20
 CAPITAL_STRING = re.compile(r"""(['"])([A-Z][A-Za-z0-9_ .\-]{6,})\1""")
 # ACC-22
 LOCKFILES = ("package-lock.json", "yarn.lock", "pnpm-lock.yaml")
-VERSION_LINE = re.compile(r'^\s*"[^"]+"\s*:\s*"[\d^~]')
+VERSION_LINE = re.compile(r'^\s*"([^"]+)"\s*:\s*"[\d^~]')
 # ACC-13, ACC-21: test paths.
 TEST_SEGMENTS = {
     "__tests__",
@@ -201,16 +208,20 @@ def definition_reasons(task: AcceptanceTask) -> list[str]:
     instruction = task.instruction.lower()
     reasons = []
 
-    hidden = [n for n in exported_names(gold_added) if hidden_name(n, gold_removed, test_added, instruction)]
-    imported_stems = {import_stem(m.group(1)) for m in IMPORT.finditer(test_added)}
+    # ACC-10: only the test files an F2P test belongs to decide the reward, so only they can need a name.
+    graded_added = "\n".join(line for f in test if has_f2p_test(f, task.f2p) for line in f.added)
+    test_code = code_text(graded_added)
+    hidden = [n for n in exported_names(gold_added) if hidden_name(n, gold_removed, test_code, instruction)]
+    imported_stems = {import_stem(m.group(1)) for m in IMPORT.finditer(graded_added)}
     for f in gold:
         stem = import_stem(f.path)
         if f.new and stem != "index" and stem in imported_stems and stem.lower() not in instruction:
-            hidden.append(f.path)
+            if not in_named_package(f.path, gold, instruction):
+                hidden.append(f.path)
     if hidden:
         reasons.append(f"Hidden interface (ACC-10): {', '.join(hidden)}")
 
-    if EMBEDDED_MEDIA.search(task.instruction):
+    if EMBEDDED_MEDIA.search(MARKDOWN_CODE.sub("", task.instruction)):
         reasons.append("Embedded media (ACC-11)")
 
     long_lines = [line.strip() for line in gold_added if len(line.strip()) > 25]
@@ -225,7 +236,8 @@ def definition_reasons(task: AcceptanceTask) -> list[str]:
     if shared:
         reasons.append(f"Patch scope (ACC-13): gold patch changes {', '.join(shared)}")
 
-    titles = {m.group(2) for m in TEST_TITLE.finditer(test_added) if "${" not in m.group(2) and "%" not in m.group(2)}
+    raw_titles = [m.group(2) for m in TEST_TITLE.finditer(test_added)]
+    titles = {title_text(t) for t in raw_titles if "${" not in t and "%" not in t} - {""}
     graded_ids = "\n".join(task.f2p)
     if titles and not any(title in graded_ids for title in titles):
         reasons.append("New tests not graded (ACC-19)")
@@ -268,6 +280,37 @@ def hidden_name(name: str, gold_removed: str, test_added: str, instruction: str)
     )
 
 
+def has_f2p_test(f: PatchFile, f2p: tuple[str, ...]) -> bool:
+    """ACC-10: an F2P id names the test file, or holds a suite or test title the file adds."""
+    ids = "\n".join(f2p)
+    titles = {m.group(2) for m in SUITE_TITLE.finditer("\n".join(f.added)) if len(m.group(2)) > 3}
+    return f.path.split("/")[-1] in ids or any(title in ids for title in titles)
+
+
+def title_text(literal: str) -> str:
+    """ACC-19: a title literal as test ids show it: escapes decoded, ends trimmed."""
+    return ESCAPE.sub(lambda m: ESCAPED.get(m.group(1), m.group(1)), literal).strip()
+
+
+def code_text(added: str) -> str:
+    """ACC-10: the added lines without comment lines and test titles, which name things only in prose."""
+    lines = [line for line in added.splitlines() if not line.lstrip().startswith(COMMENT_LINE)]
+    return SUITE_TITLE.sub("", "\n".join(lines))
+
+
+def in_named_package(path: str, gold: list[PatchFile], instruction: str) -> bool:
+    """ACC-10: the instruction names a folder above `path` (its last 2+ segments) where the gold only adds files."""
+    folders = path.split("/")[:-1]
+    for end in range(len(folders), 0, -1):
+        folder = "/".join(folders[:end]) + "/"
+        if not all(f.new for f in gold if f.path.startswith(folder)):
+            continue
+        for start in range(end - 1):
+            if "/".join(folders[start:end]).lower() in instruction:
+                return True
+    return False
+
+
 def import_stem(path: str) -> str:
     name = path.rstrip("/").split("/")[-1]
     return name.split(".")[0]
@@ -290,15 +333,21 @@ def dependency_change(f: PatchFile) -> bool:
     name = f.path.split("/")[-1]
     if name in LOCKFILES:
         return True
-    return name == "package.json" and any(VERSION_LINE.match(line) for line in (*f.added, *f.removed))
+    return name == "package.json" and any(dependency_line(line) for line in (*f.added, *f.removed))
+
+
+def dependency_line(line: str) -> bool:
+    match = VERSION_LINE.match(line)
+    # ACC-22: `version` is the package's own version, e.g. a new package's "0.0.0".
+    return match is not None and match.group(1) != "version"
 
 
 def duplicates(tasks: list[AcceptanceTask]) -> dict[str, list[str]]:
-    """ACC-14: per task, the other tasks of the same repo with the same F2P set."""
-    groups: dict[tuple[str, frozenset[str]], list[str]] = {}
+    """ACC-14: per task, the other tasks of the same repo and base commit with the same F2P set."""
+    groups: dict[tuple[str, str, frozenset[str]], list[str]] = {}
     for task in tasks:
         if task.f2p:
-            groups.setdefault((task.repo, frozenset(task.f2p)), []).append(task.id)
+            groups.setdefault((task.repo, task.base_commit, frozenset(task.f2p)), []).append(task.id)
     found: dict[str, list[str]] = {}
     for ids in groups.values():
         for task_id in ids:

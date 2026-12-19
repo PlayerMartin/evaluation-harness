@@ -15,7 +15,7 @@ writes every task dir from one dataset row.
   - Grading reproduced from `microsoft/SWE-bench-Live` @ `f04ca5c17493fea076b3ae0eee7d21916c074bda`
     (`evaluation/evaluation.py`) and its runtime `microsoft/RepoLaunch` @
     `c4b623d930f3728e5338664bb634021b98492cbf` (`launch/core/platforms/linux.py`, `launch/scripts/parser.py`).
-- **SBL-2** Keep every row of both files (219). `excluded.json` (PREP-17) drops 30 of them, each with its reason
+- **SBL-2** Keep every row of both files (219). `excluded.json` (PREP-17) drops 78 of them, each with its reason
   and the run that showed it: gold patches that change no JS/TS file (out of scope), images missing on Docker Hub,
   gold patches that fail, are flaky, never report the expected tests or hit the verifier timeout, and an F2P id
   holding a test duration. The table counts the tasks after exclusions.
@@ -26,7 +26,7 @@ writes every task dir from one dataset row.
   | `js` | 108 | 91 | 23 | 68 |
   | **Total** | **219** | **189** | **43** | **146** |
 
-- **SBL-3** Expected task count: 189 (PREP-5).
+- **SBL-3** Expected task count: 141 (PREP-5).
 - **SBL-4** Task id = `instance_id` (e.g. `owid__owid-grapher-5115`). Every row of both files is checked before
   anything is written; any other shape fails `prepare` (PREP-6), naming the row: the columns `instance_id`,
   `base_commit`, `docker_image`, `problem_statement`, `patch`, `test_patch`, `log_parser` are strings and

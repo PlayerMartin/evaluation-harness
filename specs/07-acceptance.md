@@ -103,27 +103,38 @@ starting with `test.` (e.g. DeepSWE's `test.sh` runner, `test.tsconfig.json`), o
 `vitest.config.<ext>`, `vitest.<name>.config.<ext>` (likewise `jest`, `playwright`), `karma.conf.<ext>` or
 `.mocharc*`.
 
-- **ACC-10** Hidden interface: the agent can only guess a name the hidden tests need. Flagged:
+- **ACC-10** Hidden interface: the agent can only guess a name the graded tests need. Only the added lines of a test
+  file with an F2P test count: an F2P id names the file, or holds a `describe(`, `it(` or `test(` title (over 3
+  characters) the file adds. A name only other tests use decides no reward. Flagged:
   - a name the gold patch's added lines export (`export [default] [async] function|function*|const|let|var|class|
     interface|type|enum <name>`, or a name in `export { ... }`, its alias after `as`), longer than 3 characters,
-    not in the gold patch's removed lines, found as a whole word in the test patch's added lines and not in the
-    instruction (case-insensitive);
-  - a file the gold patch creates (`new file mode`), other than `index.*`, that the test patch's added lines import
+    not in the gold patch's removed lines, found as a whole word in those added lines and not in the
+    instruction (case-insensitive). Comment lines (starting with `//`, `/*` or `*`) and the quoted titles of
+    `describe(`, `it(` and `test(` calls don't count: a test that only names it in prose doesn't need it;
+  - a file the gold patch creates (`new file mode`), other than `index.*`, that those added lines import
     (`from '...<stem>'` or `require('...<stem>')`, with or without its extension), its stem not in the instruction
-    (case-insensitive).
+    (case-insensitive). Not when the instruction names a folder above the file (the end of that folder's path, at
+    least two segments, case-insensitive) in which every file the gold patch changes is new: the instruction asks
+    for a new package, whose layout follows the packages beside it.
 - **ACC-11** Embedded media: the agent reads the instruction as text and has no network, so it can't see an image or
   video the issue shows. Flagged when the instruction has a Markdown image (`![...](`), an `<img` or `<video` tag, a
   link to a media file (`.png`, `.gif`, `.jpg`, `.jpeg`, `.webp`, `.svg`, `.mp4`, `.mov`, `.webm`) or a GitHub
-  upload (`https://github.com/user-attachments/assets/`, which has no extension), case-insensitive.
+  upload (`https://github.com/user-attachments/assets/`, which has no extension), case-insensitive. Not inside
+  Markdown code (a ```` ``` ```` block or a `` `...` `` span on one line): it shows as text, e.g. an example of the
+  image syntax or a test value.
 - **ACC-12** Solution in the instruction: at least half of the gold patch's added lines longer than 25 characters
   (stripped) appear verbatim in the instruction.
 - **ACC-13** Patch scope: the test patch changes a file that isn't a test path, or the gold patch changes a file the
   test patch changes.
-- **ACC-14** Duplicates: another task of the same dataset has the same repo and the same F2P list (as a set). Both
-  are flagged, each naming the other.
+- **ACC-14** Duplicates: another task of the same dataset has the same repo, the same base commit and the same F2P
+  list (as a set). Both are flagged, each naming the other. Consecutive fixes of one repo can share a graded test,
+  but not their base commit.
 - **ACC-19** New tests not graded: the test patch's added lines define tests (`it(`, `test(`, optionally
   `.only`/`.each`/`.concurrent`/`.skip`, with a quoted title holding no `${` or `%`), but no F2P id contains any of
-  the titles, so the fix's own tests decide nothing.
+  the titles, so the fix's own tests decide nothing. A title is read as the string it is: its backslash escapes
+  decoded (`\n` a newline, `\t` a tab, any other escaped character itself) and its ends trimmed, as test ids show
+  it. The title of a `describe(` the added lines define counts too: some runners name a test only by its suite
+  (e.g. `file::suite [browser]`), and a new suite holds only new tests.
 - **ACC-20** Ids defined by the fix: a quoted string in the gold patch's added lines, starting with a capital and
   at least 7 characters of letters, digits, `_`, space, `.` or `-`, is part of an F2P id but in neither the test
   patch nor the instruction (case-insensitive). The agent's own choice of that string (e.g. a rule's display name
@@ -132,7 +143,8 @@ starting with `test.` (e.g. DeepSWE's `test.sh` runner, `test.tsconfig.json`), o
   `.html` file, so the tests require exact output, which the instruction rarely states.
 - **ACC-22** Dependency change: the gold patch changes a `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml`, or a
   `package.json` line of the form `"<package>": "<version>"` with a version starting with a digit, `^` or `~`. The
-  agent works offline and can't install it, so it can't build or test the target state.
+  agent works offline and can't install it, so it can't build or test the target state. The key `version` is the
+  package's own version, not a dependency: a new package's `"version": "0.0.0"` is not flagged.
 
 ## Limitations
 
@@ -145,6 +157,8 @@ Not checked, reported with the results:
   as gold failing (ACC-6), and two tests cut to the same id would be graded as one.
 - Date-dependent tests: a test that breaks between acceptance and a later run shows as gold failing then.
 - Agent tests named like graded ones (SBL-7).
+- Graded tests unrelated to the fix: an F2P test that tests something else (e.g. it failed at the base commit for
+  another reason and passed after it) rewards nothing the instruction asks for. Found only by manual review.
 
 ## Running
 
@@ -194,6 +208,10 @@ Not checked, reported with the results:
   `package-lock.json` and `packages/x/yarn.lock` → not flagged.
 - **Named branch** (ACC-25): instruction "branch from main", the image has only `master` → `review`.
 - **Static flags** (ACC-10–14, 19–22): a task for each gate's pattern is flagged, a task without it isn't.
+- **Own version** (ACC-22): the gold patch adds a `package.json` whose only version line is `"version": "0.0.0"` →
+  not flagged.
+- **Hidden interface in prose** (ACC-10): an exported name the test patch uses only in a comment or a test title,
+  and a new file in a new package the instruction names → not flagged.
 - **Definition flags only** (ACC-3, 10–14, 19–22): hidden interface and snapshots flagged, every other gate passes →
   `review`, never `drop`.
 - **Infrastructure** (ACC-3, 4a): every try of a gold run ends in an infrastructure exception → `undecided`, after 3

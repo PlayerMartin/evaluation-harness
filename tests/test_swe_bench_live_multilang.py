@@ -20,8 +20,8 @@ PARSER = (
     "def parser(log: str) -> dict[str, str]:\n    return dict(line.split(' ', 1)[::-1] for line in log.splitlines())\n"
 )
 # SBL-2: counts per split, every row kept (exclusions are PREP-17's).
-TS_IDS = [f"org__ts-repo-{i}" for i in range(98)]
-JS_IDS = [f"org__js-repo-{i}" for i in range(91)]
+TS_IDS = [f"org__ts-repo-{i}" for i in range(65)]
+JS_IDS = [f"org__js-repo-{i}" for i in range(76)]
 
 
 def record(instance_id: str, **changes: object) -> dict[str, object]:
@@ -68,7 +68,7 @@ def tree_bytes(root: Path) -> dict[str, bytes]:
 
 
 def test_fresh(hf: Path, tmp_path: Path) -> None:
-    """PREP-5, PREP-7, PREP-15, SBL-1..5, SBL-9: both pinned files read; 189 tasks kept;
+    """PREP-5, PREP-7, PREP-15, SBL-1..5, SBL-9: both pinned files read; 141 tasks kept;
     a fresh split by split name; one task dir per row with the files of SBL-5; LF only."""
     datasets = tmp_path / "datasets"
     summary = run_prepare(hf, datasets)
@@ -208,7 +208,7 @@ def test_duplicate_id(hf: Path, tmp_path: Path) -> None:
 def test_wrong_count(hf: Path, tmp_path: Path) -> None:
     """PREP-5, SBL-3: the filter keeps a different number -> fails reporting expected and actual."""
     write_parquet(hf, "ts", [record(i) for i in TS_IDS + ["org__extra-1"]])
-    with pytest.raises(EvalHarnessError, match=r"expected 189 tasks, kept 190 \(0 excluded\)"):
+    with pytest.raises(EvalHarnessError, match=r"expected 141 tasks, kept 142 \(0 excluded\)"):
         run_prepare(hf, tmp_path / "datasets")
 
 
