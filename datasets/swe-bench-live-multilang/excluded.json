@@ -42,7 +42,10 @@
   "simple-icons__simple-icons-13659": "Out of scope: the gold patch changes no JS/TS file (JSON, Markdown, Python, Ruby, CSS only)",
   "stdlib-js__stdlib-5914": "Gold fails (ACC-6): an unrelated failing test stops `make test` before `@stdlib/plot` and `@stdlib/string`, which hold every expected test (runs/archive/acceptance-swe-bench-live-multilang-20261216-151236)",
   "stdlib-js__stdlib-7672": "Out of scope: the gold patch changes no JS/TS file (JSON, Markdown, Python, Ruby, CSS only)",
+  "sveltejs__svelte-16502": "Hidden interface (ACC-10): the only F2P test expects a new compile error `duplicate_class_field` with an exact message and source range, none named in the instruction, which suggests a getter transform or a warning instead",
   "taiga-family__taiga-ui-11501": "Gold fails (ACC-6): 221 of 265 F2P ids never report, they depend on interleaved nx output, alone on an idle machine (runs/archive/acceptance-swe-bench-live-multilang-20261216-151236)",
   "thlorenz__doctoc-329": "Dependency change (ACC-22): the gold patch bumps `anchor-markdown-header` 0.8.2 to 0.8.3 and calls `anchor()` with a 4th argument only 0.8.3 takes; the image has 0.8.2 and the offline agent can't install 0.8.3",
+  "twentyhq__twenty-13858": "Hidden interface (ACC-10): 5 of 14 F2P tests import `applyTableAliasOnWhereCondition` from a new `twenty-orm/utils/apply-table-alias-on-where-condition.ts` with an object signature, none named in the instruction; the other 9 F2P are unrelated to the fix",
+  "unplugin__unplugin-vue-components-858": "Hidden interface (ACC-10): the only F2P test calls `escapeSpecialChars` from `src/core/utils.ts`, a helper the instruction doesn't name, with exact escaping of parentheses",
   "vercel__ai-7326": "Gold fails (ACC-6): gold scored 0.0 (runs/archive/acceptance-swe-bench-live-multilang-20261212-032305)"
 }
