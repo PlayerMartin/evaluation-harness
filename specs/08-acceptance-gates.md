@@ -52,8 +52,9 @@ test), a file named `test.*`, or a test runner config (Vitest, Jest, Playwright,
   - an export the gold patch adds (ES module, TypeScript or CommonJS; > 3 characters; not a default export, not also
     removed), used in the code the test patch adds to any test file, not in the instruction (whole word, any case).
     Use only in comments or test titles doesn't count;
-  - a file the gold patch creates and the added test code imports, its name not in the instruction (`index.*` by its
-    folder's name).
+  - a file the gold patch creates and the added test code imports (`import`, `import()`, `require()`), its name not
+    in the instruction (`index.*` by its folder's name). A relative import counts when it resolves to the file; an alias or package import (`~/a/b`,
+    `@scope/pkg/a/b`) when the rest of its path ends the file's path; a package's root import by its name.
 - **ACC-11** Embedded media: the instruction embeds an image or video (Markdown, HTML) or links a media file or a
   GitHub upload, outside Markdown code. The agent reads text offline.
 - **ACC-12** Solution in the instruction: ≥ half of the gold patch's added lines longer than 25 characters (trimmed)
