@@ -1,6 +1,7 @@
 """Command line: `evalharness prepare | run | regrade | accept`, run from the project folder."""
 
 import argparse
+import io
 import os
 import sys
 from pathlib import Path
@@ -34,6 +35,10 @@ def main(argv: list[str] | None = None) -> int:
     accept_parser.add_argument("--regrade", type=Path, help="runs/<run-dir> to judge again from its trials instead")
     accept_parser.add_argument("--concurrency", type=int, default=4, help="tasks checked at once (default: 4)")
     args = parser.parse_args(argv)
+    # Task ids and test names hold any character; a console or pipe in a narrower encoding (Windows' cp1252) would
+    # crash the run at its progress line, so what it can't show becomes `?`.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")
     try:
         if args.command == "prepare":
             prepare_command(args)

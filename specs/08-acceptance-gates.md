@@ -32,13 +32,18 @@ made only where it can never hide a real problem.
   fails under load makes gold flaky.
 - **ACC-7** No-op fails: a run that changes no code must reward 0.0; 1.0 → `drop`. Its patch adds one empty file (an
   empty patch gets 0.0 on Live without tests running, SBL-7). First it records the probe of the repo for ACC-5, 8,
-  24, 25: HEAD, changed tracked files, local branches, C library, which ACC-8 texts the source holds.
-- **ACC-18** Labels: in the no-op run every F2P test fails and every P2P test passes, as the benchmark's grader
-  judges it; else `review`, naming the tests. An F2P passing without the fix tests nothing; a P2P failing without it
-  is mislabelled or flaky. No per-test results → `review`.
+  24, 25: HEAD, changed tracked files, local branches, C library, which ACC-8 texts it searched and which the source
+  holds.
+- **ACC-18** Labels, judged in the no-op run as the benchmark's grader judges it; `review`, naming the tests:
+  - a P2P test fails: mislabelled or flaky;
+  - no failing F2P test is from the test patch (its id holds a title the patch adds or its test file's name): the
+    grade rests on no test of the fix. Names the F2P tests passing and those failing. An F2P test passing beside a
+    failing test of the fix is harmless: that test still has to pass;
+  - no per-test results.
 - **ACC-8** Time-dependent ids: a graded id holding a duration (`102ms`, `1.5 s`) or a date (`2026-01-31`) that is
   in neither the test patch nor the base source → `review`: a runtime value changes per run, so the test is never
-  found again; `retries after 500ms` from the source is stable.
+  found again; `retries after 500ms` from the source is stable. Without a probe (the runs ended earlier), or for a
+  text the probe didn't search, the source is unknown: flagged, marked as unchecked, so the drop or review names it.
 - **ACC-9** Verifier headroom: the slowest online gold verifier phase ≤ half the task's verifier timeout, else
   `review`: an agent's patch may be slower and trials share the machine.
 

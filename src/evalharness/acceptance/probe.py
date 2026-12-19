@@ -20,7 +20,9 @@ g diff --binary HEAD -- . {lockfile_excludes} > {shipped_diff}
 g for-each-ref --format='%(refname:short)' refs/heads | sed 's/^/acceptance-branch: /'
 echo "acceptance-glibc: $(getconf GNU_LIBC_VERSION 2>&1 | head -1)"
 while IFS= read -r text; do
-  if [ -n "$text" ] && g grep -q -F -e "$text"; then echo "acceptance-found: $text"; fi
+  [ -n "$text" ] || continue
+  echo "acceptance-searched: $text"
+  if g grep -q -F -e "$text"; then echo "acceptance-found: $text"; fi
 done < /solution/{texts_file}
 touch {nop_file}
 """
@@ -43,4 +45,5 @@ def parse_probe(oracle_log: str) -> Probe:
         branches=tuple(b.strip() for b in values.get("branch", [])),
         glibc=values.get("glibc", [""])[0],
         found=tuple(values.get("found", [])),
+        searched=tuple(values.get("searched", [])),
     )

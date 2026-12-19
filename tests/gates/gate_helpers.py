@@ -58,8 +58,9 @@ def make_probe(
     branches: tuple[str, ...] = (),
     glibc: str = "glibc 2.36",
     found: tuple[str, ...] = (),
+    searched: tuple[str, ...] = (),
 ) -> Probe:
-    return Probe(head=head, status=status, branches=branches, glibc=glibc, found=found)
+    return Probe(head=head, status=status, branches=branches, glibc=glibc, found=found, searched=searched)
 
 
 def evidence(

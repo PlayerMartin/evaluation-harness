@@ -66,6 +66,7 @@ def read_probe_line(probe: dict) -> Probe:
         branches=tuple(probe["branches"]),
         glibc=probe["glibc"],
         found=tuple(probe["found"]),
+        searched=tuple(probe.get("searched", [])),
     )
 
 

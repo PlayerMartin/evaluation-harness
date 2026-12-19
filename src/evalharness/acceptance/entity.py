@@ -120,7 +120,8 @@ class Probe:
     status: tuple[str, ...]
     branches: tuple[str, ...]
     glibc: str
-    found: tuple[str, ...]
+    found: tuple[str, ...]  # ACC-8 texts the base repo holds
+    searched: tuple[str, ...]  # ACC-8 texts it looked for; a probe from before this field has none
 
     @property
     def is_glibc(self) -> bool:
