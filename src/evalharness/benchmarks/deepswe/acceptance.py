@@ -41,7 +41,8 @@ def graded_results(task: AcceptanceTask, verifier_dir: Path) -> dict[str, bool] 
     if not path.is_file():
         return None
     tests = read_json(path)["results"]["tests"]
-    # The grader names each graded test `[f2p] <id>` / `[p2p] <id>`; a missing one counts as failed.
+    # DSW-10: the grader names each graded test `[f2p] <id>` / `[p2p] <id>` with the id stripped (some config ids
+    # end in a space); a missing one counts as failed.
     passed = {t["name"] for t in tests if t["status"] == "passed"}
-    results = {f"f2p:{t}": f"[f2p] {t}" in passed for t in task.f2p}
-    return results | {f"p2p:{t}": f"[p2p] {t}" in passed for t in task.p2p}
+    results = {f"f2p:{t}": f"[f2p] {t.strip()}" in passed for t in task.f2p}
+    return results | {f"p2p:{t}": f"[p2p] {t.strip()}" in passed for t in task.p2p}
