@@ -2,8 +2,9 @@
 
 from pathlib import Path
 
-from evalharness.acceptance.task import (
-    AcceptanceTask,
+from evalharness.acceptance.entity import AcceptanceTask
+from evalharness.acceptance.shared import (
+    parse_patch,
     read_json,
     read_text,
     read_toml,
@@ -27,8 +28,8 @@ def read_task(task_dir: Path) -> AcceptanceTask:
         image=task_image(task_dir, toml),
         f2p=tuple(str(t) for t in config["FAIL_TO_PASS"]),
         p2p=tuple(str(t) for t in config["PASS_TO_PASS"]),
-        gold_patch=str(config["patch"]),
-        test_patch=str(config["test_patch"]),
+        gold=parse_patch(str(config["patch"])),
+        test=parse_patch(str(config["test_patch"])),
         instruction=read_text(task_dir / "instruction.md"),
         verifier_timeout_sec=verifier_timeout_sec(toml),
         verifier_offline=verifier_offline(toml),

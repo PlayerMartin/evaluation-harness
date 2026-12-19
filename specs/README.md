@@ -15,11 +15,11 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [05-execution.md](05-execution.md) | Outcomes, resume, interruption | `EXEC` |
 | [06-results.md](06-results.md) | Trial records and summary | `RES` |
 | [07-acceptance.md](07-acceptance.md) | Which tasks of a dataset are fit for research use | `ACC` |
+| [08-acceptance-gates.md](08-acceptance-gates.md) | The checks acceptance runs on each task | `ACC` |
 | [benchmarks/deepswe.md](benchmarks/deepswe.md) | DeepSWE 1.1 TS/JS adapter (held-out) | `DSW` |
 | [benchmarks/swe-bench-live-multilang.md](benchmarks/swe-bench-live-multilang.md) | SWE-bench-Live MultiLang TS/JS adapter | `SBL` |
 | [benchmarks/swe-rebench-07-2026.md](benchmarks/swe-rebench-07-2026.md) | SWE-rebench 07-2026 TypeScript adapter | `SRB` |
 | [benchmarks/dev-sanity.md](benchmarks/dev-sanity.md) | Fixed dev subset of DeepSWE, SWE-rebench and Live | `DSN` |
-| [open-questions.md](open-questions.md) | Undecided points | `Q` |
 | [facts/](facts/) | Verified behaviour of Harbor, Pi and the cerit endpoint | — |
 
 ## Conventions

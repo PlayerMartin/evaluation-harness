@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 
 from evalharness import EvalHarnessError
-from evalharness.acceptance.accept import accept
+from evalharness.acceptance import accept
+from evalharness.acceptance.entity import Commands
 from evalharness.pi_image import build_pi_image
 from evalharness.prepare import prepare
 from evalharness.regrade import regrade
@@ -30,36 +31,50 @@ def main(argv: list[str] | None = None) -> int:
     accept_parser = commands.add_parser("accept", help="check which tasks of a dataset are fit for research use")
     accept_parser.add_argument("benchmark", nargs="?", help="dataset to check (a new run)")
     accept_parser.add_argument("--resume", type=Path, help="runs/<run-dir> to resume instead")
+    accept_parser.add_argument("--regrade", type=Path, help="runs/<run-dir> to judge again from its trials instead")
     accept_parser.add_argument("--concurrency", type=int, default=4, help="tasks checked at once (default: 4)")
     args = parser.parse_args(argv)
     try:
         if args.command == "prepare":
-            print(prepare(args.benchmark, DATASETS_ROOT, ["harbor"]))
-            print(build_pi_image(["docker"]))  # PREP-14
-            return 0
-        if args.command == "accept":  # ACC-27
-            if (args.benchmark is None) == (args.resume is None):
-                raise EvalHarnessError("accept: give either a benchmark or --resume <run-dir>")
-            summary = accept(
-                args.benchmark,
-                args.resume,
-                args.concurrency,
-                RUNS_ROOT,
-                DATASETS_ROOT,
-                ["harbor"],
-                ["docker"],
-                dict(os.environ),
-            )
-            print(summary)
-            return 0
-        if args.command == "regrade":
-            regrade(args.run_dir, RUNS_ROOT, DATASETS_ROOT, ["harbor"], args.concurrency, os.environ)
-            return 0
-        run(args.target, RUNS_ROOT, DATASETS_ROOT, ENV_FILE, ["harbor"], ["docker"], os.environ)
+            prepare_command(args)
+        elif args.command == "run":
+            run_command(args)
+        elif args.command == "regrade":
+            regrade_command(args)
+        else:
+            accept_command(args)
     except EvalHarnessError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0
+
+
+def prepare_command(args: argparse.Namespace) -> None:
+    print(prepare(args.benchmark, DATASETS_ROOT, ["harbor"]))
+    print(build_pi_image(["docker"]))  # PREP-14
+
+
+def run_command(args: argparse.Namespace) -> None:
+    run(args.target, RUNS_ROOT, DATASETS_ROOT, ENV_FILE, ["harbor"], ["docker"], os.environ)
+
+
+def regrade_command(args: argparse.Namespace) -> None:
+    regrade(args.run_dir, RUNS_ROOT, DATASETS_ROOT, ["harbor"], args.concurrency, os.environ)
+
+
+def accept_command(args: argparse.Namespace) -> None:
+    """ACC-27: exactly one of a benchmark, --resume and --regrade."""
+    if sum(target is not None for target in (args.benchmark, args.resume, args.regrade)) != 1:
+        raise EvalHarnessError("accept: give one of a benchmark, --resume <run-dir> or --regrade <run-dir>")
+    if args.concurrency < 1:
+        raise EvalHarnessError("--concurrency must be at least 1")
+    commands = Commands(harbor=["harbor"], docker=["docker"], environ=dict(os.environ))
+    if args.regrade is not None:
+        print(accept.regrade(args.regrade, DATASETS_ROOT, commands))
+    elif args.resume is not None:
+        print(accept.resume(args.resume, args.concurrency, DATASETS_ROOT, commands))
+    else:
+        print(accept.start(args.benchmark, args.concurrency, RUNS_ROOT, DATASETS_ROOT, commands))
 
 
 if __name__ == "__main__":

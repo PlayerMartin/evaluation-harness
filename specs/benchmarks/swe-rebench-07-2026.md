@@ -62,7 +62,7 @@ adapter hardens both.
 
 ## Acceptance (before research use)
 
-Shared gates in [07-acceptance.md](../07-acceptance.md) (ACC); the facts they read here:
+Shared gates in [08-acceptance-gates.md](../08-acceptance-gates.md) (ACC); the facts they read here:
 
 - **SRB-10** Facts for acceptance (ACC-26), from the task dir:
   - Repo dir: the image's workdir (SRB-5); image: the `FROM` of `environment/Dockerfile`.

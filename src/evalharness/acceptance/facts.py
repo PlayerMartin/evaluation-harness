@@ -2,8 +2,10 @@
 
 from pathlib import Path
 
+from unidiff.errors import UnidiffParseError
+
 from evalharness import EvalHarnessError
-from evalharness.acceptance.task import AcceptanceTask
+from evalharness.acceptance.entity import AcceptanceTask
 from evalharness.benchmarks.deepswe import acceptance as deepswe
 from evalharness.benchmarks.deepswe.adapter import NAME as DEEPSWE
 from evalharness.benchmarks.dev_sanity.adapter import NAME as DEV_SANITY
@@ -31,7 +33,7 @@ def read_task(benchmark: str, task_dir: Path) -> AcceptanceTask:
         if benchmark == SWE_BENCH_LIVE_MULTILANG:
             return swe_bench_live_multilang.read_task(task_dir)
         return swe_rebench_07_2026.read_task(task_dir)
-    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, IndexError, UnidiffParseError) as exc:
         raise EvalHarnessError(f"task {task_dir.name} ({task_dir}): unreadable for acceptance ({exc!r})") from exc
 
 

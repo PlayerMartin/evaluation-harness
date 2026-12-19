@@ -6,8 +6,8 @@ import re
 from pathlib import Path
 
 from evalharness import EvalHarnessError
+from evalharness.acceptance.entity import AcceptanceTask
 from evalharness.acceptance.facts import read_task, task_benchmark
-from evalharness.acceptance.task import AcceptanceTask
 from evalharness.dataset import read_strata
 
 
@@ -74,8 +74,8 @@ def task_markdown(task: AcceptanceTask) -> str:
         "## Instruction\n\n" + fenced(task.instruction, "markdown"),
         f"## FAIL_TO_PASS ({len(task.f2p)})\n\n" + test_list(task.f2p),
         f"## PASS_TO_PASS ({len(task.p2p)})\n\n" + test_list(task.p2p),
-        patch_section("Gold patch", task.gold_patch),
-        patch_section("Test patch", task.test_patch),
+        patch_section("Gold patch", task.gold.text),
+        patch_section("Test patch", task.test.text),
         test_scripts_section(task.dir),
     ]
     return "\n\n".join(sections) + "\n"

@@ -1,23 +1,22 @@
 """Tests for `evalharness accept` (specs/07-acceptance.md), with a fake Harbor and Docker."""
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
 import pytest
+from gates.gate_helpers import make_task
 
 from evalharness import EvalHarnessError
-from evalharness.acceptance.accept import accept
+from evalharness.acceptance import accept
+from evalharness.acceptance.copies import nop_copy
+from evalharness.acceptance.entity import AcceptanceTask, Commands, Evidence
 from evalharness.acceptance.facts import read_task, task_benchmark
-from evalharness.acceptance.gates import (
-    Probe,
-    definition_reasons,
-    duplicates,
-    image_reasons,
-    is_test_path,
-    time_dependent_reasons,
-)
-from evalharness.acceptance.task import AcceptanceTask
+from evalharness.acceptance.shared import parse_patch
+from evalharness.acceptance.verdict import judge
+from evalharness.benchmarks.deepswe import acceptance as deepswe_acceptance
+from evalharness.benchmarks.deepswe import adapter as deepswe
 from evalharness.cli import main
 from evalharness.dataset import read_excluded, write_excluded
 
@@ -89,17 +88,17 @@ def trial_scenarios(project: Path, by_task: dict[str, dict[str, object]]) -> Non
     scenarios(project, {"trials": by_task})
 
 
-def run_accept(project: Path, resume: Path | None = None, benchmark: str | None = LIVE) -> str:
-    return accept(
-        None if resume else benchmark,
-        resume,
-        2,
-        project / "runs",
-        project / "datasets",
-        [sys.executable, str(FAKE_HARBOR)],
-        [sys.executable, str(FAKE_DOCKER), str(project / "docker")],
-        {"FAKE_HARBOR_SCENARIOS": str(project / "scenarios.json")},
+def run_accept(project: Path, resume: Path | None = None, regrade: Path | None = None) -> str:
+    commands = Commands(
+        harbor=[sys.executable, str(FAKE_HARBOR)],
+        docker=[sys.executable, str(FAKE_DOCKER), str(project / "docker")],
+        environ={"FAKE_HARBOR_SCENARIOS": str(project / "scenarios.json")},
     )
+    if regrade is not None:
+        return accept.regrade(regrade, project / "datasets", commands)
+    if resume is not None:
+        return accept.resume(resume, 2, project / "datasets", commands)
+    return accept.start(LIVE, 2, project / "runs", project / "datasets", commands)
 
 
 def run_dir(project: Path) -> Path:
@@ -124,24 +123,10 @@ def docker_calls(project: Path) -> list[list[str]]:
     return [json.loads(line) for line in lines]
 
 
-def live_task(**fields: object) -> AcceptanceTask:
-    values: dict[str, object] = {
-        "id": "t",
-        "benchmark": LIVE,
-        "dir": Path("t"),
-        "repo_dir": "/testbed",
-        "repo": "org/r",
-        "base_commit": BASE,
-        "image": "img",
-        "f2p": tuple(F2P),
-        "p2p": tuple(P2P),
-        "gold_patch": GOLD_PATCH,
-        "test_patch": TEST_PATCH,
-        "instruction": "Fix the bug.",
-        "verifier_timeout_sec": 3000.0,
-        "verifier_offline": False,
-    }
-    return AcceptanceTask(**(values | fields))  # pyright: ignore[reportArgumentType]
+def gate_reasons(task: AcceptanceTask) -> list[str]:
+    """The reasons of every gate that needs no trial."""
+    evidence = Evidence(lint_findings=(), duplicates=(), pull_error=None, trials=(), probe=None, nop_results=None)
+    return list(judge(task, evidence, None).reasons)
 
 
 def test_pass(project: Path) -> None:
@@ -170,6 +155,17 @@ def test_gold_broken(project: Path) -> None:
     run_accept(project)
     assert accepted(project)["drop"] == {"org__a-1": ["Gold fails (ACC-6)"]}
     assert [d.name.rsplit("-", 1)[0] for d in (run_dir(project) / "trials" / "org__a-1").iterdir()] == ["gold-1"]
+
+
+def test_verifier_already_offline(project: Path) -> None:
+    """Gate edge cases (ACC-6): a task whose verifier is already offline runs no offline trial."""
+    toml = project / "datasets" / LIVE / "tasks" / "org__a-1" / "task.toml"
+    offline = toml.read_text(encoding="utf-8").replace('network_mode = "public"', 'network_mode = "no-network"')
+    toml.write_text(offline, encoding="utf-8", newline="\n")
+    run_accept(project)
+    names = sorted(d.name.rsplit("-", 1)[0] for d in (run_dir(project) / "trials" / "org__a-1").iterdir())
+    assert names == ["gold-1", "gold-2", "gold-3", "gold-4", "nop-1"]
+    assert accepted(project)["pass"] == ["org__a-1", "org__b-2"]
 
 
 def test_gold_needs_network(project: Path) -> None:
@@ -224,40 +220,33 @@ def test_p2p_fails_without_fix(project: Path) -> None:
     assert accepted(project)["review"] == {"org__a-1": [f"Wrong labels (ACC-18): P2P fails without the fix: {P2P[0]}"]}
 
 
-def test_duration_in_an_id() -> None:
-    """Duration in an id (ACC-8): `(102ms)` in no source -> flagged; `500ms` in the test patch -> not."""
-    task = live_task(
-        p2p=("suite > writes a file (102ms)", "suite > retries after 500ms", "log 2026-12-18 10:00 x"),
-        test_patch=TEST_PATCH + "+it('retries after 500ms', () => {});\n",
-    )
-    assert time_dependent_reasons(task, found=("2026-12-18 10:00",)) == [
-        "Time-dependent id (ACC-8): suite > writes a file (102ms)"
-    ]
+def test_shipped_changes_saved(tmp_path: Path) -> None:
+    """Shipped changes (ACC-24): the no-op's probe saves the shipped diff, lockfiles left out, to agent/."""
+    write_task(tmp_path, "org__a-1")
+    task = read_task(LIVE, tmp_path / "org__a-1")
+    solve = (nop_copy(task, tmp_path / "nop") / "solution" / "solve.sh").read_text(encoding="utf-8")
+    lockfiles = ("package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb")
+    excludes = " ".join(f"':(exclude,glob)**/{name}'" for name in lockfiles)
+    diff = "/logs/agent/acceptance-shipped.diff"
+    assert f"g diff --binary HEAD -- . {excludes} > {diff}\n[ -s {diff} ] || rm -f {diff}\n" in solve
 
 
-def test_shipped_changes() -> None:
-    """Shipped changes (ACC-24), named branch (ACC-25), image facts (ACC-5) from the probe."""
-    probe = Probe(head=BASE, status=(" M test/a.test.js",), branches=("master",), glibc="musl", found=())
-    reasons = image_reasons(live_task(instruction="Create a branch from main and fix it."), probe)
-    assert reasons == [
-        "Bad image (ACC-5): not glibc (musl)",
-        "Shipped changes (ACC-24): M test/a.test.js",
-        "Missing branch (ACC-25): main not in the image",
-    ]
-
-
-def test_shipped_lockfiles() -> None:
-    """Shipped changes (ACC-24): changed lockfiles alone are not flagged."""
-    probe = Probe(
-        head=BASE, status=(" M package-lock.json", " M packages/x/yarn.lock"), branches=(), glibc="glibc 2.36", found=()
-    )
-    assert image_reasons(live_task(), probe) == []
+def test_deepswe_stripped_ids(tmp_path: Path) -> None:
+    """DSW-10: a config id ending in a space matches the grader's stripped `[p2p] <id>`; a missing test fails."""
+    tests = [{"name": "[f2p] a", "status": "passed"}, {"name": "[p2p] b for chrome", "status": "passed"}]
+    (tmp_path / "ctrf.json").write_text(json.dumps({"results": {"tests": tests}}), encoding="utf-8", newline="\n")
+    task = make_task(benchmark=deepswe.NAME, f2p=("a",), p2p=("b for chrome ", "c"))
+    assert deepswe_acceptance.graded_results(task, tmp_path) == {
+        "f2p:a": True,
+        "p2p:b for chrome ": True,
+        "p2p:c": False,
+    }
 
 
 def test_static_flags() -> None:
     """Static flags (ACC-10–13, 19–22): each gate's pattern is flagged; the plain task is not."""
-    assert definition_reasons(live_task()) == []
-    assert definition_reasons(live_task(instruction="Repro: https://stackblitz.com/edit/x")) == []  # ACC-11
+    assert gate_reasons(make_task()) == []
+    assert gate_reasons(make_task(instruction="Repro: https://stackblitz.com/edit/x")) == []  # ACC-11
     gold = """diff --git a/src/version.ts b/src/version.ts
 new file mode 100644
 --- /dev/null
@@ -275,7 +264,7 @@ diff --git a/package.json b/package.json
     test = """diff --git a/test/version.test.ts b/test/version.test.ts
 --- /dev/null
 +++ b/test/version.test.ts
-@@ -0,0 +1,3 @@
+@@ -0,0 +1,2 @@
 +import { parseVersion } from '../src/version';
 +test('parses versions', () => parseVersion('1'));
 diff --git a/test/__snapshots__/a.snap b/test/__snapshots__/a.snap
@@ -291,14 +280,14 @@ diff --git a/src/setup.js b/src/setup.js
 -a
 +b
 """
-    task = live_task(
+    task = make_task(
         gold_patch=gold,
         test_patch=test,
         f2p=("No Unused Things > reports",),
         instruction="It breaks: https://github.com/user-attachments/assets/1a2b\nhttps://stackblitz.com/edit/x\n"
-        + "+export function parseVersion(text: string) {}\n",
+        + "+export function parseVersion(text: string) {}\nSee src/version.ts.\n",
     )
-    assert definition_reasons(task) == [  # the instruction names parseVersion, so nothing is hidden
+    assert gate_reasons(task) == [  # the instruction names parseVersion and its file, so nothing is hidden
         "Embedded media (ACC-11)",
         "Solution in the instruction (ACC-12)",
         "Patch scope (ACC-13): test patch changes src/setup.js",
@@ -308,76 +297,8 @@ diff --git a/src/setup.js b/src/setup.js
         "Dependency change (ACC-22)",
     ]
     graded = ("version.test.ts > parses versions",)
-    hidden = live_task(gold_patch=gold, test_patch=test, f2p=graded, instruction="Fix it.")
-    assert "Hidden interface (ACC-10): parseVersion, src/version.ts" in definition_reasons(hidden)
-    ungraded = live_task(gold_patch=gold, test_patch=test, instruction="Fix it.")  # its F2P test is in another file
-    assert not any("ACC-10" in r for r in definition_reasons(ungraded))
-
-
-def test_embedded_media_in_code() -> None:
-    """ACC-11: an image only inside Markdown code is text, not flagged; outside it is flagged."""
-    code = "Remove embeds (`![alt](x.png)`).\n\n```jsx\n<img src={a} />\n```\n"
-    assert definition_reasons(live_task(instruction=code)) == []
-    assert definition_reasons(live_task(instruction=code + "See ![shot](x.png).")) == ["Embedded media (ACC-11)"]
-
-
-def test_new_test_graded_by_decoded_or_suite_title() -> None:
-    """ACC-19: a title is matched decoded and trimmed; a new suite's title matches a suite-level id."""
-
-    def test_patch(lines: str) -> str:
-        return f"diff --git a/a.test.js b/a.test.js\n--- a/a.test.js\n+++ b/a.test.js\n@@ -1 +1,3 @@\n{lines}"
-
-    escaped = test_patch("+test('\\nignores the h\\'X\\' tag', () => {\n")
-    graded = ("a.test.js > ignores the h'X' tag",)
-    assert definition_reasons(live_task(test_patch=escaped, f2p=graded)) == []
-    suite = test_patch("+  test.describe('with layout', () => {\n+    test('single node layout', () => {\n")
-    assert definition_reasons(live_task(test_patch=suite, f2p=("a.test.js::with layout [chromium]",))) == []
-    ungraded = live_task(test_patch=suite, f2p=("a.test.js::other suite [chromium]",))
-    assert definition_reasons(ungraded) == ["New tests not graded (ACC-19)"]
-
-
-def test_hidden_interface_in_prose() -> None:
-    """Hidden interface in prose (ACC-10): a name only in a comment or test title, a file in a named new package."""
-    gold = """diff --git a/src/marker.ts b/src/marker.ts
---- a/src/marker.ts
-+++ b/src/marker.ts
-@@ -1 +1,2 @@
-+export class MarkerTag {}
-diff --git a/packages/group/alpha/lib/helper.js b/packages/group/alpha/lib/helper.js
-new file mode 100644
---- /dev/null
-+++ b/packages/group/alpha/lib/helper.js
-@@ -0,0 +1 @@
-+module.exports = Helper;
-"""
-    test = """diff --git a/test/marker.test.ts b/test/marker.test.ts
---- /dev/null
-+++ b/test/marker.test.ts
-@@ -0,0 +1,4 @@
-+// MarkerTag marks the item
-+it("only MarkerTag marks it", () => isMarked(mark()));
-+var Helper = require( './../lib/helper.js' );
-"""
-    graded = ("only MarkerTag marks it",)
-    task = live_task(gold_patch=gold, test_patch=test, f2p=graded, instruction="Add the package `Group/Alpha`.")
-    assert definition_reasons(task) == []
-    other_package = live_task(gold_patch=gold, test_patch=test, f2p=graded, instruction="Add the package `group/beta`.")
-    assert definition_reasons(other_package) == ["Hidden interface (ACC-10): packages/group/alpha/lib/helper.js"]
-
-
-def test_own_version() -> None:
-    """Own version (ACC-22): a new package.json whose only version line is its own version is not flagged."""
-    gold = """diff --git a/packages/alpha/package.json b/packages/alpha/package.json
-new file mode 100644
---- /dev/null
-+++ b/packages/alpha/package.json
-@@ -0,0 +1,4 @@
-+{
-+  "name": "alpha",
-+  "version": "0.0.0"
-+}
-"""
-    assert definition_reasons(live_task(gold_patch=gold)) == []
+    hidden = make_task(gold_patch=gold, test_patch=test, f2p=graded, instruction="Fix it.")
+    assert "Hidden interface (ACC-10): parseVersion, src/version.ts" in gate_reasons(hidden)
 
 
 def test_definition_flags_only(project: Path) -> None:
@@ -388,13 +309,6 @@ def test_definition_flags_only(project: Path) -> None:
     run_accept(project)
     assert accepted(project)["review"] == {"org__a-1": ["Embedded media (ACC-11)"]}
     assert excluded(project) == {}
-
-
-def test_duplicates() -> None:
-    """ACC-14: the same repo, base commit and F2P set -> both flagged, each naming the other."""
-    tasks = [live_task(id="t1"), live_task(id="t2"), live_task(id="t3", f2p=("other",))]
-    tasks.append(live_task(id="t4", base_commit="b" * 40))  # a later fix graded by the same test
-    assert duplicates(tasks) == {"t1": ["t2"], "t2": ["t1"]}
 
 
 def test_infrastructure(project: Path) -> None:
@@ -415,10 +329,12 @@ def test_verifier_timeout(project: Path) -> None:
 
 
 def test_healthcheck(project: Path) -> None:
-    """Healthcheck (ACC-30, 5): every try ends in HealthcheckError -> `review`."""
+    """Healthcheck (ACC-30, 5, 28): every try ends in HealthcheckError -> `review`; no further runs."""
     trial_scenarios(project, {"org__a-1": {"gold-1": {"exception": "HealthcheckError", "reward": None}}})
     run_accept(project)
     assert accepted(project)["review"] == {"org__a-1": ["Bad image (ACC-5): healthcheck failed in every try of gold-1"]}
+    names = [d.name.rsplit("-", 1)[0] for d in (run_dir(project) / "trials" / "org__a-1").iterdir()]
+    assert names == ["gold-1", "gold-1", "gold-1"]
 
 
 def test_headroom(project: Path) -> None:
@@ -446,6 +362,80 @@ def test_resume(project: Path) -> None:
     assert accepted(project)["pass"] == ["org__a-1", "org__b-2"]
 
 
+def trial_dirs(project: Path) -> list[Path]:
+    return sorted(d for d in (run_dir(project) / "trials").glob("*/*"))
+
+
+def last_line(project: Path, task_id: str) -> dict:
+    lines = (run_dir(project) / "acceptance.jsonl").read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines if json.loads(line)["task"] == task_id][-1]
+
+
+def test_regrade(project: Path) -> None:
+    """Regrade (ACC-32): judged again from the trials' evidence, without a trial or a Docker call."""
+    trial_scenarios(project, {"org__a-1": {"nop-1": {"status": {F2P[0]: "FAILED"}}}})
+    run_accept(project)
+    assert list(accepted(project)["review"]) == ["org__a-1"]
+    before = trial_dirs(project)
+    calls = docker_calls(project)
+    # Stands in for a fixed gate: the no-op evidence now reads as the grader judged it.
+    nop_dir = next((run_dir(project) / "trials" / "org__a-1").glob("nop-1-*"))
+    status = {F2P[0]: "FAILED", P2P[0]: "PASSED"}
+    (nop_dir / "verifier" / "status.json").write_text(json.dumps(status), encoding="utf-8", newline="\n")
+    summary = run_accept(project, regrade=run_dir(project))
+    assert "2 pass" in summary
+    assert accepted(project)["pass"] == ["org__a-1", "org__b-2"]
+    line = last_line(project, "org__a-1")
+    assert line["regraded"] is True
+    assert [t["name"] for t in line["trials"]] == ["gold-1", "gold-2", "gold-3", "gold-4", "nop-1", "offline-1"]
+    assert trial_dirs(project) == before
+    assert docker_calls(project) == calls
+
+
+def test_regrade_keeps_outcomes(project: Path) -> None:
+    """Regrade keeps outcomes (ACC-32): a drop stays `drop`, an undecided `undecided`, a task without a line none."""
+    trial_scenarios(
+        project,
+        {"org__a-1": {"gold-1": {"reward": 0.0}}, "org__b-2": {"gold-1": {"exception": "VerifierTimeoutError"}}},
+    )
+    run_accept(project)
+    write_task(project / "datasets" / LIVE / "tasks", "org__c-3")
+    index = "".join(json.dumps({"id": t, "stratum": "ts"}) + "\n" for t in ("org__a-1", "org__b-2", "org__c-3"))
+    (project / "datasets" / LIVE / "index.jsonl").write_text(index, encoding="utf-8", newline="\n")
+    run_accept(project, regrade=run_dir(project))
+    assert accepted(project)["drop"] == {"org__a-1": ["Gold fails (ACC-6)"]}
+    assert list(accepted(project)["undecided"]) == ["org__b-2"]
+    assert last_line(project, "org__b-2")["regraded"] is True
+    assert "org__c-3" not in records(project)
+    assert excluded(project) == {"org__a-1": "Gold fails (ACC-6)"}
+
+
+def test_regrade_moved_run(project: Path) -> None:
+    """Regrade moved run (ACC-32): the trial dirs are found in the run dir's new place."""
+    trial_scenarios(project, {"org__a-1": {"nop-1": {"status": {F2P[0]: "PASSED", P2P[0]: "PASSED"}}}})
+    run_accept(project)
+    moved = project / "runs" / "archive" / run_dir(project).name
+    moved.parent.mkdir()
+    run_dir(project).rename(moved)
+    run_accept(project, regrade=moved)
+    result = json.loads((moved / "accepted.json").read_text(encoding="utf-8"))
+    assert result["review"] == {"org__a-1": [f"Wrong labels (ACC-18): F2P passes without the fix: {F2P[0]}"]}
+    assert result["pass"] == ["org__b-2"]
+
+
+def test_regrade_missing_trial(project: Path) -> None:
+    """Regrade missing trial (ACC-32): a trial dir is gone -> fails naming task and dir; nothing written."""
+    run_accept(project)
+    gone = next((run_dir(project) / "trials" / "org__b-2").glob("gold-2-*"))
+    shutil.rmtree(gone)
+    lines = (run_dir(project) / "acceptance.jsonl").read_text(encoding="utf-8")
+    result = (run_dir(project) / "accepted.json").read_text(encoding="utf-8")
+    with pytest.raises(EvalHarnessError, match=f"task org__b-2: trial dir .*{gone.name} not found"):
+        run_accept(project, regrade=run_dir(project))
+    assert (run_dir(project) / "acceptance.jsonl").read_text(encoding="utf-8") == lines
+    assert (run_dir(project) / "accepted.json").read_text(encoding="utf-8") == result
+
+
 def test_dev_sanity(tmp_path: Path) -> None:
     """Dev-sanity (ACC-26): a dev-sanity task from Live is read with Live's facts."""
     write_task(tmp_path, "org__a-1")
@@ -456,17 +446,24 @@ def test_dev_sanity(tmp_path: Path) -> None:
 
 
 def test_cli_needs_one_target(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """ACC-27: neither a benchmark nor --resume -> exit 1 with a message."""
+    """ACC-27: none or two of a benchmark, --resume and --regrade -> exit 1 with a message."""
     assert main(["accept"]) == 1
-    assert "either a benchmark or --resume" in capsys.readouterr().err
+    assert "one of a benchmark, --resume <run-dir> or --regrade <run-dir>" in capsys.readouterr().err
+    assert main(["accept", "--resume", "runs/x", "--regrade", "runs/x"]) == 1
+    assert "one of a benchmark" in capsys.readouterr().err
 
 
-def test_test_paths() -> None:
-    """ACC-13: test folders, test file names and test runner configs are test paths; other files are not."""
-    tests = ["lib/__tests/a.js", "src/a.test.ts", "test.sh", "ts/test.tsconfig.json", "vitest.new.config.ts"]
-    tests += ["packages/x/jest.config.js", "karma.conf.js", ".mocharc.yml", "a/__snapshots__/b.snap"]
-    assert all(is_test_path(p) for p in tests)
-    assert not any(is_test_path(p) for p in ["vite.config.ts", "scripts/build-tests.mjs", "src/testing.ts"])
+def test_patch_lines(tmp_path: Path) -> None:
+    """ACC-10–22, 28: a quoted path loses its quotes, a line keeps a form feed; a cut-off hunk fails the task."""
+    quoted = 'diff --git "a/t/\\303\\274.js" "b/t/\\303\\274.js"\n--- "a/t/\\303\\274.js"\n+++ "b/t/\\303\\274.js"\n'
+    patch = parse_patch(quoted + "@@ -1 +1 @@\n-x\n+a\x0cb\n")
+    assert [(f.path, f.added, f.removed) for f in patch.files] == [("t/\\303\\274.js", ("a\x0cb",), ("x",))]
+    write_task(tmp_path, "org__a-1")
+    (tmp_path / "org__a-1" / "solution" / "solution.patch").write_text(
+        GOLD_PATCH.replace("@@ -1 +1 @@", "@@ -1,3 +1,3 @@"), encoding="utf-8", newline="\n"
+    )
+    with pytest.raises(EvalHarnessError, match="task org__a-1"):
+        read_task(LIVE, tmp_path / "org__a-1")
 
 
 def write_reviewed(project: Path, reviewed: dict[str, str]) -> None:
