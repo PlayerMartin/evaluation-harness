@@ -72,7 +72,7 @@ def test_fresh(hf: Path, tmp_path: Path) -> None:
     a fresh split by split name; one task dir per row with the files of SBL-5; LF only."""
     datasets = tmp_path / "datasets"
     summary = run_prepare(hf, datasets)
-    assert summary.startswith("prepared swe-bench-live-multilang: 189 tasks (56 dev, 133 eval)")
+    assert summary.startswith("prepared swe-bench-live-multilang: 141 tasks (43 dev, 98 eval)")
     dataset = datasets / NAME
     assert read_index(dataset) == sorted(TS_IDS + JS_IDS)
     rows = [json.loads(line) for line in (dataset / "index.jsonl").read_text(encoding="utf-8").splitlines()]
