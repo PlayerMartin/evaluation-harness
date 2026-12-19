@@ -60,6 +60,9 @@ test), a file named `test.*`, or a test runner config (Vitest, Jest, Playwright,
 - **ACC-12** Solution in the instruction: ≥ half of the gold patch's added lines longer than 25 characters (trimmed)
   appear verbatim in the instruction.
 - **ACC-13** Patch scope: the test patch changes a non-test path, or a file the gold patch also changes.
+- **ACC-33** Language scope: the gold or test patch changes source code in another programming language than JS/TS
+  (e.g. Python, Go, Rust, Java, C), naming the files. The benchmarks measure JS/TS work; a task graded by or requiring
+  another language's code is out of scope. Shell runners, configs, data, styles and docs aren't flagged.
 - **ACC-14** Duplicates: another task has the same repo, base commit and F2P set; both flagged, each naming the
   other.
 - **ACC-19** New tests not graded: the test patch adds tests or a suite, but no F2P id contains any of their titles
@@ -104,5 +107,7 @@ Not checked:
 - **Own version** (ACC-22): a new `package.json` whose only version is its own `0.0.0` → not flagged.
 - **Hidden interface in prose** (ACC-10): an export the tests name only in a comment or title → not flagged; a new
   file of a new package the instruction names, imported by the test → flagged.
-- **Gate edge cases** (ACC-4–25, 30): per gate, a variant of each pattern it must catch → flagged; a lookalike →
+- **Language scope** (ACC-33): a Python fix graded by a Python test → `review`, naming both; a JS fix with JS
+  tests → not flagged.
+- **Gate edge cases** (ACC-4–25, 30, 33): per gate, a variant of each pattern it must catch → flagged; a lookalike →
   not.
