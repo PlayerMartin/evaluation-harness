@@ -30,8 +30,9 @@ made only where it can never hide a real problem.
   task is solvable. 1 offline run below 1.0 → `review`: the tests need the network the agent lacks (AGENT-13);
   skipped when the verifier is already offline. Runs share the machine as research runs do (ACC-27), so a test that
   fails under load makes gold flaky.
-- **ACC-7** No-op fails: a run that changes no code must reward 0.0; 1.0 → `drop`. Its patch adds one empty file (an
-  empty patch gets 0.0 on Live without tests running, SBL-7). First it records the probe of the repo for ACC-5, 8,
+- **ACC-7** No-op fails: a run that changes no code must reward 0.0; 1.0 → `drop`. Its patch adds one empty file, staged
+  with `git add -f` (an empty patch gets 0.0 on Live
+  without tests running, SBL-7). First it records the probe of the repo for ACC-5, 8,
   24, 25: HEAD, changed tracked files, local branches, C library, which ACC-8 texts it searched and which the source
   holds.
 - **ACC-18** Labels, judged in the no-op run as the benchmark's grader judges it; `review`, naming the tests:

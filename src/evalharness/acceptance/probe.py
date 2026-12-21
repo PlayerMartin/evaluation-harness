@@ -25,6 +25,7 @@ while IFS= read -r text; do
   if g grep -q -F -e "$text"; then echo "acceptance-found: $text"; fi
 done < /solution/{texts_file}
 touch {nop_file}
+g add -f {nop_file}
 """
 
 
