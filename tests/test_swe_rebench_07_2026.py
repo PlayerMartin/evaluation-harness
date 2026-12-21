@@ -49,7 +49,7 @@ mcp_servers = []
 """
 
 # SRB-2: the kept TypeScript tasks; other languages are filtered out.
-TS_IDS = [f"org__ts-repo-{i:02d}" for i in range(24)]
+TS_IDS = [f"org__ts-repo-{i:02d}" for i in range(22)]
 OTHER_IDS = {"org__go-repo-0": "go", "org__rust-repo-0": "rust", "org__java-repo-0": "java"}
 OTHER_ID = next(iter(OTHER_IDS))
 
@@ -92,11 +92,11 @@ def tree_bytes(root: Path) -> dict[str, bytes]:
 
 
 def test_fresh(registry: Path, tmp_path: Path) -> None:
-    """PREP-5, PREP-7, PREP-15, SRB-1..4, SRB-9: the pinned dataset is downloaded; 24 TS tasks kept, other languages
+    """PREP-5, PREP-7, PREP-15, SRB-1..4, SRB-9: the pinned dataset is downloaded; 22 TS tasks kept, other languages
     filtered out; split 7 dev / 17 eval in one stratum; LF only."""
     datasets = tmp_path / "datasets"
     summary = run_prepare(registry, datasets)
-    assert summary.startswith("prepared swe-rebench-07-2026: 24 tasks (7 dev, 17 eval)")
+    assert summary.startswith("prepared swe-rebench-07-2026: 22 tasks (7 dev, 15 eval)")
     refs = (tmp_path / "download-refs.txt").read_text(encoding="utf-8").splitlines()
     assert refs == [f"{adapter.REGISTRY_DATASET}@{adapter.DIGEST}"]
     dataset = datasets / NAME
@@ -104,7 +104,7 @@ def test_fresh(registry: Path, tmp_path: Path) -> None:
     rows = [json.loads(line) for line in (dataset / "index.jsonl").read_text(encoding="utf-8").splitlines()]
     assert {row["stratum"] for row in rows} == {"typescript"}
     split = read_split(dataset)
-    assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (7, 17)
+    assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (7, 15)
     assert [path for path, data in tree_bytes(dataset).items() if b"\r\n" in data] == []
     assert [p.name for p in datasets.iterdir()] == [NAME]  # no staging dir left behind
 
@@ -190,7 +190,7 @@ def test_no_language(registry: Path, tmp_path: Path) -> None:
 def test_wrong_count(registry: Path, tmp_path: Path) -> None:
     """PREP-5, SRB-3: the filter keeps a different number -> fails reporting expected and actual."""
     write_task(registry / "swe-rebench-07-2026", "org__ts-extra-0", "typescript")
-    with pytest.raises(EvalHarnessError, match=r"expected 24 tasks, kept 25 \(0 excluded\)"):
+    with pytest.raises(EvalHarnessError, match=r"expected 22 tasks, kept 23 \(0 excluded\)"):
         run_prepare(registry, tmp_path / "datasets")
 
 

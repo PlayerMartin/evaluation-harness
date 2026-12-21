@@ -12,14 +12,15 @@ adapter hardens both.
   2026-12-11): 111 tasks in Go, Java, Python, Rust and TypeScript, each referencing a prebuilt image pinned by digest.
   Fetched with `harbor datasets download <name>@<digest> --export -o <dir>`; the Harbor command is a parameter
   (default `["harbor"]`), so tests need no network.
-- **SRB-2** Keep only tasks whose `tests/config.json` has `"language": "typescript"`: 24 tasks in 15 repos. Every
-  kept gold patch changes TS/JS files (checked 2026-12-11), so none is dropped as mislabelled.
+- **SRB-2** Keep only tasks whose `tests/config.json` has `"language": "typescript"`: 24 tasks in 15 repos.
+  `excluded.json` (PREP-17) drops 2 of them, the ones acceptance (07) dropped, with their reasons. The table counts
+  the tasks after exclusions.
 
   | Language | Tasks | Dev | Eval |
   |---|---|---|---|
-  | TypeScript | 24 | 7 | 17 |
+  | TypeScript | 22 | 7 | 15 |
 
-- **SRB-3** Expected task count: 24 (PREP-5).
+- **SRB-3** Expected task count: 22 (PREP-5).
 - **SRB-4** Task id = the task dir name as downloaded (e.g. `vuejs__core-14897`). A task without a readable
   `tests/config.json` holding a string `language` fails `prepare` (PREP-6); tasks in other languages are filtered out.
 - **SRB-5** Collect in the image's working directory (every TS image's workdir is its repo, e.g. `/vinext`;
@@ -52,13 +53,13 @@ adapter hardens both.
 
 ## Scenarios
 
-- **Fresh** (SRB-1..4, 9): fake registry with TS and other-language tasks → `prepare` → 24 TS tasks, split 7 / 17.
+- **Fresh** (SRB-1..4, 9): fake registry with TS and other-language tasks → `prepare` → 22 TS tasks, split 7 / 15.
 - **Transform** (SRB-5, 6, 8): kept task → healthcheck and collect added, verifier separate, agent
   `no-network` with a 5400 s timeout, `test.sh` replaced by the wrapper and upstream's kept as `upstream_test.sh`; everything else as
   upstream.
 - **Shape change** (SRB-7): a kept task with `[verifier] environment_mode` → `prepare` fails naming it.
 - **No language** (SRB-4): a task without `language` in `tests/config.json` → `prepare` fails naming it.
-- **Wrong count** (SRB-3): 25 TS tasks → `prepare` fails reporting expected and actual.
+- **Wrong count** (SRB-3): 23 TS tasks → `prepare` fails reporting expected and actual.
 
 ## Acceptance (before research use)
 

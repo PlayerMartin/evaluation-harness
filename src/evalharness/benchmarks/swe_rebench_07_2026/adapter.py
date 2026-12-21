@@ -24,7 +24,7 @@ from evalharness.split import Task
 NAME = "swe-rebench-07-2026"  # SRB-1
 REGISTRY_DATASET = "ibragim-badertdinov/swe-rebench-07-2026"  # SRB-1
 DIGEST = "sha256:727f5d0a77a15bb4dc30b9919ff47ec0a99a932aab297bea0727537953554d6d"  # SRB-1, PREP-2
-EXPECTED_TASKS = 24  # SRB-3
+EXPECTED_TASKS = 22  # SRB-3
 LANGUAGE = "typescript"  # SRB-2
 TEST_FILES = {"config.json", "swan_log_parsers.py", "test.sh"}  # SRB-7
 BASE_COMMIT = re.compile(r"[0-9a-f]{40}")  # SRB-7

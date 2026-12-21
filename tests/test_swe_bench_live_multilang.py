@@ -20,8 +20,8 @@ PARSER = (
     "def parser(log: str) -> dict[str, str]:\n    return dict(line.split(' ', 1)[::-1] for line in log.splitlines())\n"
 )
 # SBL-2: counts per split, every row kept (exclusions are PREP-17's).
-TS_IDS = [f"org__ts-repo-{i}" for i in range(65)]
-JS_IDS = [f"org__js-repo-{i}" for i in range(76)]
+TS_IDS = [f"org__ts-repo-{i}" for i in range(64)]
+JS_IDS = [f"org__js-repo-{i}" for i in range(82)]
 
 
 def record(instance_id: str, **changes: object) -> dict[str, object]:
@@ -68,17 +68,17 @@ def tree_bytes(root: Path) -> dict[str, bytes]:
 
 
 def test_fresh(hf: Path, tmp_path: Path) -> None:
-    """PREP-5, PREP-7, PREP-15, SBL-1..5, SBL-9: both pinned files read; 141 tasks kept;
+    """PREP-5, PREP-7, PREP-15, SBL-1..5, SBL-9: both pinned files read; 146 tasks kept;
     a fresh split by split name; one task dir per row with the files of SBL-5; LF only."""
     datasets = tmp_path / "datasets"
     summary = run_prepare(hf, datasets)
-    assert summary.startswith("prepared swe-bench-live-multilang: 141 tasks (43 dev, 98 eval)")
+    assert summary.startswith("prepared swe-bench-live-multilang: 146 tasks (44 dev, 102 eval)")
     dataset = datasets / NAME
     assert read_index(dataset) == sorted(TS_IDS + JS_IDS)
     rows = [json.loads(line) for line in (dataset / "index.jsonl").read_text(encoding="utf-8").splitlines()]
     assert {row["id"]: row["stratum"] for row in rows} == {t: "ts" for t in TS_IDS} | {t: "js" for t in JS_IDS}
     split = read_split(dataset)
-    assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (43, 98)
+    assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (44, 102)
     assert sum(t in TS_IDS for t in split.dev) == 20  # 30 % of the 65 TS tasks (SPLIT-2)
     task = dataset / "tasks" / TS_IDS[0]
     assert sorted(tree_bytes(task)) == [
@@ -208,7 +208,7 @@ def test_duplicate_id(hf: Path, tmp_path: Path) -> None:
 def test_wrong_count(hf: Path, tmp_path: Path) -> None:
     """PREP-5, SBL-3: the filter keeps a different number -> fails reporting expected and actual."""
     write_parquet(hf, "ts", [record(i) for i in TS_IDS + ["org__extra-1"]])
-    with pytest.raises(EvalHarnessError, match=r"expected 141 tasks, kept 142 \(0 excluded\)"):
+    with pytest.raises(EvalHarnessError, match=r"expected 146 tasks, kept 147 \(0 excluded\)"):
         run_prepare(hf, tmp_path / "datasets")
 
 

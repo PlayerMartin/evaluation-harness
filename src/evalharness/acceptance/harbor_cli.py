@@ -52,15 +52,8 @@ def run_trial(harbor: list[str], task_dir: Path, trials_dir: Path, name: str) ->
 
 def run_try(harbor: list[str], task_dir: Path, trial_dir: Path, name: str) -> Trial:
     trial_dir.mkdir(parents=True)
-    # The trial name names the Docker Compose projects, so it must be unique (the token) and lowercase.
-    config = {
-        "trial_name": trial_dir.name,
-        "trials_dir": str(trial_dir.parent.resolve()),
-        "task": {"path": str(task_dir.resolve())},
-        "agent": {"name": "oracle"},
-        "environment": {"type": "docker", "delete": True},
-    }
     config_path = trial_dir / "harbor-config.yaml"
+    config = trial_config(task_dir, trial_dir)
     config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8", newline="\n")
     with (trial_dir / "harbor.log").open("w", encoding="utf-8", newline="\n") as log:
         command = [*harbor, "trials", "start", "-c", str(config_path)]
@@ -76,6 +69,18 @@ def run_try(harbor: list[str], task_dir: Path, trial_dir: Path, name: str) -> Tr
     if not result_path.is_file():
         return Trial(name, "infrastructure", None, "no result.json (see harbor.log)", trial_dir)
     return classify(json.loads(result_path.read_text(encoding="utf-8")), name, trial_dir)
+
+
+def trial_config(task_dir: Path, trial_dir: Path) -> dict[str, object]:
+    """ACC-29: one oracle trial of the task, containers deleted afterwards."""
+    # The trial name names the Docker Compose projects, so it must be unique (the token) and lowercase.
+    return {
+        "trial_name": trial_dir.name,
+        "trials_dir": str(trial_dir.parent.resolve()),
+        "task": {"path": str(task_dir.resolve())},
+        "agent": {"name": "oracle"},
+        "environment": {"type": "docker", "delete": True},
+    }
 
 
 def harbor_env() -> dict[str, str]:

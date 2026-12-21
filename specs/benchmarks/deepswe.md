@@ -10,17 +10,17 @@ iteration.
   `sha256:5affcd534fd90ac85d202d4c63f8b35ddc942140afdd5d60014a21365440a2f5`: 113 tasks already in Harbor format,
   each referencing a prebuilt task image. Fetched with `harbor datasets download <name>@<digest> --export -o <dir>`;
   the Harbor command is a parameter (default `["harbor"]`), so tests need no network.
-- **DSW-2** Keep only tasks whose `[metadata] language` is `typescript` or `javascript` (40). `excluded.json`
-  (PREP-17) drops 3 of them, each with its reason: two whose label is wrong (their gold patch changes only Python or
-  Go files) and one with a verified issue in the task. The table counts the tasks after exclusions.
+- **DSW-2** Keep only tasks whose `[metadata] language` is `typescript` or `javascript` (40). Acceptance (07) drops
+  the ones unfit for research use into `excluded.json` (PREP-17); a wrong label is caught there (ACC-33). The table
+  counts the tasks after exclusions.
 
   | Language | Tasks | Dev | Eval |
   |---|---|---|---|
-  | TypeScript | 32 | 10 | 22 |
+  | TypeScript | 35 | 11 | 24 |
   | JavaScript | 5 | 2 | 3 |
-  | **Total** | **37** | **12** | **25** |
+  | **Total** | **40** | **13** | **27** |
 
-- **DSW-3** Expected task count: 37 (PREP-5).
+- **DSW-3** Expected task count: 40 (PREP-5).
 - **DSW-4** Task id = the task dir name as downloaded (e.g. `arktype-json-schema-refs-dependencies`). A task without
   `[metadata] language` fails `prepare` (PREP-6); tasks in other languages are filtered out.
 - **DSW-5** Upstream's collect hook (`git diff --binary <base> HEAD`) captures only committed changes; Pi doesn't
