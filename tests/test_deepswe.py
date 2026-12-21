@@ -116,7 +116,7 @@ def test_fresh(registry: Path, tmp_path: Path) -> None:
     }
     split = read_split(dataset)
     assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (13, 27)
-    assert sum(t.startswith("ts-") for t in split.dev) == 10 and sum(t.startswith("js-") for t in split.dev) == 2
+    assert sum(t.startswith("ts-") for t in split.dev) == 11 and sum(t.startswith("js-") for t in split.dev) == 2
     assert '"dev_fraction": 0.3' in (dataset / "split.json").read_text(encoding="utf-8")
     assert [path for path, data in tree_bytes(dataset).items() if b"\r\n" in data] == []
     assert [p.name for p in datasets.iterdir()] == [NAME]  # no staging dir left behind

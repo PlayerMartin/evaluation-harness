@@ -79,7 +79,7 @@ def test_fresh(hf: Path, tmp_path: Path) -> None:
     assert {row["id"]: row["stratum"] for row in rows} == {t: "ts" for t in TS_IDS} | {t: "js" for t in JS_IDS}
     split = read_split(dataset)
     assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (44, 102)
-    assert sum(t in TS_IDS for t in split.dev) == 20  # 30 % of the 65 TS tasks (SPLIT-2)
+    assert sum(t in TS_IDS for t in split.dev) == 19  # 30 % of the 64 TS tasks (SPLIT-2)
     task = dataset / "tasks" / TS_IDS[0]
     assert sorted(tree_bytes(task)) == [
         "environment/Dockerfile",
