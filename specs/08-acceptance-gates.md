@@ -76,8 +76,8 @@ test), a file named `test.*`, or a test runner config (Vitest, Jest, Playwright,
 - **ACC-20** Ids defined by the fix: a string in the gold patch's added lines (capital first, ≥ 7 characters) is
   part of an F2P id but in neither the test patch nor the instruction (any case): the agent's own naming decides
   whether the tests are found.
-- **ACC-21** Snapshots: the test patch changes a snapshot, `.svg` or `.html` file: exact output the instruction rarely
-  states.
+- **ACC-21** Snapshots: the test patch changes a snapshot, `.svg`, `.html` or `.md` file: exact output the
+  instruction rarely states.
 - **ACC-22** Dependency change: the gold patch changes a lockfile (ACC-24) or a `package.json` dependency to a
   version, range, dist-tag or remote package (npm, git, URL), which the offline agent can't install. Not:
   `workspace:` and `file:` packages, the package's own version, repository, metadata or engines.

@@ -13,4 +13,4 @@ def reasons(task: AcceptanceTask, evidence: Evidence) -> list[Reason]:
 
 
 def snapshot_path(path: str) -> bool:
-    return path.endswith((".snap", ".svg", ".html")) or "__snapshots__/" in path
+    return path.endswith((".snap", ".svg", ".html", ".md")) or "__snapshots__/" in path
