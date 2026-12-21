@@ -1,8 +1,6 @@
 {
   "Automattic__mongoose-15485": "No-op passes (ACC-7)",
-  "Automattic__mongoose-16153": "Image unavailable (ACC-5): docker_image missing on Docker Hub (manifest request 401, 2026-12-11)",
   "ChainSafe__lodestar-8203": "Gold fails (ACC-6)",
-  "Mintplex-Labs__anything-llm-5252": "Image unavailable (ACC-5): docker_image missing on Docker Hub (manifest request 401, 2026-12-11)",
   "QwenLM__qwen-code-3310": "Gold fails (ACC-6)",
   "Shopify__hydrogen-3008": "Gold fails (ACC-6)",
   "Shopify__hydrogen-3072": "Gold fails (ACC-6)",
@@ -53,7 +51,6 @@
   "owid__owid-grapher-5068": "Gold fails (ACC-6)",
   "preactjs__preact-3855": "Gold fails (ACC-6)",
   "prettier__prettier-17708": "Gold fails (ACC-6)",
-  "proj4js__proj4js-560": "Image unavailable (ACC-5): docker_image missing on Docker Hub (manifest request 401, 2026-12-11)",
   "puppeteer__puppeteer-14826": "Verifier timeout (ACC-30): gold hit the 3000 s verifier timeout alone on an idle machine (runs/archive/acceptance-swe-bench-live-multilang-20261216-151236)",
   "react-hook-form__react-hook-form-12983": "No-op passes (ACC-7)",
   "recharts__recharts-6068": "Gold fails (ACC-6)",

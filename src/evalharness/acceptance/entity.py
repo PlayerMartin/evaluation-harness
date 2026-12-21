@@ -96,11 +96,6 @@ class TaskResult:
     head: str | None
     regraded: bool
 
-    @property
-    def finished(self) -> bool:
-        """ACC-16: a resume checks only undecided tasks again."""
-        return self.verdict != "undecided"
-
     def to_line(self) -> dict[str, object]:
         line: dict[str, object] = {"task": self.task, "verdict": self.verdict, "reasons": list(self.reasons)}
         line["trials"] = [asdict(t) | {"dir": str(t.dir)} for t in self.trials]

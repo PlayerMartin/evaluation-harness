@@ -56,7 +56,9 @@ verdict. Every gate decides by itself; nothing is left to a manual review.
 
   One printed line per task (`[<n>/<total>] <task-id>: <verdict>; <reasons>`) and one summary line. Each `drop` is
   added to the dataset's `excluded.json` with its reasons joined by `; `; existing entries are kept.
-- **ACC-16** Resume: tasks without a line, or whose last line is `undecided`, are checked again; lines are appended.
+- **ACC-16** Resume: tasks without a line, whose last line is `undecided`, or whose last line is a `pass` lacking a
+  run the current rules need (ACC-28) are checked again; a `drop` is final. The runs of the last line that got a
+  reward are kept and only the others run (a run that ended in an error runs again); lines are appended.
 - **ACC-32** Regrade: every task with a line is judged again by the current gates from its trials' evidence, without
   pulling, running a trial or calling Docker, so a gate change reaches a finished run.
   - Kept from the last line: the pull error and the trials (outcome, reward, error). Read again: task files, lint,
@@ -73,6 +75,8 @@ verdict. Every gate decides by itself; nothing is left to a manual review.
 - **Healthcheck** (ACC-5, 30): every try fails the healthcheck → `drop`; no further runs.
 - **Lint** (ACC-4, 28): a lint finding → `drop`, naming it; no trial.
 - **Resume** (ACC-16): of 3 tasks with lines one is `undecided`, and a task without a line was added → those 2 run.
+- **Resume keeps runs** (ACC-16): `undecided` at nop-2 → gold-1 to nop-1 are kept, nop-2 to nop-4 run.
+- **Resume runs left** (ACC-16): a `pass` without nop-4 → only nop-4 runs; a `drop` runs nothing.
 - **Regrade** (ACC-32): the first no-op run printed a wrong HEAD, its log then shows the base → `pass`, a new
   line with `"regraded": true` and the same trials, `accepted.json` rewritten; no trial, no Docker call.
 - **Regrade keeps outcomes** (ACC-32): gold-failing `drop` stays `drop`, infrastructure `undecided` stays

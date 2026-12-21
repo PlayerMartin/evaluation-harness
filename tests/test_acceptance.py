@@ -263,6 +263,48 @@ def test_resume(project: Path) -> None:
     assert accepted(project)["pass"] == ["org__a-1", "org__b-2", "org__c-3"]
 
 
+def test_resume_keeps_runs(project: Path) -> None:
+    """Resume keeps runs (ACC-16): `undecided` at nop-2 -> its rewarded runs are kept, nop-2 to nop-4 run."""
+    trial_scenarios(project, {"org__a-1": {"nop-2": {"exception": "RuntimeError", "reward": None}}})
+    run_accept(project)
+    kept = [t["dir"] for t in last_line(project, "org__a-1")["trials"] if t["outcome"] == "reward"]
+    trial_scenarios(project, {})
+    run_accept(project, resume=run_dir(project))
+    line = last_line(project, "org__a-1")
+    assert line["verdict"] == "pass"
+    assert [t["name"] for t in line["trials"]] == [
+        "gold-1",
+        "gold-2",
+        "gold-3",
+        "gold-4",
+        "nop-1",
+        "nop-2",
+        "nop-3",
+        "nop-4",
+    ]
+    assert [t["dir"] for t in line["trials"][:5]] == kept
+    assert trial_names(project, "org__a-1").count("gold-1") == 1
+    assert trial_names(project, "org__a-1").count("nop-2") == 4  # 3 tries with errors, then 1 with a reward
+
+
+def test_resume_runs_left(project: Path) -> None:
+    """Resume runs left (ACC-16): a `pass` without nop-4, as a rule asking for more runs leaves it -> only nop-4
+    runs; a `drop` stays as it is."""
+    trial_scenarios(project, {"org__b-2": {"gold-1": {"reward": 0.0}}})
+    run_accept(project)
+    lines_path = run_dir(project) / "acceptance.jsonl"
+    lines = [json.loads(line) for line in lines_path.read_text(encoding="utf-8").splitlines()]
+    for line in lines:
+        line["trials"] = [t for t in line["trials"] if t["name"] != "nop-4"]
+    lines_path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8", newline="\n")
+    shutil.rmtree(next((run_dir(project) / "trials" / "org__a-1").glob("nop-4-*")))
+    run_accept(project, resume=run_dir(project))
+    assert trial_names(project, "org__a-1").count("nop-4") == 1
+    assert [t["name"] for t in last_line(project, "org__a-1")["trials"]][-1] == "nop-4"
+    assert trial_names(project, "org__b-2") == ["gold-1"]
+    assert accepted(project)["pass"] == ["org__a-1"]
+
+
 def trial_dirs(project: Path) -> list[Path]:
     return sorted(d for d in (run_dir(project) / "trials").glob("*/*"))
 
