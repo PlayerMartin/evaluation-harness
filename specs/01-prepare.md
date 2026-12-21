@@ -21,7 +21,6 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
     index.jsonl         one {"id", "stratum"} per task, sorted by id
     split.json          02-split.md
     excluded.json       PREP-17
-    reviewed.json       ACC-31
   ```
 
 - **PREP-8** Every task dir MUST be a valid Harbor task as written, needing no change at run time.
@@ -30,7 +29,7 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
   SPLIT-7) run before anything is written, so a failed `prepare` leaves the old dataset untouched.
 - **PREP-11** `prepare` creates `split.json` only if it doesn't exist (SPLIT-6).
 - **PREP-12** `prepare` MUST NOT pull or build task images.
-- **PREP-13** `index.jsonl`, `split.json`, `excluded.json` and `reviewed.json` are versioned with the project;
+- **PREP-13** `index.jsonl`, `split.json` and `excluded.json` are versioned with the project;
   `tasks/` is not (regenerable, PREP-9).
 - **PREP-14** `prepare` then builds the pinned Pi (AGENT-2), unless that version is already built.
 - **PREP-15** The dataset is byte-identical on Linux and Windows: task files keep upstream's line endings (LF),
@@ -45,10 +44,10 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
     the task's Dockerfile (facts/harbor.md).
   - Any further check every benchmark needs goes into the same shared start checks.
 - **PREP-17** Exclusions: `datasets/<benchmark>/excluded.json` lists every task the adapter builds but the dataset
-  leaves out, each with its reason, keys sorted: `{"<task-id>": "<reason>"}`. Adapters filter only by rule (e.g.
-  language); single tasks are dropped here: out of scope (e.g. a mislabelled language) or dropped by acceptance
-  (ACC-3). An acceptance run adds its automatic drops itself (ACC-15); every other entry is added by hand.
-  `prepare` never writes it.
+  leaves out, each with its reason, keys sorted: `{"<task-id>": "<reason>"}`. Adapters filter only by the upstream
+  label (e.g. language); single tasks are dropped here, by acceptance (ACC-3), which adds its drops itself
+  (ACC-15). An entry added by hand names the run that showed an acceptance gate failing (e.g. gold failing in an
+  earlier run). `prepare` never writes it.
   - `prepare` leaves excluded tasks out of `tasks/` and `index.jsonl`. PREP-5's expected count is that of the
     dataset after the exclusions, so a new exclusion also lowers the adapter's expected count.
   - An excluded id the adapter doesn't produce fails `prepare`, naming it (a stale exclusion).

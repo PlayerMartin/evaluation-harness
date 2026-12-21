@@ -1,38 +1,14 @@
-"""ACC-33 Language scope: the gold or test patch changes code in another programming language than JS/TS."""
+"""ACC-33 Language scope: the gold patch changes a JS/TS file."""
 
-# Fails: the gold patch fixes `multiqc/report.py` and the graded test is `tests/test_sample_renaming.py`: a Python task
-# in a TS/JS benchmark.
+# Fails: the gold patch changes only `docs/a.md` and `multiqc/report.py`: the reference solution is no JS/TS work.
+# Passes: the gold patch changes `src/addon.c` beside `lib/index.js`.
 
 from evalharness.acceptance.entity import AcceptanceTask, Evidence, Reason
 
-# Source files of the languages whose projects reach the JS/TS benchmarks; shell, config, data and docs aren't code
-# that measures another language.
-OTHER_LANGUAGES = (
-    ".py",
-    ".go",
-    ".rs",
-    ".java",
-    ".kt",
-    ".scala",
-    ".rb",
-    ".php",
-    ".c",
-    ".h",
-    ".cc",
-    ".cpp",
-    ".hpp",
-    ".cs",
-    ".swift",
-    ".dart",
-    ".ex",
-    ".exs",
-    ".lua",
-    ".zig",
-)
+JS_TS = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts")
 
 
 def reasons(task: AcceptanceTask, evidence: Evidence) -> list[Reason]:
-    other = sorted({p for p in (*task.gold.paths, *task.test.paths) if p.lower().endswith(OTHER_LANGUAGES)})
-    if not other:
+    if any(p.lower().endswith(JS_TS) for p in task.gold_paths):
         return []
-    return [Reason("review", f"Language scope (ACC-33): {', '.join(other)}")]
+    return [Reason("drop", "Language scope (ACC-33): the gold patch changes no JS/TS file")]

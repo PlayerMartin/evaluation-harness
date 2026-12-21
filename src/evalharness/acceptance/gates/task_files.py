@@ -7,4 +7,4 @@ from evalharness.acceptance.entity import AcceptanceTask, Evidence, Reason
 
 
 def reasons(task: AcceptanceTask, evidence: Evidence) -> list[Reason]:
-    return [Reason("review", f"Invalid task files (ACC-4): {finding}") for finding in evidence.lint_findings]
+    return [Reason("drop", f"Invalid task files (ACC-4): {finding}") for finding in evidence.lint_findings]

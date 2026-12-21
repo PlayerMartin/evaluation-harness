@@ -60,9 +60,5 @@ Shared gates in [08-acceptance-gates.md](../08-acceptance-gates.md) (ACC); the f
 
 - **DSW-10** Facts for acceptance (ACC-26), from the task dir:
   - Repo dir `/app` (DSW-5); image: `[environment] docker_image`.
-  - Repo: `[metadata] repository_url`; base commit, F2P and P2P: `tests/config.json` `base_commit`,
-    `f2p_node_ids`, `p2p_node_ids`.
-  - Gold patch `solution/solution.patch`; test patch `tests/test.patch`.
-  - Per-test results: the grader's `verifier/ctrf.json`, one entry per graded test named `[f2p] <id>` or
-    `[p2p] <id>`, with the id whitespace-stripped as the grader strips it; a test passes when its `status` is
-    `passed` (the grader counts a missing test as failed).
+  - Base commit: `tests/config.json` `base_commit`.
+  - Gold patch `solution/solution.patch`; test patch `tests/test.patch`; instruction `instruction.md`.

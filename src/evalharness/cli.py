@@ -8,7 +8,6 @@ from pathlib import Path
 
 from evalharness import EvalHarnessError
 from evalharness.acceptance import accept
-from evalharness.acceptance.entity import Commands
 from evalharness.pi_image import build_pi_image
 from evalharness.prepare import prepare
 from evalharness.regrade import regrade
@@ -73,13 +72,12 @@ def accept_command(args: argparse.Namespace) -> None:
         raise EvalHarnessError("accept: give one of a benchmark, --resume <run-dir> or --regrade <run-dir>")
     if args.concurrency < 1:
         raise EvalHarnessError("--concurrency must be at least 1")
-    commands = Commands(harbor=["harbor"], docker=["docker"], environ=dict(os.environ))
     if args.regrade is not None:
-        print(accept.regrade(args.regrade, DATASETS_ROOT, commands))
+        print(accept.regrade(args.regrade, DATASETS_ROOT, ["harbor"]))
     elif args.resume is not None:
-        print(accept.resume(args.resume, args.concurrency, DATASETS_ROOT, commands))
+        print(accept.resume(args.resume, args.concurrency, DATASETS_ROOT, ["harbor"], ["docker"]))
     else:
-        print(accept.start(args.benchmark, args.concurrency, RUNS_ROOT, DATASETS_ROOT, commands))
+        print(accept.start(args.benchmark, args.concurrency, RUNS_ROOT, DATASETS_ROOT, ["harbor"], ["docker"]))
 
 
 if __name__ == "__main__":

@@ -7,46 +7,48 @@ from datetime import datetime
 from pathlib import Path
 
 from evalharness import EvalHarnessError
-from evalharness.acceptance.copies import nop_copy, offline_copy
+from evalharness.acceptance.docker_cli import pull, remove_images
 from evalharness.acceptance.entity import (
-    GOLD_RUNS,
     AcceptanceDataset,
     AcceptanceTask,
-    Commands,
     Evidence,
     TaskResult,
     Trial,
 )
-from evalharness.acceptance.facts import graded_results, read_task, task_benchmark
-from evalharness.acceptance.gates import duplicates
-from evalharness.acceptance.probe import read_probe
+from evalharness.acceptance.facts import read_task, task_benchmark
+from evalharness.acceptance.harbor_cli import lint, run_trial
+from evalharness.acceptance.probe import nop_copy, read_head
 from evalharness.acceptance.results import append_lines, read_results, write_results
-from evalharness.acceptance.trials import lint, pull, remove_images, run_trial
-from evalharness.acceptance.verdict import ends_runs, judge
-from evalharness.dataset import read_reviewed, read_strata, reviewed_path, tasks_dir
+from evalharness.acceptance.verdict import judge
+from evalharness.dataset import read_strata, tasks_dir
 from evalharness.files import write_atomic
 
+GOLD_RUNS = 4  # ACC-6
+NOP_RUNS = 4  # ACC-7
 
-def start(benchmark: str, concurrency: int, runs_root: Path, datasets_root: Path, commands: Commands) -> str:
+
+def start(
+    benchmark: str, concurrency: int, runs_root: Path, datasets_root: Path, harbor: list[str], docker: list[str]
+) -> str:
     """ACC-27: a new run on `benchmark`; returns the summary line."""
     dataset = read_dataset(datasets_root, benchmark)
     run_dir = runs_root / f"acceptance-{benchmark}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
     run_dir.mkdir(parents=True)
     write_atomic(run_dir / "run.json", json.dumps({"benchmark": benchmark}, indent=2) + "\n")
-    check_tasks(list(dataset.tasks), dataset, run_dir, concurrency, commands)
+    check_tasks(list(dataset.tasks), run_dir, concurrency, harbor, docker)
     return write_results(run_dir, dataset)
 
 
-def resume(run_dir: Path, concurrency: int, datasets_root: Path, commands: Commands) -> str:
+def resume(run_dir: Path, concurrency: int, datasets_root: Path, harbor: list[str], docker: list[str]) -> str:
     """ACC-16: the tasks without a line, or whose last line is `undecided`, checked again; returns the summary line."""
     dataset = read_dataset(datasets_root, read_run_benchmark(run_dir))
     last = read_results(run_dir)
     todo = [t for t in dataset.tasks if t.id not in last or not last[t.id].finished]
-    check_tasks(todo, dataset, run_dir, concurrency, commands)
+    check_tasks(todo, run_dir, concurrency, harbor, docker)
     return write_results(run_dir, dataset)
 
 
-def regrade(run_dir: Path, datasets_root: Path, commands: Commands) -> str:
+def regrade(run_dir: Path, datasets_root: Path, harbor: list[str]) -> str:
     """ACC-32: every task with a line judged again from its trials' evidence; no pull, trial or Docker call."""
     dataset = read_dataset(datasets_root, read_run_benchmark(run_dir))
     last = read_results(run_dir)
@@ -58,12 +60,12 @@ def regrade(run_dir: Path, datasets_root: Path, commands: Commands) -> str:
             if not trial.dir.is_dir():
                 raise EvalHarnessError(f"task {result.task}: trial dir {trial.dir} not found")
     todo = [t for t in dataset.tasks if t.id in last]
-    lint_findings = lint(commands, [t.dir for t in todo]) if todo else {}
+    lint_findings = lint(harbor, [t.dir for t in todo]) if todo else {}
     results = []
     for number, task in enumerate(todo, start=1):
         findings = lint_findings.get(task.id, [])
-        evidence = read_evidence(task, dataset, findings, last[task.id].pull_error, last[task.id].trials)
-        results.append(replace(judge(task, evidence, dataset.reviewed.get(task.id)), regraded=True))
+        evidence = read_evidence(findings, last[task.id].pull_error, last[task.id].trials)
+        results.append(replace(judge(task, evidence), regraded=True))
         print_result(number, len(todo), results[-1])
     append_lines(run_dir, results)  # only once every task is regraded, so a failed regrade changes nothing
     return write_results(run_dir, dataset)
@@ -74,11 +76,7 @@ def read_dataset(datasets_root: Path, benchmark: str) -> AcceptanceDataset:
     dataset_dir = datasets_root / benchmark
     strata = read_strata(dataset_dir)
     tasks = tuple(read_task(task_benchmark(benchmark, s), tasks_dir(dataset_dir) / i) for i, s in strata.items())
-    reviewed = read_reviewed(dataset_dir)  # ACC-31
-    unknown = sorted(set(reviewed) - set(strata))
-    if unknown:
-        raise EvalHarnessError(f"{reviewed_path(dataset_dir)}: no such task {', '.join(unknown)}")
-    return AcceptanceDataset(benchmark, dataset_dir, tasks, reviewed, duplicates.find(tasks))
+    return AcceptanceDataset(benchmark, dataset_dir, tasks)
 
 
 def read_run_benchmark(run_dir: Path) -> str:
@@ -89,15 +87,15 @@ def read_run_benchmark(run_dir: Path) -> str:
 
 
 def check_tasks(
-    todo: list[AcceptanceTask], dataset: AcceptanceDataset, run_dir: Path, concurrency: int, commands: Commands
+    todo: list[AcceptanceTask], run_dir: Path, concurrency: int, harbor: list[str], docker: list[str]
 ) -> None:
     """ACC-27, ACC-28: `harbor lint`, then `concurrency` tasks at once; each line kept as its task finishes."""
-    lint_findings = lint(commands, [t.dir for t in todo]) if todo else {}
+    lint_findings = lint(harbor, [t.dir for t in todo]) if todo else {}
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
         futures = []
         for task in todo:
             findings = lint_findings.get(task.id, [])
-            futures.append(pool.submit(check_task, task, dataset, findings, run_dir, commands))
+            futures.append(pool.submit(check_task, task, findings, run_dir, harbor, docker))
         for number, future in enumerate(as_completed(futures), start=1):
             result = future.result()
             append_lines(run_dir, [result])
@@ -105,63 +103,41 @@ def check_tasks(
 
 
 def check_task(
-    task: AcceptanceTask, dataset: AcceptanceDataset, lint_findings: list[str], run_dir: Path, commands: Commands
+    task: AcceptanceTask, lint_findings: list[str], run_dir: Path, harbor: list[str], docker: list[str]
 ) -> TaskResult:
     """ACC-5, ACC-28: the image pull, then the trials; the task's images removed at the end."""
-    pull_error = pull(commands, task.image)
+    static = judge(task, read_evidence(lint_findings, None, ()))
+    if static.verdict == "drop":  # ACC-28: the task files alone drop it, so it runs nothing
+        return static
+    pull_error = pull(docker, task.image)
     trials: tuple[Trial, ...] = ()
     if pull_error is None:
         try:
-            trials = run_trials(task, run_dir, commands)
+            trials = run_trials(task, run_dir, harbor)
         finally:
-            remove_images(commands, task.image)
-    evidence = read_evidence(task, dataset, lint_findings, pull_error, trials)
-    return judge(task, evidence, dataset.reviewed.get(task.id))
+            remove_images(docker, task.image)
+    return judge(task, read_evidence(lint_findings, pull_error, trials))
 
 
-def run_trials(task: AcceptanceTask, run_dir: Path, commands: Commands) -> tuple[Trial, ...]:
-    """ACC-6, ACC-7, ACC-28: gold online, no-op, gold offline, one after another, until a trial ends the runs."""
-    names = [f"gold-{n}" for n in range(1, GOLD_RUNS + 1)] + ["nop-1"]
-    if not task.verifier_offline:  # ACC-6: every online run already had the verifier offline
-        names.append("offline-1")
+def run_trials(task: AcceptanceTask, run_dir: Path, harbor: list[str]) -> tuple[Trial, ...]:
+    """ACC-6, ACC-7, ACC-28: gold, then the no-op, one after another, until the task is no longer a `pass`."""
+    names = [f"gold-{n}" for n in range(1, GOLD_RUNS + 1)] + [f"nop-{n}" for n in range(1, NOP_RUNS + 1)]
     trials: list[Trial] = []
     for name in names:
-        task_dir = trial_task_dir(task, name, run_dir / "task-copies" / task.id)
-        trials.append(run_trial(commands, task_dir, run_dir / "trials" / task.id, name))
-        if ends_runs(task, tuple(trials)):
+        # ACC-29: the no-op runs use a task copy.
+        task_dir = task.dir if name.startswith("gold-") else nop_copy(task, run_dir / "task-copies" / task.id / "nop")
+        trials.append(run_trial(harbor, task_dir, run_dir / "trials" / task.id, name))
+        # ACC-28: a drop or an undecided ends the runs: every later run would fail the same way or decide nothing.
+        if judge(task, read_evidence([], None, tuple(trials))).verdict != "pass":
             break
     return tuple(trials)
 
 
-def trial_task_dir(task: AcceptanceTask, name: str, copies_dir: Path) -> Path:
-    """ACC-6, ACC-7: the no-op and offline trials run a task copy, the gold ones the task."""
-    if name.startswith("nop-"):
-        return nop_copy(task, copies_dir / "nop")
-    if name.startswith("offline-"):
-        return offline_copy(task, copies_dir / "offline")
-    return task.dir
-
-
-def read_evidence(
-    task: AcceptanceTask,
-    dataset: AcceptanceDataset,
-    lint_findings: list[str],
-    pull_error: str | None,
-    trials: tuple[Trial, ...],
-) -> Evidence:
-    """ACC-7, ACC-18: with the probe and per-test results, from the no-op trial's dir once it failed as it should."""
-    evidence = Evidence(
-        lint_findings=tuple(lint_findings),
-        duplicates=tuple(dataset.duplicates.get(task.id, [])),
-        pull_error=pull_error,
-        trials=trials,
-        probe=None,
-        nop_results=None,
-    )
-    if evidence.nop is None or not evidence.nop.failed:
-        return evidence
-    nop_dir = evidence.nop.dir
-    return replace(evidence, probe=read_probe(nop_dir), nop_results=graded_results(task, nop_dir / "verifier"))
+def read_evidence(lint_findings: list[str], pull_error: str | None, trials: tuple[Trial, ...]) -> Evidence:
+    """ACC-5, ACC-7: with the HEAD the first no-op run printed, once it failed as it should."""
+    nops = [t for t in trials if t.kind == "nop"]
+    head = read_head(nops[0].dir) if nops and nops[0].failed else None
+    return Evidence(lint_findings=tuple(lint_findings), pull_error=pull_error, trials=trials, head=head)
 
 
 def print_result(number: int, total: int, result: TaskResult) -> None:

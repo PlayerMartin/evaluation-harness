@@ -19,5 +19,5 @@ MARKDOWN_CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 
 def reasons(task: AcceptanceTask, evidence: Evidence) -> list[Reason]:
     if MEDIA.search(MARKDOWN_CODE.sub("", task.instruction)):
-        return [Reason("review", "Embedded media (ACC-11)")]
+        return [Reason("drop", "Embedded media (ACC-11)")]
     return []

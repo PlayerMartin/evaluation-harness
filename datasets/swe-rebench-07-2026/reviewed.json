@@ -1,3 +1,0 @@
-{
-  "promptfoo__promptfoo-9313": "71 of the 74 F2P tests pass without the fix (ResultsTable.test.tsx tests unrelated to the page size cap); the 3 tests of the cap fail without it and the no-op gets 0.0, so the grade is sound."
-}

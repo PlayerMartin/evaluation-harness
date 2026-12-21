@@ -35,12 +35,3 @@ def read_task(benchmark: str, task_dir: Path) -> AcceptanceTask:
         return swe_rebench_07_2026.read_task(task_dir)
     except (OSError, ValueError, KeyError, TypeError, IndexError, UnidiffParseError) as exc:
         raise EvalHarnessError(f"task {task_dir.name} ({task_dir}): unreadable for acceptance ({exc!r})") from exc
-
-
-def graded_results(task: AcceptanceTask, verifier_dir: Path) -> dict[str, bool] | None:
-    """ACC-18: per graded test (`f2p:<id>`, `p2p:<id>`) whether it passed, as the benchmark's grader judges it."""
-    if task.benchmark == DEEPSWE:
-        return deepswe.graded_results(task, verifier_dir)
-    if task.benchmark == SWE_BENCH_LIVE_MULTILANG:
-        return swe_bench_live_multilang.graded_results(task, verifier_dir)
-    return swe_rebench_07_2026.graded_results(task, verifier_dir)

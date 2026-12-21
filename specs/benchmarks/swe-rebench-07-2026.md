@@ -66,7 +66,5 @@ Shared gates in [08-acceptance-gates.md](../08-acceptance-gates.md) (ACC); the f
 
 - **SRB-10** Facts for acceptance (ACC-26), from the task dir:
   - Repo dir: the image's workdir (SRB-5); image: the `FROM` of `environment/Dockerfile`.
-  - Repo, base commit, F2P, P2P, gold patch and test patch: `tests/config.json` `repo`, `base_commit`,
-    `FAIL_TO_PASS`, `PASS_TO_PASS`, `patch`, `test_patch`.
-  - Per-test results: upstream's `verifier/report.json`, whose `fail_to_pass` and `pass_to_pass` mark each graded
-    test `PASSED` or `NOT_FOUND` (failed or missing).
+  - Base commit, gold patch and test patch: `tests/config.json` `base_commit`, `patch`, `test_patch`; instruction
+    `instruction.md`.

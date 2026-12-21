@@ -161,9 +161,5 @@ Shared gates in [08-acceptance-gates.md](../08-acceptance-gates.md) (ACC); the f
 
 - **SBL-11** Facts for acceptance (ACC-26), from the task dir:
   - Repo dir `/testbed` (SBL-6); image: the `FROM` of `environment/Dockerfile`.
-  - Repo and base commit: `[metadata] repo`, `base_commit`; F2P and P2P: `tests/config.json` `FAIL_TO_PASS`,
-    `PASS_TO_PASS`.
-  - Gold patch `solution/solution.patch`; test patch `tests/test.patch`.
-  - Per-test results: `verifier/status.json`, judged as SBL-7 judges them: each id resolved with
-    `resolve_test_case`; an F2P test passes when its status contains `pass`; a P2P test fails when it has no status
-    or its status contains `fail`.
+  - Base commit: `[metadata] base_commit`.
+  - Gold patch `solution/solution.patch`; test patch `tests/test.patch`; instruction `instruction.md`.

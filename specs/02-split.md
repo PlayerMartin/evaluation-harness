@@ -26,7 +26,7 @@ task mix as `eval`.
 - **SPLIT-9** A benchmark spec MAY set its adapter's own `dev_fraction` instead of the default (SPLIT-4); the seed
   stays 0. `split.json` records the fraction used (SPLIT-5).
 - **SPLIT-10** The research split is made after acceptance (07-acceptance.md): every task acceptance dropped is in
-  `excluded.json` (PREP-17), every reviewed task is modified or excluded. Then `split.json` is deleted by hand and
+  `excluded.json` (PREP-17), and no task is `undecided`. Then `split.json` is deleted by hand and
   `prepare` creates it anew over the remaining tasks (SPLIT-2–4, seed 0). Excluding a task later breaks SPLIT-7, so
   no task is excluded once the research split exists.
 

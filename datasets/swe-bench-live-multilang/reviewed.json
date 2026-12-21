@@ -1,8 +1,0 @@
-{
-  "NVIDIA__NemoClaw-330": "Language scope (ACC-33): runner.py has the same bug the instruction describes; the fix there is 3 lines",
-  "chimurai__http-proxy-middleware-1163": "Gold needs network (ACC-6): the 8 offline failures are httpbin.org tests that pass without the fix too; the verifier is online",
-  "code-charity__youtube-3708": "Shipped changes (ACC-24): test-runner setup only (jest.config.js testMatch, a jest-environment-jsdom dev dependency); neither patch touches them, gold passes",
-  "cytoscape__cytoscape.js-3396": "Gold needs network (ACC-6): offline, only the first Playwright page load on localhost timed out once; the page loads only local files, gold passes 4/4 online",
-  "dsherret__ts-morph-1663": "Shipped changes (ACC-24): only libFiles.generated.ts differs, a regenerated TypeScript lib text that neither patch touches; gold passes 4/4",
-  "fastify__fastify-5985": "Shipped changes (ACC-24): lib/error-serializer.js is generated, and the verifier's build:validation step regenerates it before the tests; neither patch touches it"
-}
