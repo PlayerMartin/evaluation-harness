@@ -16,11 +16,11 @@ iteration.
 
   | Language | Tasks | Dev | Eval |
   |---|---|---|---|
-  | TypeScript | 35 | 11 | 24 |
+  | TypeScript | 33 | 10 | 23 |
   | JavaScript | 5 | 2 | 3 |
-  | **Total** | **40** | **13** | **27** |
+  | **Total** | **38** | **12** | **26** |
 
-- **DSW-3** Expected task count: 40 (PREP-5).
+- **DSW-3** Expected task count: 38 (PREP-5).
 - **DSW-4** Task id = the task dir name as downloaded (e.g. `arktype-json-schema-refs-dependencies`). A task without
   `[metadata] language` fails `prepare` (PREP-6); tasks in other languages are filtered out.
 - **DSW-5** Upstream's collect hook (`git diff --binary <base> HEAD`) captures only committed changes; Pi doesn't

@@ -1,1 +1,4 @@
-{}
+{
+  "httpx-deterministic-cookie-store": "Language scope (ACC-33): the gold patch changes no JS/TS file",
+  "prometheus-transactional-reload-status": "Language scope (ACC-33): the gold patch changes no JS/TS file"
+}
