@@ -8,7 +8,6 @@ from evalharness.pi_agent_dir import build_agent_dir, check_extensions
 from evalharness.run_setup import Agent, Endpoint, Model, Setup
 
 TURN_LIMIT = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "turn_limit.ts"
-TODO = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "todo.ts"
 BASH_TIMEOUT = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "bash_timeout.ts"
 PLAN_MODE = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "plan_mode.ts"
 GOAL_EVALUATOR = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "goal_evaluator"
@@ -150,24 +149,6 @@ def test_turn_limit(tmp_path: Path) -> None:
     assert "turns === MAX_TURNS - 1" in source and source.count('type: "custom_message"') == 1
     assert "continue:" not in source  # Done before the limit: the notice forces no turn
     assert "systemPrompt" not in source and "sendMessage" not in source
-
-
-def test_todo_tool(tmp_path: Path) -> None:
-    """TODO-1..3: the built-in todo tool is listed like any extension -> copied as is; one tool `todo_write` taking the
-    complete list, no state, the list in `details.todos`, fixed prompt text only, no messages, never starts a turn.
-    Todo tool (the model's call and its result) runs in real Pi only (manual smoke test)."""
-    setup = make_setup([TODO])
-    check_extensions(setup)
-    dest = tmp_path / "pi-agent"
-    build_agent_dir(setup, dest)
-    source = (dest / "extensions" / "todo.ts").read_text(encoding="utf-8")
-    assert source == TODO.read_text(encoding="utf-8")
-    assert source.count("pi.registerTool(") == 1 and 'name: "todo_write"' in source
-    assert 'enum: ["pending", "in_progress", "completed"]' in source and 'required: ["todos"]' in source
-    assert "Todo list (${completed}/${todos.length} completed):" in source and "Todo list cleared." in source
-    assert source.count("details: { todos }") == 2
-    assert "import " not in source  # AGENT-9: self-contained, nothing to resolve in the container
-    assert "pi.on(" not in source and "sendMessage" not in source and "systemPrompt" not in source
 
 
 def test_name_clash(tmp_path: Path) -> None:

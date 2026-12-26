@@ -19,7 +19,8 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [benchmarks/deepswe.md](benchmarks/deepswe.md) | DeepSWE 1.1 TS/JS adapter (held-out) | `DSW` |
 | [benchmarks/swe-bench-live-multilang.md](benchmarks/swe-bench-live-multilang.md) | SWE-bench-Live MultiLang TS/JS adapter | `SBL` |
 | [benchmarks/swe-rebench-07-2026.md](benchmarks/swe-rebench-07-2026.md) | SWE-rebench 07-2026 TypeScript adapter | `SRB` |
-| [benchmarks/dev-sanity.md](benchmarks/dev-sanity.md) | Fixed dev subset of DeepSWE, SWE-rebench and Live | `DSN` |
+| [benchmarks/sanity/dev-sanity.md](benchmarks/sanity/dev-sanity.md) | Fixed dev subset of DeepSWE, SWE-rebench and Live | `DSN` |
+| [benchmarks/sanity/goal-evaluator-sanity.md](benchmarks/sanity/goal-evaluator-sanity.md) | Dev tasks the DeepSeek baseline fails or solves only sometimes | `GES` |
 | [features/plan-mode.md](features/plan-mode.md) | Feature: planning phase before the implementation | `PLAN` |
 | [features/goal-evaluator.md](features/goal-evaluator.md) | Feature: a second session judges the finished work | `GOAL` |
 | [features/todo.md](features/todo.md) | Feature: todo tool | `TODO` |

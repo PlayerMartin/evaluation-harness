@@ -8,18 +8,20 @@ from evalharness import EvalHarnessError
 from evalharness.acceptance.entity import AcceptanceTask
 from evalharness.benchmarks.deepswe import acceptance as deepswe
 from evalharness.benchmarks.deepswe.adapter import NAME as DEEPSWE
-from evalharness.benchmarks.dev_sanity.adapter import NAME as DEV_SANITY
+from evalharness.benchmarks.sanity.dev_sanity.adapter import NAME as DEV_SANITY
+from evalharness.benchmarks.sanity.goal_evaluator_sanity.adapter import NAME as GOAL_EVALUATOR_SANITY
 from evalharness.benchmarks.swe_bench_live_multilang import acceptance as swe_bench_live_multilang
 from evalharness.benchmarks.swe_bench_live_multilang.adapter import NAME as SWE_BENCH_LIVE_MULTILANG
 from evalharness.benchmarks.swe_rebench_07_2026 import acceptance as swe_rebench_07_2026
 from evalharness.benchmarks.swe_rebench_07_2026.adapter import NAME as SWE_REBENCH_07_2026
 
 BENCHMARKS = (DEEPSWE, SWE_BENCH_LIVE_MULTILANG, SWE_REBENCH_07_2026)
+DERIVED = (DEV_SANITY, GOAL_EVALUATOR_SANITY)
 
 
 def task_benchmark(dataset: str, stratum: str) -> str:
-    """ACC-26: a dev-sanity task is its source dataset's."""
-    benchmark = stratum if dataset == DEV_SANITY else dataset
+    """ACC-26: a derived dataset's task is its source dataset's."""
+    benchmark = stratum if dataset in DERIVED else dataset
     if benchmark not in BENCHMARKS:
         raise EvalHarnessError(f"accept: unknown benchmark {benchmark!r}; known: {', '.join(BENCHMARKS)}")
     return benchmark

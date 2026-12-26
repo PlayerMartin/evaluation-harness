@@ -376,11 +376,12 @@ def test_regrade_missing_trial(project: Path) -> None:
     assert (run_dir(project) / "accepted.json").read_text(encoding="utf-8") == result
 
 
-def test_dev_sanity(tmp_path: Path) -> None:
-    """Dev-sanity (ACC-26): a dev-sanity task from Live is read with Live's facts."""
+@pytest.mark.parametrize("dataset", ["dev-sanity", "goal-evaluator-sanity"])
+def test_derived_dataset(tmp_path: Path, dataset: str) -> None:
+    """Derived dataset (ACC-26): a derived dataset's task from Live is read with Live's facts."""
     write_task(tmp_path, "org__a-1")
-    assert task_benchmark("dev-sanity", LIVE) == LIVE
-    task = read_task(task_benchmark("dev-sanity", LIVE), tmp_path / "org__a-1")
+    assert task_benchmark(dataset, LIVE) == LIVE
+    task = read_task(task_benchmark(dataset, LIVE), tmp_path / "org__a-1")
     assert (task.repo_dir, task.base_commit, task.image) == ("/testbed", BASE, "registry.example/org__a-1")
     assert (task.gold_paths, task.test_paths) == (("src/lib.js",), ("test/lib.test.js",))
 

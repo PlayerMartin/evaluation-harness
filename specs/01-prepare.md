@@ -6,7 +6,7 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
 ## Requirements
 
 - **PREP-1** One adapter per benchmark; each adapter produces one dataset, named after the benchmark. Exception: a
-  derived dataset (`dev-sanity`, DSN) copies tasks from prepared datasets instead of an upstream benchmark.
+  derived dataset (`dev-sanity`, DSN; `goal-evaluator-sanity`, GES) copies tasks from prepared datasets instead of an upstream benchmark.
 - **PREP-2** The upstream source MUST be pinned to an exact revision (commit, dataset revision), never a moving ref.
   A derived dataset is pinned by its sources' pins and its fixed task list.
 - **PREP-3** The adapter selects the tasks to keep and writes one Harbor task dir per kept task.

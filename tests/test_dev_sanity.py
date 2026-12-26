@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from evalharness import EvalHarnessError
-from evalharness.benchmarks.dev_sanity import adapter
+from evalharness.benchmarks.sanity.dev_sanity import adapter
 from evalharness.dataset import read_split, tasks_dir, write_index, write_split
 from evalharness.prepare import prepare
 from evalharness.split import Split, Task

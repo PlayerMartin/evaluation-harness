@@ -21,7 +21,7 @@ verdict. Every gate decides by itself; nothing is left to a manual review.
   | `undecided` | a trial got no reward (ACC-30) | run again (ACC-16); never dropped for this alone |
   | `pass` | every gate passes | used |
 
-- **ACC-26** A task's benchmark is the dataset's name; in `dev-sanity` (DSN) its stratum. The benchmark spec gives
+- **ACC-26** A task's benchmark is the dataset's name; in a derived dataset (PREP-1) its stratum. The benchmark spec gives
   the facts acceptance reads from its task dirs (repo dir, base commit, the files the gold and test patches change,
   image, instruction): DSW-10, SBL-11, SRB-10.
 
@@ -83,4 +83,4 @@ verdict. Every gate decides by itself; nothing is left to a manual review.
   `undecided`, a task without a line gets none.
 - **Regrade moved run** (ACC-32): run dir moved → its trial dirs are found in the new place.
 - **Regrade missing trial** (ACC-32): a trial dir is gone → fails naming task and dir; nothing written.
-- **Dev-sanity** (ACC-26): a `dev-sanity` task from Live is read with Live's facts.
+- **Derived dataset** (ACC-26): a `dev-sanity` or `goal-evaluator-sanity` task from Live is read with Live's facts.

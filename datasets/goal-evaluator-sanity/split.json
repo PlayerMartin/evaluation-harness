@@ -1,0 +1,24 @@
+{
+  "dev_fraction": 1.0,
+  "seed": 0,
+  "dev": [
+    "Martian-Engineering__lossless-claw-814",
+    "arktype-json-schema-refs-dependencies",
+    "clack-async-autocomplete-options",
+    "code-charity__youtube-3708",
+    "danny-avila__LibreChat-13166",
+    "dynamodb-toolbox-lazy-recursive-schemas",
+    "katex-multicolumn-array-spans",
+    "katspaugh__wavesurfer.js-4166",
+    "meriyah-explicit-resource-declarations",
+    "mozilla__pdf.js-20160",
+    "sveltejs__svelte-16278",
+    "sveltejs__svelte-16389",
+    "sveltejs__svelte-16405",
+    "sveltejs__svelte-16649",
+    "testem-bail-on-test-failure",
+    "thlorenz__doctoc-328",
+    "unplugin__unplugin-vue-components-858"
+  ],
+  "eval": []
+}
