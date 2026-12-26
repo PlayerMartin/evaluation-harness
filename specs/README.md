@@ -23,7 +23,6 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [benchmarks/sanity/goal-evaluator-sanity.md](benchmarks/sanity/goal-evaluator-sanity.md) | Dev tasks the DeepSeek baseline fails or solves only sometimes | `GES` |
 | [features/plan-mode.md](features/plan-mode.md) | Feature: planning phase before the implementation | `PLAN` |
 | [features/goal-evaluator.md](features/goal-evaluator.md) | Feature: a second session judges the finished work | `GOAL` |
-| [features/todo.md](features/todo.md) | Feature: todo tool | `TODO` |
 | [facts/](facts/) | Verified behaviour of Harbor, Pi and the cerit endpoint | — |
 
 ## Conventions

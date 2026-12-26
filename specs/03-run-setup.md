@@ -20,7 +20,6 @@ model:
 agent:
   extensions:                   # default: none
     - ../src/evalharness/extensions/turn_limit.ts   # built-in (AGENT-10)
-    - ../src/evalharness/extensions/todo.ts         # built-in (TODO-1)
     - ../src/evalharness/extensions/bash_timeout.ts # built-in (AGENT-17)
     - ../extensions/my-extension
     - ../extensions/single-file.ts

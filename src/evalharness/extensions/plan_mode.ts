@@ -8,14 +8,18 @@ const PLAN_TURNS = 40;
 const LOGS_DIR = "/logs/agent"; // mounted from the host
 const PLAN_NOTICE =
   "You start in the planning phase. Explore the code and run commands to understand the task, but do not make changes " +
-  "in the repository, every change is reverted. Scratch files belong in /tmp. When the fix is understood, call " +
-  "submit_plan. The implementation phase starts then, with the edit and write tools.";
+  "in the repository, every change is reverted and edit and write calls are refused. Scratch files belong in /tmp. " +
+  "When the fix is understood, call submit_plan. The implementation phase starts then, and edit and write work.";
 const ACCEPTED =
-  "Plan accepted. The implementation phase starts now: the edit and write tools are available and changes are kept. " +
+  "Plan accepted. The implementation phase starts now: edit and write work and changes are kept. " +
   "Implement the plan. You may deviate from it where the code requires it.";
 const FORCED =
-  "The planning phase is over. The implementation phase starts now: the edit and write tools are available and " +
-  "changes are kept. Implement your solution.";
+  "The planning phase is over. The implementation phase starts now: edit and write work and changes are kept. " +
+  "Implement your solution.";
+const EDIT_REFUSED =
+  "[plan mode] You are still planning, so edit and write are refused. Use bash for scratch files in /tmp, or call " +
+  "submit_plan to start the implementation phase.";
+const PLAN_REFUSED = "[plan mode] The planning phase is over, so submit_plan is refused. Go on with the implementation.";
 
 const PARAMETERS = {
   type: "object",
@@ -87,12 +91,6 @@ export default function (pi: any) {
   let phase = "start";
   let turns = 0;
   let tree = "";
-  let implementationTools: string[] = [];
-
-  function startImplementation() {
-    phase = "implementation";
-    pi.setActiveTools(implementationTools);
-  }
 
   pi.registerTool({
     name: "submit_plan",
@@ -103,7 +101,7 @@ export default function (pi: any) {
     async execute(_toolCallId: string, plan: Plan) {
       // PLAN-6: outside a container (AGENT-4) there is no logs dir and the plan is only in the session.
       if (existsSync(LOGS_DIR)) writeFileSync(join(LOGS_DIR, "plan.md"), planMarkdown(plan));
-      startImplementation();
+      phase = "implementation";
       return { content: [{ type: "text", text: ACCEPTED }], details: { plan } };
     },
   });
@@ -112,10 +110,14 @@ export default function (pi: any) {
     if (phase !== "start") return;
     phase = "planning";
     tree = snapshot(index);
-    implementationTools = pi.getActiveTools().filter((name: string) => name !== "submit_plan");
-    const planningTools = implementationTools.filter((name) => name !== "edit" && name !== "write");
-    pi.setActiveTools([...planningTools, "submit_plan"]);
     return { message: { customType: "plan-mode", content: PLAN_NOTICE, display: true } };
+  });
+
+  // PLAN-1, PLAN-4: refused here, not taken off the tool list: a new list would drop the prompt cache.
+  pi.on("tool_call", (event: any) => {
+    const edits = event.toolName === "edit" || event.toolName === "write";
+    if (phase === "planning" && edits) return { block: true, reason: EDIT_REFUSED };
+    if (phase === "implementation" && event.toolName === "submit_plan") return { block: true, reason: PLAN_REFUSED };
   });
 
   pi.on("tool_result", (event: any) => {
@@ -133,7 +135,7 @@ export default function (pi: any) {
     // PLAN-4: a reply without a tool call, or cut at max_tokens, would end the run before any work.
     const endsRun = event.message.stopReason === "stop" || event.message.stopReason === "length";
     if (turns < PLAN_TURNS && !endsRun) return;
-    startImplementation();
+    phase = "implementation";
     const notice = { type: "custom_message", customType: "plan-mode", content: FORCED, display: true };
     return { entries: [...event.entries, notice], continue: true };
   });

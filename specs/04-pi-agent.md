@@ -55,7 +55,7 @@ exactly the Pi agent dir built for the run.
   token and turn counts (RES-4) and of transcript analysis.
 - **AGENT-15** Pi's exit code and stderr are saved as `attempt-<n>-<token>/agent/pi-exit-code` and `agent/pi-stderr.txt`
   (EXEC-6, EXEC-20). No exit code means Harbor stopped Pi (agent timeout).
-- **AGENT-16** *Removed*: the todo tool is a feature with its own spec, [features/todo.md](features/todo.md).
+- **AGENT-16** *Removed*.
 - **AGENT-17** The built-in extension `src/evalharness/extensions/bash_timeout.ts` gives every `bash` call without
   its own `timeout` argument a timeout of 600 s (a constant in the file); a timeout the model sets is kept. Pi's
   `bash` has none by default, so a command that never ends (a server started in the foreground, an install the

@@ -71,6 +71,9 @@ in a real trial: `before_agent_start` message (sent after the task prompt), `too
 
 - Built-in `grep`, `find`, `ls` exist but are off; default tools `read`, `bash`, `edit`, `write`. Enable via settings
   `defaultTools: ["+grep", "+find", "+ls"]` or `--tools +grep,+find,+ls` (T1).
+- `setActiveTools` between two requests of a run drops the endpoint's prompt cache: in 82 real DeepSeek trials the first
+  request after it was 97.5% uncached (median), against 1.5% for the one before. Blocking calls in `tool_call` instead
+  keeps the requests' prefix: same tools and system prompt, messages only added (2026-12-26, fake endpoint).
 - `ModelRegistry` has no session access, so a `complete()` call's tokens are not in `pi-session.jsonl` unless the
   extension writes them (`appendEntry`) (inferred from the types, unverified).
 - Agentic second sessions with tools (H1 test writer): no API; example `subagent/` spawns a child `pi` process.
