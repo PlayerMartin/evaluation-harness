@@ -219,6 +219,7 @@ def test_plan_mode(tmp_path: Path) -> None:
     assert "const PLAN_TURNS = 40;" in source and 'name: "submit_plan"' in source
     assert 'required: ["requirements", "steps", "test"]' in source
     assert 'name !== "edit" && name !== "write"' in source and "restore(tree, index)" in source
+    assert "{ recursive: true, force: true }" in source and 'stopReason === "length"' in source
     assert 'LOGS_DIR = "/logs/agent"' in source and 'join(LOGS_DIR, "plan.md")' in source
     assert source.count("import ") == source.count('from "node:')  # AGENT-9
 
