@@ -208,9 +208,9 @@ def test_plan_mode(tmp_path: Path) -> None:
 
 def test_goal_evaluator(tmp_path: Path) -> None:
     """GOAL-1..5: the built-in goal evaluator is listed like any extension -> copied with its session part; at most 3
-    evaluations of 20 turns, at most 3 problems, its sessions apart from the agent's, both sides refused the harness's
-    files, only Node's own modules imported.
-    Not done / Nothing left behind / Harness files / No verdict run in real Pi only (manual smoke test)."""
+    evaluations of 20 turns plus 2 for the verdict, at most 3 problems, its sessions apart from the agent's, both sides
+    refused the harness's files, only Node's own modules imported.
+    Not done / Nothing left behind / Harness files / Late verdict / No verdict run in real Pi only (manual smoke test)."""
     setup = make_setup([GOAL_EVALUATOR])
     check_extensions(setup)
     dest = tmp_path / "pi-agent"
@@ -222,7 +222,9 @@ def test_goal_evaluator(tmp_path: Path) -> None:
     assert "`change-${rounds}.diff`" in source and "`verdict-${rounds}.json`" in source
     assert "extensions/goal_evaluator/evaluator_session.ts" in source and '"--no-extensions"' in source
     assert "const MAX_TURNS = 20;" in session and "maxItems: 3" in session and 'name: "submit_verdict"' in session
-    assert "const HALFWAY_TURNS = Math.floor(MAX_TURNS / 2);" in session and "turns !== MAX_TURNS - 1" in session
+    assert "const HALFWAY_TURNS = Math.floor(MAX_TURNS / 2);" in session
+    assert "turns === MAX_TURNS - 1" in session and "const VERDICT_TURNS = 2;" in session  # GOAL-2
+    assert 'turns >= MAX_TURNS && event.toolName !== "submit_verdict"' in session
     for text in (source, session):
         assert r"const PRIVATE = /\/logs\/agent|\/opt\/goal-evaluator/;" in text  # GOAL-3
         assert "PRIVATE.test(event.input.command ?? event.input.path" in text and "block: true" in text

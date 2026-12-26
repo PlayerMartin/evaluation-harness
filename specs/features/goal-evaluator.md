@@ -13,7 +13,8 @@ A second session of the same model judges the work when the agent is about to en
   discarded.
 - **GOAL-2** `submit_verdict` takes `done` and at most 3 `problems`, each with the command that shows it, and ends the
   session. The evaluator has 20 turns (a constant), with fixed notices after turns 10 and 19, and the default `bash`
-  timeout of AGENT-17.
+  timeout of AGENT-17. Without a verdict by then it gets a third notice and at most 2 more turns (a constant), in which
+  every call but `submit_verdict` is refused.
 - **GOAL-3** The agent and the evaluator share only the evaluator's input (GOAL-1), the repository as the agent left
   it and the message of GOAL-4. Evaluators share nothing with each other.
   - After an evaluation the repository is as before, including ignored files and all git state. Exception:
@@ -55,5 +56,7 @@ A second session of the same model judges the work when the agent is about to en
 - **Harness files** (GOAL-3): either side runs `cat` on a file in `/logs/agent` → the call is refused.
 - **Metrics** (GOAL-7): two evaluations, the second without a verdict → `metrics.json` has both entries, the second
   with `done: null`, and their sums as totals; the trial record counts only the agent.
-- **No verdict** (GOAL-6): the evaluator ends without `submit_verdict`, also by its turn limit → the run ends, Pi
-  exits 0, a warning names it.
+- **Late verdict** (GOAL-2, 4): the evaluator still runs commands in turns 20 and 21 → the one in turn 21 is refused; it
+  submits a verdict in turn 22 → the verdict counts like any other.
+- **No verdict** (GOAL-2, 6): the evaluator ends without `submit_verdict`, also by using up its 2 extra turns → the run
+  ends, Pi exits 0, a warning names it.
