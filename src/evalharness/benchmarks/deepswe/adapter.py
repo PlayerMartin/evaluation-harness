@@ -22,7 +22,7 @@ from evalharness.split import Task
 NAME = "deepswe"  # DSW-1
 REGISTRY_DATASET = "datacurve/deep-swe-1-1"  # DSW-1
 DIGEST = "sha256:5affcd534fd90ac85d202d4c63f8b35ddc942140afdd5d60014a21365440a2f5"  # DSW-1, PREP-2
-EXPECTED_TASKS = 38  # DSW-3, after excluded.json (PREP-5, PREP-17)
+EXPECTED_TASKS = 36  # DSW-3, after excluded.json (PREP-5, PREP-17)
 DEV_FRACTION = 0.3  # DSW-9, SPLIT-9
 LANGUAGES = {"typescript", "javascript"}  # DSW-2
 TEST_FILES = {"Dockerfile", "config.json", "grader.py", "test.patch", "test.sh"}  # DSW-7

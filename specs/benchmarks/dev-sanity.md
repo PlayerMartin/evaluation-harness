@@ -12,11 +12,11 @@ Unlike the other adapters it has no upstream: it copies task dirs from the local
 
   | Source | Tasks |
   |---|---|
-  | `deepswe` | `katex-multicolumn-array-spans`, `koota-deferred-mutation-buffer`, `kysely-window-grouping-helpers`, `testem-bail-on-test-failure` |
-  | `swe-rebench-07-2026` | `danny-avila__LibreChat-13166`, `facebook__lexical-8676`, `promptfoo__promptfoo-9313` |
-  | `swe-bench-live-multilang` | `Automattic__mongoose-15534`, `TanStack__form-1664`, `aralroca__next-translate-1259`, `grommet__grommet-7709`, `katspaugh__wavesurfer.js-4166`, `monkeytypegame__monkeytype-6830`, `nodejs__undici-5000`, `playcanvas__engine-9002`, `preactjs__preact-3855`, `vueuse__vueuse-5336`, `webdriverio__webdriverio-14672` |
+  | `deepswe` | `arktype-json-schema-refs-dependencies`, `clack-async-autocomplete-options`, `katex-multicolumn-array-spans`, `obsidian-linter-link-format-conversion`, `testem-bail-on-test-failure`, `ts-pattern-match-each` |
+  | `swe-rebench-07-2026` | `danny-avila__LibreChat-13166`, `ueberdosis__tiptap-7896`, `vuejs__core-14877` |
+  | `swe-bench-live-multilang` | `Automattic__mongoose-15534`, `jhlywa__chess.js-546`, `katspaugh__wavesurfer.js-4166`, `less__less.js-4349`, `openai__openai-agents-js-205`, `sveltejs__svelte-16526`, `sveltejs__svelte-16649`, `withastro__starlight-3293` |
 
-- **DSN-3** Expected task count: 18 (PREP-5).
+- **DSN-3** Expected task count: 17 (PREP-5).
 - **DSN-4** Every listed task MUST be in its source's `index.jsonl` and `dev` list (`split.json`), and its task dir
   MUST exist; otherwise `prepare` fails naming the task and the source (PREP-6). A source without `index.jsonl` or
   `split.json` fails naming the source to prepare first.
@@ -26,8 +26,8 @@ Unlike the other adapters it has no upstream: it copies task dirs from the local
 
 ## Scenarios
 
-- **Fresh** (DSN-1..3, 5, 6): fake sources holding the listed tasks plus others → `prepare dev-sanity` → 18 tasks,
-  each dir identical to its source's, strata = source names, split 18 / 0.
+- **Fresh** (DSN-1..3, 5, 6): fake sources holding the listed tasks plus others → `prepare dev-sanity` → 17 tasks,
+  each dir identical to its source's, strata = source names, split 17 / 0.
 - **Not in dev** (DSN-4): a listed task in its source's `eval` list → `prepare` fails naming the task and source.
 - **Source missing** (DSN-4): `swe-bench-live-multilang` not prepared → `prepare` fails naming it.
 - **Task dir missing** (DSN-4): a listed task in the index but without its dir → `prepare` fails naming it.

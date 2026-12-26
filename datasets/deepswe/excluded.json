@@ -1,4 +1,6 @@
 {
   "httpx-deterministic-cookie-store": "Language scope (ACC-33): the gold patch changes no JS/TS file",
+  "koota-composite-trait-aspects": "Verifier hangs on agent patches (SPLIT-11)",
+  "koota-query-predicates": "Verifier hangs on agent patches (SPLIT-11)",
   "prometheus-transactional-reload-status": "Language scope (ACC-33): the gold patch changes no JS/TS file"
 }

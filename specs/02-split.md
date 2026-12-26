@@ -27,8 +27,10 @@ task mix as `eval`.
   stays 0. `split.json` records the fraction used (SPLIT-5).
 - **SPLIT-10** The research split is made after acceptance (07-acceptance.md): every task acceptance dropped is in
   `excluded.json` (PREP-17), and no task is `undecided`. Then `split.json` is deleted by hand and
-  `prepare` creates it anew over the remaining tasks (SPLIT-2–4, seed 0). Excluding a task later breaks SPLIT-7, so
-  no task is excluded once the research split exists.
+  `prepare` creates it anew over the remaining tasks (SPLIT-2–4, seed 0).
+- **SPLIT-11** After that, a task is excluded only if its verifier hangs on agent patches (acceptance runs none, ACC-2),
+  never for its solve rate: add it to `excluded.json` (PREP-17) and remove its id from `split.json` by hand, so every
+  other task keeps its side. Analysis leaves its finished trials out of every arm.
 
 ## Scenarios
 
@@ -39,5 +41,7 @@ task mix as `eval`.
 - **Drift** (SPLIT-7): split lists a task missing from the index → `run` fails before any trial, naming the task.
 - **After acceptance** (SPLIT-7, 10): `excluded.json` names a task that `split.json` lists → `prepare` fails on the
   drift; `split.json` deleted, `prepare` again → a new split without the excluded task.
+- **Excluded after the split** (SPLIT-7, 11): a dev task added to `excluded.json` and removed from `split.json` →
+  `prepare` succeeds; every other task keeps its side.
 - **Adapter fraction** (SPLIT-2, 9): adapter `dev_fraction` 0.15, strata of 33 and 5 tasks → 5 and 1 in dev
   (`round_half_up(4.95)`, `round_half_up(0.75)`); `split.json` has `"dev_fraction": 0.15`.

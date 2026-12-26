@@ -11,33 +11,32 @@ from evalharness.dataset import read_index, read_split, tasks_dir
 from evalharness.split import Task
 
 NAME = "dev-sanity"  # DSN-1
-EXPECTED_TASKS = 18  # DSN-3
+EXPECTED_TASKS = 17  # DSN-3
 DEV_FRACTION = 1.0  # DSN-6, SPLIT-9: every task in dev
 # DSN-2
 TASKS = {
     deepswe.NAME: (
+        "arktype-json-schema-refs-dependencies",
+        "clack-async-autocomplete-options",
         "katex-multicolumn-array-spans",
-        "koota-deferred-mutation-buffer",
-        "kysely-window-grouping-helpers",
+        "obsidian-linter-link-format-conversion",
         "testem-bail-on-test-failure",
+        "ts-pattern-match-each",
     ),
     swe_rebench_07_2026.NAME: (
         "danny-avila__LibreChat-13166",
-        "facebook__lexical-8676",
-        "promptfoo__promptfoo-9313",
+        "ueberdosis__tiptap-7896",
+        "vuejs__core-14877",
     ),
     swe_bench_live_multilang.NAME: (
         "Automattic__mongoose-15534",
-        "TanStack__form-1664",
-        "aralroca__next-translate-1259",
-        "grommet__grommet-7709",
+        "jhlywa__chess.js-546",
         "katspaugh__wavesurfer.js-4166",
-        "monkeytypegame__monkeytype-6830",
-        "nodejs__undici-5000",
-        "playcanvas__engine-9002",
-        "preactjs__preact-3855",
-        "vueuse__vueuse-5336",
-        "webdriverio__webdriverio-14672",
+        "less__less.js-4349",
+        "openai__openai-agents-js-205",
+        "sveltejs__svelte-16526",
+        "sveltejs__svelte-16649",
+        "withastro__starlight-3293",
     ),
 }
 

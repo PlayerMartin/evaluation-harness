@@ -11,16 +11,17 @@ iteration.
   each referencing a prebuilt task image. Fetched with `harbor datasets download <name>@<digest> --export -o <dir>`;
   the Harbor command is a parameter (default `["harbor"]`), so tests need no network.
 - **DSW-2** Keep only tasks whose `[metadata] language` is `typescript` or `javascript` (40). Acceptance (07) drops
-  the ones unfit for research use into `excluded.json` (PREP-17); a wrong label is caught there (ACC-33). The table
+  the ones unfit for research use into `excluded.json` (PREP-17); a wrong label is caught there (ACC-33). 2 more dev
+  tasks were dropped later because their verifier hangs on agent patches (SPLIT-11). The table
   counts the tasks after exclusions.
 
   | Language | Tasks | Dev | Eval |
   |---|---|---|---|
-  | TypeScript | 33 | 10 | 23 |
+  | TypeScript | 31 | 8 | 23 |
   | JavaScript | 5 | 2 | 3 |
-  | **Total** | **38** | **12** | **26** |
+  | **Total** | **36** | **10** | **26** |
 
-- **DSW-3** Expected task count: 38 (PREP-5).
+- **DSW-3** Expected task count: 36 (PREP-5).
 - **DSW-4** Task id = the task dir name as downloaded (e.g. `arktype-json-schema-refs-dependencies`). A task without
   `[metadata] language` fails `prepare` (PREP-6); tasks in other languages are filtered out.
 - **DSW-5** Upstream's collect hook (`git diff --binary <base> HEAD`) captures only committed changes; Pi doesn't
@@ -51,8 +52,8 @@ iteration.
 - **DSW-8** Beyond DSW-5 (its hooks, the emptied `artifacts`) and DSW-6's added line nothing in a task changes: instruction, images, timeouts (agent 5400 s, verifier 1800 s),
   resources (2 CPUs, 8 GB memory, 20 GB storage), network policy (agent and verifier `no-network`; with AGENT-13 the
   agent reaches only the model endpoint).
-- **DSW-9** Stratum = language. The adapter's `dev_fraction` is 0.3 (SPLIT-9); with seed 0 the split is the
-  Dev/Eval columns of DSW-2.
+- **DSW-9** Stratum = language. The adapter's `dev_fraction` is 0.3 (SPLIT-9); the split was made with seed 0 before
+  the SPLIT-11 drops, which took 2 tasks from its dev part: the Dev/Eval columns of DSW-2.
 
 ## Acceptance (before research use)
 

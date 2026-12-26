@@ -6,7 +6,6 @@
     "Automattic__mongoose-15534",
     "Milkdown__milkdown-2041",
     "code-charity__youtube-3708",
-    "cytoscape__cytoscape.js-3396",
     "grommet__grommet-7718",
     "gsd-build__get-shit-done-2186",
     "jhlywa__chess.js-546",
@@ -26,8 +25,7 @@
     "thlorenz__doctoc-328",
     "unplugin__unplugin-vue-components-858",
     "usebruno__bruno-7620",
-    "withastro__starlight-3293",
-    "withastro__starlight-3306"
+    "withastro__starlight-3293"
   ],
   "eval": [
     "MultiQC__MultiQC-3300",

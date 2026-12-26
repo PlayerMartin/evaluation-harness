@@ -7,8 +7,6 @@
     "drizzle-orm-window-function-builders",
     "dynamodb-toolbox-lazy-recursive-schemas",
     "katex-multicolumn-array-spans",
-    "koota-composite-trait-aspects",
-    "koota-query-predicates",
     "meriyah-explicit-resource-declarations",
     "obsidian-linter-link-format-conversion",
     "obsidian-linter-scoped-ignore-markers",

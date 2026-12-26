@@ -15,17 +15,17 @@ writes every task dir from one dataset row.
   - Grading reproduced from `microsoft/SWE-bench-Live` @ `f04ca5c17493fea076b3ae0eee7d21916c074bda`
     (`evaluation/evaluation.py`) and its runtime `microsoft/RepoLaunch` @
     `c4b623d930f3728e5338664bb634021b98492cbf` (`launch/core/platforms/linux.py`, `launch/scripts/parser.py`).
-- **SBL-2** Keep every row of both files (219). `excluded.json` (PREP-17) drops 133 of them, the ones acceptance
-  (07) dropped, each with its reasons: gold patches that fail or are flaky, no-op runs that pass, and verifier
-  timeouts. The table counts the tasks after exclusions.
+- **SBL-2** Keep every row of both files (219). `excluded.json` (PREP-17) drops 135 of them, each with its reasons:
+  133 dropped by acceptance (07; gold patches that fail or are flaky, no-op runs that pass, verifier timeouts) and 2
+  dev tasks whose verifier hangs on agent patches (SPLIT-11). The table counts the tasks after exclusions.
 
   | Split | Rows | Kept | Dev | Eval |
   |---|---|---|---|---|
-  | `ts` | 111 | 30 | 9 | 21 |
-  | `js` | 108 | 56 | 17 | 39 |
-  | **Total** | **219** | **86** | **26** | **60** |
+  | `ts` | 111 | 29 | 8 | 21 |
+  | `js` | 108 | 55 | 16 | 39 |
+  | **Total** | **219** | **84** | **24** | **60** |
 
-- **SBL-3** Expected task count: 86 (PREP-5).
+- **SBL-3** Expected task count: 84 (PREP-5).
 - **SBL-4** Task id = `instance_id` (e.g. `owid__owid-grapher-5115`). Every row of both files is checked before
   anything is written; any other shape fails `prepare` (PREP-6), naming the row: the columns `instance_id`,
   `base_commit`, `docker_image`, `problem_statement`, `patch`, `test_patch`, `log_parser` are strings and

@@ -47,7 +47,7 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
   leaves out, each with its reason, keys sorted: `{"<task-id>": "<reason>"}`. Adapters filter only by the upstream
   label (e.g. language); single tasks are dropped here, by acceptance (ACC-3), which adds its drops itself
   (ACC-15). An entry added by hand names the run that showed an acceptance gate failing (e.g. gold failing in an
-  earlier run). `prepare` never writes it.
+  earlier run); one for a hanging verifier names only the rule (SPLIT-11). `prepare` never writes it.
   - `prepare` leaves excluded tasks out of `tasks/` and `index.jsonl`. PREP-5's expected count is that of the
     dataset after the exclusions, so a new exclusion also lowers the adapter's expected count.
   - An excluded id the adapter doesn't produce fails `prepare`, naming it (a stale exclusion).

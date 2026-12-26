@@ -43,6 +43,7 @@
   "codeceptjs__CodeceptJS-5072": "Gold fails (ACC-6)",
   "codeceptjs__CodeceptJS-5106": "Gold fails (ACC-6)",
   "codeceptjs__CodeceptJS-5109": "Gold fails (ACC-6)",
+  "cytoscape__cytoscape.js-3396": "Verifier hangs on agent patches (SPLIT-11)",
   "decaporg__decap-cms-7495": "Embedded media (ACC-11)",
   "ether__etherpad-7445": "Gold fails (ACC-6)",
   "excalidraw__excalidraw-9760": "Gold fails (ACC-6): gold scored 0.0 (runs/archive/acceptance-swe-bench-live-multilang-20261212-032305)",
@@ -131,5 +132,6 @@
   "vercel__ai-7552": "Gold fails (ACC-6)",
   "vueuse__vueuse-5336": "No-op passes (ACC-7)",
   "webdriverio__webdriverio-14672": "Gold fails (ACC-6)",
+  "withastro__starlight-3306": "Verifier hangs on agent patches (SPLIT-11)",
   "wxt-dev__wxt-2267": "Gold fails (ACC-6)"
 }
