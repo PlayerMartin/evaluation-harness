@@ -1,4 +1,4 @@
-"""Task list of goal-evaluator-sanity, copied from prepared datasets (specs/benchmarks/sanity/goal-evaluator-sanity.md)."""
+"""Task list of goal-evaluator-sanity (specs/benchmarks/sanity/goal-evaluator-sanity.md)."""
 
 from evalharness.benchmarks.deepswe import adapter as deepswe
 from evalharness.benchmarks.swe_bench_live_multilang import adapter as swe_bench_live_multilang
