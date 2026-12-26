@@ -49,7 +49,10 @@
 
 ## Extension hooks (source read 2026-12-17: 1.5.2 from `evalharness-pi:1.5.2`, `dist/core/extensions/types.d.ts`, `docs/`)
 
-Every hook the harness-feature designs use exists in 1.5.2; none tried in a trial yet. The host's global
+Every hook the harness-feature designs use exists in 1.5.2. Tried 2026-12-23 in a container with a fake endpoint, not yet
+in a real trial: `before_agent_start` message (sent after the task prompt), `tool_result` content, `turn_end` and
+`agent_before_settle` with `continue`, `setActiveTools` inside a tool (applies to the next request), a child `pi` with
+`--no-extensions -e <file>`; a throwing `agent_before_settle` handler gives `Extension error` on stderr and exit 0. The host's global
 `pi` is 0.87.1, not ours: read 1.5.2 from the image.
 
 | Hook | 1.5.2 | Shape | Used by |

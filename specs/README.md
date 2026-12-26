@@ -20,12 +20,17 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [benchmarks/swe-bench-live-multilang.md](benchmarks/swe-bench-live-multilang.md) | SWE-bench-Live MultiLang TS/JS adapter | `SBL` |
 | [benchmarks/swe-rebench-07-2026.md](benchmarks/swe-rebench-07-2026.md) | SWE-rebench 07-2026 TypeScript adapter | `SRB` |
 | [benchmarks/dev-sanity.md](benchmarks/dev-sanity.md) | Fixed dev subset of DeepSWE, SWE-rebench and Live | `DSN` |
+| [features/plan-mode.md](features/plan-mode.md) | Feature: planning phase before the implementation | `PLAN` |
+| [features/goal-evaluator.md](features/goal-evaluator.md) | Feature: a second session judges the finished work | `GOAL` |
+| [features/todo.md](features/todo.md) | Feature: todo tool | `TODO` |
 | [facts/](facts/) | Verified behaviour of Harbor, Pi and the cerit endpoint | — |
 
 ## Conventions
 
 - MUST / MUST NOT / SHOULD / MAY as in RFC 2119.
 - Requirement IDs are stable: never reused or renumbered. A dropped requirement is marked *Removed*.
+- Each harness feature under test has its own file in `features/` with its own prefix: a built-in extension that a setup
+  uses by listing it in `agent.extensions` (default: off). `04-pi-agent.md` holds only what every run shares.
 - Scenarios read *given → when → then* and cite the requirements they verify.
 - A behaviour change starts as a change to these files.
 

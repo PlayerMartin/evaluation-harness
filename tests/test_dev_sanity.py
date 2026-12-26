@@ -41,12 +41,12 @@ def test_fresh(datasets: Path) -> None:
     summary = prepare(NAME, datasets, ["no-harbor-needed"])
 
     dataset = datasets / NAME
-    assert summary.startswith(f"prepared {NAME}: 18 tasks (18 dev, 0 eval)")
+    assert summary.startswith(f"prepared {NAME}: 17 tasks (17 dev, 0 eval)")
     rows = [json.loads(line) for line in (dataset / "index.jsonl").read_text(encoding="utf-8").splitlines()]
     expected = {(t, source) for source, task_ids in adapter.TASKS.items() for t in task_ids}
     assert {(row["id"], row["stratum"]) for row in rows} == expected
     split = read_split(dataset)
-    assert (split.dev_fraction, len(split.dev), split.eval) == (1.0, 18, ())
+    assert (split.dev_fraction, len(split.dev), split.eval) == (1.0, 17, ())
     for source, task_ids in adapter.TASKS.items():
         for task_id in task_ids:
             for name in ("task.toml", "tests/test.sh"):

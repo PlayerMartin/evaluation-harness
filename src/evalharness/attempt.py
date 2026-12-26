@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 
+from evalharness.evaluator_metrics import write_evaluator_metrics
 from evalharness.pi_agent import IMPORT_PATH, RUNTIME_MOUNT
 from evalharness.run_setup import Setup
 
@@ -66,6 +67,7 @@ def run_attempt(harbor: list[str], attempt_dir: Path, config: dict[str, object],
     sessions = sorted((attempt_dir / "agent" / "sessions").glob("*.jsonl"))
     if sessions:
         sessions[-1].replace(attempt_dir / "pi-session.jsonl")
+    write_evaluator_metrics(attempt_dir)
 
 
 def run_regrade(harbor: list[str], source: Path, task_dir: Path, attempt_dir: Path, env: dict[str, str]) -> None:

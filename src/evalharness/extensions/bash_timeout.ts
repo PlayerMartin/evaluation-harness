@@ -1,5 +1,5 @@
 // AGENT-17: gives every bash call without its own timeout a default one, so a hung command (an install against the
-// blocked network, a server started in the foreground) can't block the agent until the trial's timeout.
+// blocked network, a server started in the foreground) can't block the agent until the run's timeout.
 const DEFAULT_TIMEOUT_SEC = 600;
 
 export default function (pi: any) {

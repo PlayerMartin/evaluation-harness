@@ -17,7 +17,7 @@ attempt's full logs. EvalHarness does no analysis itself.
         harbor.log           Harbor's console output
         result.json          Harbor's result; with trial.log and exception.txt, its log
         pi-session.jsonl     Pi transcript (AGENT-14)
-        agent/               Pi's exit code and stderr (AGENT-15)
+        agent/               Pi's exit code and stderr (AGENT-15); a feature's files (features/)
         artifacts/           files collected after the agent phase (e.g. the patch)
         verifier/            test output, reward.txt
       outcome.json           trial record, written once the trial has a final outcome

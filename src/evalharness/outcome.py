@@ -25,6 +25,16 @@ class Reply:
 
 
 @dataclass(frozen=True)
+class Counts:
+    """RES-4: token and turn counts of one or more Pi sessions."""
+
+    input_tokens: int
+    cache_read_tokens: int
+    output_tokens: int
+    turns: int
+
+
+@dataclass(frozen=True)
 class AttemptFiles:
     """What classification reads from an attempt dir (RES-1)."""
 
@@ -109,19 +119,29 @@ def classify(files: AttemptFiles) -> tuple[float | None, str | None]:
     return reward, None
 
 
-def trial_record(trial_id: str, task: str, files: AttemptFiles) -> TrialRecord:
-    reward, error = classify(files)
-    replies = files.replies
-    if replies is None:  # RES-5
-        return TrialRecord(trial_id, task, reward, None, None, None, None, error)
-    return TrialRecord(
-        trial_id=trial_id,
-        task=task,
-        reward=reward,
+def count(replies: tuple[Reply, ...]) -> Counts:
+    """RES-4"""
+    return Counts(
         input_tokens=sum(r.input + r.cache_read + r.cache_write for r in replies),
         cache_read_tokens=sum(r.cache_read for r in replies),
         output_tokens=sum(r.output for r in replies),
         turns=sum(1 for r in replies if r.stop_reason not in NO_TURN),
+    )
+
+
+def trial_record(trial_id: str, task: str, files: AttemptFiles) -> TrialRecord:
+    reward, error = classify(files)
+    if files.replies is None:  # RES-5
+        return TrialRecord(trial_id, task, reward, None, None, None, None, error)
+    counts = count(files.replies)
+    return TrialRecord(
+        trial_id=trial_id,
+        task=task,
+        reward=reward,
+        input_tokens=counts.input_tokens,
+        cache_read_tokens=counts.cache_read_tokens,
+        output_tokens=counts.output_tokens,
+        turns=counts.turns,
         error=error,
     )
 
@@ -169,17 +189,27 @@ def read_attempt(attempt_dir: Path) -> AttemptFiles:
     )
 
 
-def read_replies(session_path: Path) -> tuple[Reply, ...]:
-    replies = []
-    for line in session_path.read_text(encoding="utf-8").splitlines():
+def read_messages(session_path: Path) -> list[dict[str, object]]:
+    messages = []
+    # Not splitlines(): it also splits at U+2028 and the like, which Pi writes unescaped inside a line.
+    for line in session_path.read_text(encoding="utf-8").split("\n"):
         try:
             entry = json.loads(line)
         except ValueError:
             continue  # the last line can be cut off when Pi was stopped mid-write
         message = entry.get("message") if isinstance(entry, dict) else None
-        if not isinstance(message, dict) or message.get("role") != "assistant":
+        if isinstance(message, dict):
+            messages.append(message)
+    return messages
+
+
+def read_replies(session_path: Path) -> tuple[Reply, ...]:
+    replies = []
+    for message in read_messages(session_path):
+        if message.get("role") != "assistant":
             continue
-        usage = message.get("usage") or {}
+        usage = message.get("usage")
+        usage = usage if isinstance(usage, dict) else {}
         replies.append(
             Reply(
                 stop_reason=str(message.get("stopReason", "")),

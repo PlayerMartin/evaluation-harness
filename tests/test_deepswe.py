@@ -61,7 +61,7 @@ mcp_servers = []
 """
 
 # DSW-2: kept languages with the kept counts; other languages are filtered out (exclusions are PREP-17's).
-TS_IDS = [f"ts-task-{i:02d}" for i in range(33)]
+TS_IDS = [f"ts-task-{i:02d}" for i in range(31)]
 JS_IDS = [f"js-task-{i:02d}" for i in range(5)]
 OTHER_IDS = {"go-task-00": "go", "go-task-01": "go", "py-task-00": "python"}
 
@@ -101,10 +101,10 @@ def tree_bytes(root: Path) -> dict[str, bytes]:
 
 def test_fresh(registry: Path, tmp_path: Path) -> None:
     """PREP-5, PREP-7, PREP-15, DSW-1..4, DSW-9, SPLIT-9: the pinned dataset is downloaded; 38 TS/JS tasks kept,
-    other languages filtered out; split 12 dev / 26 eval by language; LF only."""
+    other languages filtered out; split 11 dev / 25 eval by language; LF only."""
     datasets = tmp_path / "datasets"
     summary = run_prepare(registry, datasets)
-    assert summary.startswith("prepared deepswe: 38 tasks (12 dev, 26 eval)")
+    assert summary.startswith("prepared deepswe: 36 tasks (11 dev, 25 eval)")
     refs = (tmp_path / "download-refs.txt").read_text(encoding="utf-8").splitlines()
     assert refs == [f"{adapter.REGISTRY_DATASET}@{adapter.DIGEST}"]
     dataset = datasets / NAME
@@ -115,8 +115,8 @@ def test_fresh(registry: Path, tmp_path: Path) -> None:
         t: "javascript" for t in JS_IDS
     }
     split = read_split(dataset)
-    assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (12, 26)
-    assert sum(t.startswith("ts-") for t in split.dev) == 10 and sum(t.startswith("js-") for t in split.dev) == 2
+    assert split.dev_fraction == 0.3 and (len(split.dev), len(split.eval)) == (11, 25)
+    assert sum(t.startswith("ts-") for t in split.dev) == 9 and sum(t.startswith("js-") for t in split.dev) == 2
     assert '"dev_fraction": 0.3' in (dataset / "split.json").read_text(encoding="utf-8")
     assert [path for path, data in tree_bytes(dataset).items() if b"\r\n" in data] == []
     assert [p.name for p in datasets.iterdir()] == [NAME]  # no staging dir left behind
@@ -221,7 +221,7 @@ def test_no_language(registry: Path, tmp_path: Path) -> None:
 def test_wrong_count(registry: Path, tmp_path: Path) -> None:
     """PREP-5, DSW-3: the filter keeps a different number -> fails reporting expected and actual."""
     write_task(registry / "deep-swe-1-1", "ts-task-extra", "typescript")
-    with pytest.raises(EvalHarnessError, match=r"expected 38 tasks, kept 39 \(0 excluded\)"):
+    with pytest.raises(EvalHarnessError, match=r"expected 36 tasks, kept 37 \(0 excluded\)"):
         run_prepare(registry, tmp_path / "datasets")
 
 

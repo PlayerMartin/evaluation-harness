@@ -47,7 +47,7 @@ exactly the Pi agent dir built for the run.
 - **AGENT-11** A run ended by the turn limit is graded like any finished run (EXEC-5).
 - **AGENT-12** Pi runs non-interactively in the task's working directory with the task instruction as the prompt,
   verbatim. EvalHarness adds no prompt text; a listed built-in extension adds only what its requirement states
-  (AGENT-10, AGENT-16, AGENT-17).
+  (AGENT-10, AGENT-17, [features/](features/)).
 - **AGENT-13** The agent phase uses the task's network policy, plus the hostname of `endpoint.base_url` as the only
   extra allowed host.
 - **AGENT-14** Pi's session is the transcript: system prompt, task prompt, every reply with its thinking and tool
@@ -55,15 +55,7 @@ exactly the Pi agent dir built for the run.
   token and turn counts (RES-4) and of transcript analysis.
 - **AGENT-15** Pi's exit code and stderr are saved as `attempt-<n>-<token>/agent/pi-exit-code` and `agent/pi-stderr.txt`
   (EXEC-6, EXEC-20). No exit code means Harbor stopped Pi (agent timeout).
-- **AGENT-16** The built-in extension `src/evalharness/extensions/todo.ts` adds one tool, `todo_write`, shaped like
-  Claude Code's `TodoWrite`: its argument `todos` is the complete list, each item `{content, status}` with status
-  `pending`, `in_progress` or `completed`; each call replaces the previous list. It keeps no state: the result is the
-  line `Todo list (<completed>/<total> completed):` followed by one line per item (`[ ]` pending, `[>]` in progress,
-  `[x]` completed), or `Todo list cleared.` for an empty list, and carries the list as `details.todos`, so the
-  session holds every version (AGENT-14). Prompt text it adds: the tool's description, its one-line prompt snippet
-  and one guideline (use it for 3 or more steps or requirements, write the list first, one item in progress, mark
-  each completed at once), fixed strings in the file. It sends no messages and never starts a turn. A setup uses it
-  by listing it in `agent.extensions` (default: no todo tool).
+- **AGENT-16** *Removed*: the todo tool is a feature with its own spec, [features/todo.md](features/todo.md).
 - **AGENT-17** The built-in extension `src/evalharness/extensions/bash_timeout.ts` gives every `bash` call without
   its own `timeout` argument a timeout of 600 s (a constant in the file); a timeout the model sets is kept. Pi's
   `bash` has none by default, so a command that never ends (a server started in the foreground, an install the
@@ -87,8 +79,6 @@ exactly the Pi agent dir built for the run.
   verifier grades what's left, request 100 ends with the last-turn notice and no earlier request mentions a limit.
 - **Done before the limit** (AGENT-10): the model replies without a tool call in turn 99 → the run ends after 99 turns;
   the notice is in the session but no request 100 is made.
-- **Todo tool** (AGENT-16): todo listed → the model calls `todo_write` with 3 items, 1 completed → the result
-  starts `Todo list (1/3 completed):` and lists the 3 items; its `details.todos` equals the argument.
 - **Rate limited** (AGENT-10): a reply fails with 429 and Pi's retry succeeds → the agent still gets 100 turns.
 - **Long rate limit** (AGENT-3): the endpoint answers 5 requests in a row with 429 → Pi waits 2, 4, 8, 16, 32 s and
   the 6th request succeeds; with Pi's default it gives up after the 4th.

@@ -10,6 +10,8 @@ from evalharness.run_setup import Agent, Endpoint, Model, Setup
 TURN_LIMIT = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "turn_limit.ts"
 TODO = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "todo.ts"
 BASH_TIMEOUT = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "bash_timeout.ts"
+PLAN_MODE = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "plan_mode.ts"
+GOAL_EVALUATOR = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "goal_evaluator"
 
 
 def make_setup(extensions: list[Path]) -> Setup:
@@ -151,7 +153,7 @@ def test_turn_limit(tmp_path: Path) -> None:
 
 
 def test_todo_tool(tmp_path: Path) -> None:
-    """AGENT-16: the built-in todo tool is listed like any extension -> copied as is; one tool `todo_write` taking the
+    """TODO-1..3: the built-in todo tool is listed like any extension -> copied as is; one tool `todo_write` taking the
     complete list, no state, the list in `details.todos`, fixed prompt text only, no messages, never starts a turn.
     Todo tool (the model's call and its result) runs in real Pi only (manual smoke test)."""
     setup = make_setup([TODO])
@@ -201,3 +203,44 @@ def test_bash_timeout(tmp_path: Path) -> None:
     assert "const DEFAULT_TIMEOUT_SEC = 600;" in source and 'pi.on("tool_call"' in source
     assert 'toolName !== "bash"' in source and "timeout === undefined" in source
     assert "import " not in source and "sendMessage" not in source and "systemPrompt" not in source
+
+
+def test_plan_mode(tmp_path: Path) -> None:
+    """PLAN-1..4, 6: the built-in plan mode is listed like any extension -> copied as is; 40 planning turns, no `edit`
+    and `write` while planning, changes put back after a bash call, the plan saved in the attempt's agent dir, only
+    Node's own modules imported.
+    Plan submitted / No plan run in real Pi only (manual smoke test)."""
+    setup = make_setup([PLAN_MODE])
+    check_extensions(setup)
+    dest = tmp_path / "pi-agent"
+    build_agent_dir(setup, dest)
+    source = (dest / "extensions" / "plan_mode.ts").read_text(encoding="utf-8")
+    assert source == PLAN_MODE.read_text(encoding="utf-8")
+    assert "const PLAN_TURNS = 40;" in source and 'name: "submit_plan"' in source
+    assert 'required: ["requirements", "steps", "test"]' in source
+    assert 'name !== "edit" && name !== "write"' in source and "restore(tree, index)" in source
+    assert 'LOGS_DIR = "/logs/agent"' in source and 'join(LOGS_DIR, "plan.md")' in source
+    assert source.count("import ") == source.count('from "node:')  # AGENT-9
+
+
+def test_goal_evaluator(tmp_path: Path) -> None:
+    """GOAL-1..5: the built-in goal evaluator is listed like any extension -> copied with its session part; at most 3
+    evaluations of 20 turns, at most 3 problems, its sessions apart from the agent's, both sides refused the harness's
+    files, only Node's own modules imported.
+    Not done / Nothing left behind / Harness files / No verdict run in real Pi only (manual smoke test)."""
+    setup = make_setup([GOAL_EVALUATOR])
+    check_extensions(setup)
+    dest = tmp_path / "pi-agent"
+    build_agent_dir(setup, dest)
+    copied = dest / "extensions" / "goal_evaluator"
+    source = (copied / "index.ts").read_text(encoding="utf-8")
+    session = (copied / "evaluator_session.ts").read_text(encoding="utf-8")
+    assert "const MAX_ROUNDS = 3;" in source and 'SESSIONS_DIR = "/logs/agent/evaluator"' in source
+    assert "`change-${rounds}.diff`" in source and "`verdict-${rounds}.json`" in source
+    assert "extensions/goal_evaluator/evaluator_session.ts" in source and '"--no-extensions"' in source
+    assert "const MAX_TURNS = 20;" in session and "maxItems: 3" in session and 'name: "submit_verdict"' in session
+    assert "const HALFWAY_TURNS = Math.floor(MAX_TURNS / 2);" in session and "turns !== MAX_TURNS - 1" in session
+    for text in (source, session):
+        assert r"const PRIVATE = /\/logs\/agent|\/opt\/goal-evaluator/;" in text  # GOAL-3
+        assert "PRIVATE.test(event.input.command ?? event.input.path" in text and "block: true" in text
+        assert text.count("import ") == text.count('from "node:')  # AGENT-9

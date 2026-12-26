@@ -1,0 +1,19 @@
+name: deepseek-dev-sanity-plan-mode
+dataset: dev-sanity
+split: dev
+repetitions: 5
+concurrency: 4
+endpoint:
+  base_url: https://llm.ai.e-infra.cz/v1
+  api: openai-completions
+  api_key_env: E_INFRA_API_TOKEN
+model:
+  id: deepseek-v4.1-flash
+  context_window: 1048576
+  max_tokens: 64000
+  thinking: max
+agent:
+  extensions:
+    - ../../src/evalharness/extensions/turn_limit_200.ts
+    - ../../src/evalharness/extensions/plan_mode.ts
+    - ../../src/evalharness/extensions/bash_timeout.ts
