@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 
 from evalharness import EvalHarnessError
-from evalharness.benchmarks.sanity.dev_sanity import adapter
+from evalharness.benchmarks.sanity.datasets import SANITY_TASKS
 from evalharness.dataset import read_split, tasks_dir, write_index, write_split
 from evalharness.prepare import prepare
 from evalharness.split import Split, Task
 
-NAME = adapter.NAME
+NAME = "dev-sanity"
 LIVE = "swe-bench-live-multilang"
 OTHER_DEV = "other-dev-task"
 OTHER_EVAL = "other-eval-task"
@@ -29,37 +29,44 @@ def write_source(datasets: Path, source: str, dev: list[str], eval_: list[str]) 
 
 @pytest.fixture
 def datasets(tmp_path: Path) -> Path:
-    """The three sources, each holding its listed tasks in dev plus one unlisted dev and one eval task."""
+    """The three sources, each holding its dev-sanity tasks in dev plus one unlisted dev and one eval task."""
     root = tmp_path / "datasets"
-    for source, task_ids in adapter.TASKS.items():
+    for source, task_ids in SANITY_TASKS[NAME].items():
         write_source(root, source, [*task_ids, OTHER_DEV], [OTHER_EVAL])
     return root
 
 
-def test_fresh(datasets: Path) -> None:
-    """DSN-1, DSN-2, DSN-3, DSN-5, DSN-6: the listed tasks copied byte for byte, stratum = source, all in dev."""
-    summary = prepare(NAME, datasets, ["no-harbor-needed"])
+@pytest.mark.parametrize(
+    ("name", "count"), [("dev-sanity", 17), ("goal-evaluator-sanity", 17), ("extension-sanity", 4)]
+)
+def test_fresh(tmp_path: Path, name: str, count: int) -> None:
+    """DSN-1, DSN-2, DSN-3, DSN-5, DSN-6, GES-1..4, EXT-1..4: the listed tasks copied byte for byte, stratum = source,
+    all in dev."""
+    for source, task_ids in SANITY_TASKS[name].items():
+        write_source(tmp_path, source, [*task_ids, OTHER_DEV], [OTHER_EVAL])
 
-    dataset = datasets / NAME
-    assert summary.startswith(f"prepared {NAME}: 17 tasks (17 dev, 0 eval)")
+    summary = prepare(name, tmp_path, ["no-harbor-needed"])
+
+    dataset = tmp_path / name
+    assert summary.startswith(f"prepared {name}: {count} tasks ({count} dev, 0 eval)")
     rows = [json.loads(line) for line in (dataset / "index.jsonl").read_text(encoding="utf-8").splitlines()]
-    expected = {(t, source) for source, task_ids in adapter.TASKS.items() for t in task_ids}
+    expected = {(t, source) for source, task_ids in SANITY_TASKS[name].items() for t in task_ids}
     assert {(row["id"], row["stratum"]) for row in rows} == expected
     split = read_split(dataset)
-    assert (split.dev_fraction, len(split.dev), split.eval) == (1.0, 17, ())
-    for source, task_ids in adapter.TASKS.items():
+    assert (split.dev_fraction, len(split.dev), split.eval) == (1.0, count, ())
+    for source, task_ids in SANITY_TASKS[name].items():
         for task_id in task_ids:
-            for name in ("task.toml", "tests/test.sh"):
-                copied = (tasks_dir(dataset) / task_id / name).read_bytes()
-                assert copied == (tasks_dir(datasets / source) / task_id / name).read_bytes()
+            for file in ("task.toml", "tests/test.sh"):
+                copied = (tasks_dir(dataset) / task_id / file).read_bytes()
+                assert copied == (tasks_dir(tmp_path / source) / task_id / file).read_bytes()
     assert not (tasks_dir(dataset) / OTHER_DEV).exists()
 
 
 def test_not_in_dev(tmp_path: Path) -> None:
     """DSN-4: a listed task in its source's eval list fails, naming the task and the source."""
     root = tmp_path / "datasets"
-    task = adapter.TASKS[LIVE][0]
-    for source, task_ids in adapter.TASKS.items():
+    task = SANITY_TASKS[NAME][LIVE][0]
+    for source, task_ids in SANITY_TASKS[NAME].items():
         dev = [t for t in task_ids if t != task]
         write_source(root, source, dev, [t for t in task_ids if t == task])
 
@@ -78,7 +85,7 @@ def test_source_missing(datasets: Path) -> None:
 
 def test_task_dir_missing(datasets: Path) -> None:
     """DSN-4: a listed task in the index but without its task dir fails, naming it."""
-    task = adapter.TASKS[LIVE][-1]
+    task = SANITY_TASKS[NAME][LIVE][-1]
     shutil.rmtree(tasks_dir(datasets / LIVE) / task)
 
     with pytest.raises(EvalHarnessError, match=task):

@@ -21,6 +21,7 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [benchmarks/swe-rebench-07-2026.md](benchmarks/swe-rebench-07-2026.md) | SWE-rebench 07-2026 TypeScript adapter | `SRB` |
 | [benchmarks/sanity/dev-sanity.md](benchmarks/sanity/dev-sanity.md) | Fixed dev subset of DeepSWE, SWE-rebench and Live | `DSN` |
 | [benchmarks/sanity/goal-evaluator-sanity.md](benchmarks/sanity/goal-evaluator-sanity.md) | Dev tasks the DeepSeek baseline fails or solves only sometimes | `GES` |
+| [benchmarks/sanity/extension-sanity.md](benchmarks/sanity/extension-sanity.md) | Four quick dev tasks to check that an extension works | `EXT` |
 | [features/plan-mode.md](features/plan-mode.md) | Feature: planning phase before the implementation | `PLAN` |
 | [features/goal-evaluator.md](features/goal-evaluator.md) | Feature: a second session judges the finished work | `GOAL` |
 | [facts/](facts/) | Verified behaviour of Harbor, Pi and the cerit endpoint | — |

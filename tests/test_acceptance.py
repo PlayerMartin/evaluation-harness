@@ -376,7 +376,7 @@ def test_regrade_missing_trial(project: Path) -> None:
     assert (run_dir(project) / "accepted.json").read_text(encoding="utf-8") == result
 
 
-@pytest.mark.parametrize("dataset", ["dev-sanity", "goal-evaluator-sanity"])
+@pytest.mark.parametrize("dataset", ["dev-sanity", "goal-evaluator-sanity", "extension-sanity"])
 def test_derived_dataset(tmp_path: Path, dataset: str) -> None:
     """Derived dataset (ACC-26): a derived dataset's task from Live is read with Live's facts."""
     write_task(tmp_path, "org__a-1")

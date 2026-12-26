@@ -7,8 +7,7 @@ from pathlib import Path
 from evalharness import EvalHarnessError
 from evalharness.benchmarks.deepswe import adapter as deepswe
 from evalharness.benchmarks.sanity import derived
-from evalharness.benchmarks.sanity.dev_sanity import adapter as dev_sanity
-from evalharness.benchmarks.sanity.goal_evaluator_sanity import adapter as goal_evaluator_sanity
+from evalharness.benchmarks.sanity.datasets import SANITY_TASKS
 from evalharness.benchmarks.swe_bench_live_multilang import adapter as swe_bench_live_multilang
 from evalharness.benchmarks.swe_rebench_07_2026 import adapter as swe_rebench_07_2026
 from evalharness.dataset import (
@@ -35,8 +34,7 @@ def prepare(
         deepswe.NAME,
         swe_bench_live_multilang.NAME,
         swe_rebench_07_2026.NAME,
-        dev_sanity.NAME,
-        goal_evaluator_sanity.NAME,
+        *SANITY_TASKS,
     )
     if benchmark not in known:  # PREP-1
         raise EvalHarnessError(f"Unknown benchmark {benchmark!r}; known: {', '.join(known)}")
@@ -55,13 +53,11 @@ def prepare(
                 upstream_tasks = swe_rebench_07_2026.fetch(Path(upstream_dir), harbor)
                 tasks = swe_rebench_07_2026.build(upstream_tasks, staging / "tasks")
                 expected_tasks, dev_fraction = swe_rebench_07_2026.EXPECTED_TASKS, DEV_FRACTION  # SRB-9
-            elif benchmark == dev_sanity.NAME:
-                tasks = derived.copy_tasks(dev_sanity.NAME, dev_sanity.TASKS, datasets_root, staging / "tasks")
-                expected_tasks, dev_fraction = dev_sanity.EXPECTED_TASKS, derived.DEV_FRACTION  # DSN-6
-            elif benchmark == goal_evaluator_sanity.NAME:
-                listed = goal_evaluator_sanity.TASKS
-                tasks = derived.copy_tasks(goal_evaluator_sanity.NAME, listed, datasets_root, staging / "tasks")
-                expected_tasks, dev_fraction = goal_evaluator_sanity.EXPECTED_TASKS, derived.DEV_FRACTION  # GES-4
+            elif benchmark in SANITY_TASKS:
+                listed = SANITY_TASKS[benchmark]
+                tasks = derived.copy_tasks(benchmark, listed, datasets_root, staging / "tasks")
+                expected_tasks = sum(len(task_ids) for task_ids in listed.values())  # DSN-3, GES-3, EXT-3
+                dev_fraction = derived.DEV_FRACTION  # DSN-6, GES-4, EXT-4
             else:
                 upstream_tasks = deepswe.fetch(Path(upstream_dir), harbor)
                 tasks = deepswe.build(upstream_tasks, staging / "tasks")

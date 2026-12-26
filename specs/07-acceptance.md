@@ -83,4 +83,4 @@ verdict. Every gate decides by itself; nothing is left to a manual review.
   `undecided`, a task without a line gets none.
 - **Regrade moved run** (ACC-32): run dir moved → its trial dirs are found in the new place.
 - **Regrade missing trial** (ACC-32): a trial dir is gone → fails naming task and dir; nothing written.
-- **Derived dataset** (ACC-26): a `dev-sanity` or `goal-evaluator-sanity` task from Live is read with Live's facts.
+- **Derived dataset** (ACC-26): a derived dataset's task from Live is read with Live's facts.

@@ -1,0 +1,11 @@
+{
+  "dev_fraction": 1.0,
+  "seed": 0,
+  "dev": [
+    "less__less.js-4349",
+    "ts-pattern-match-each",
+    "ueberdosis__tiptap-7896",
+    "vuejs__core-14877"
+  ],
+  "eval": []
+}
