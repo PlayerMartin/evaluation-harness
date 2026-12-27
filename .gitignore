@@ -1,12 +1,12 @@
 .venv/
 __pycache__/
-.cache/
+.cache
 .ruff_cache/
 .pytest_cache/
 .env
 
-datasets/*/tasks/
-runs/
+datasets/*/tasks
+runs
 results-*
 
 /notes
