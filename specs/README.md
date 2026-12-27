@@ -32,7 +32,7 @@ on the **dev** split, run the final harness once on the **eval** split.
 ## Conventions
 
 - MUST / MUST NOT / SHOULD / MAY as in RFC 2119.
-- Requirement IDs are stable: never reused or renumbered. A dropped requirement is marked *Removed*.
+- Requirement IDs are stable: never reused or renumbered. A dropped requirement is marked *Removed*. If its text was never committed, delete it outright instead; the same goes for a spec file that was never committed.
 - Each harness feature under test has its own file in `features/` with its own prefix: a built-in extension that a setup
   uses by listing it in `agent.extensions` (default: off).
   One that needs preparation also has a key (SETUP-11). `04-pi-agent.md` holds only what every run shares.
