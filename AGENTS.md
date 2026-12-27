@@ -8,7 +8,20 @@
 - Keep it stupid simple: the simplest code that meets the spec wins, even if longer.
 - Code reads top to bottom: any flow is followable via plain function calls, no layers or indirection.
 - Abstract only on the second use: one implementation = no interface, base class, factory or option.
-- Commit only when asked.
+- Never stage, commit or push; only the developer does.
+
+## Worktrees
+
+Use one when prompted, or on your own for a large change (e.g. a new extension); otherwise work in the main checkout.
+
+1. Start: `git worktree add .worktrees/<name> -b <name> main`, then `uv sync` in it.
+2. Smoke runs: copy `.env`, prepare only the needed tasks. Real experiments run only from the main checkout.
+3. Hand over: Done means passes → leave changes unstaged, name the worktree path, stop. The developer commits.
+4. Merge only when explicitly told to. Uncommitted changes → stop. `git rebase main` in the worktree (conflict →
+   `--abort` and report), rerun Done means if it moved the branch (fails → fix, back to 3), then
+   `git merge --ff-only <name>` in the main checkout.
+5. Clean up after the merge: move run dirs to the main checkout's `runs/` and append `runs/log.jsonl` to its log first
+   (removal silently deletes ignored files), then `git worktree remove` without `--force` and `git branch -d <name>`.
 
 ## Python 3.12
 
