@@ -7,6 +7,8 @@ from evalharness import EvalHarnessError
 from evalharness.files import write_atomic
 from evalharness.split import Split, Task, split_problems
 
+DATASETS_ROOT = Path("datasets")  # relative to the project folder, like every command
+
 
 def index_path(dataset_dir: Path) -> Path:
     return dataset_dir / "index.jsonl"

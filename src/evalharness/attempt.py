@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-from evalharness.evaluator_metrics import write_evaluator_metrics
+from evalharness.extension import Extension
 from evalharness.pi_agent import IMPORT_PATH, RUNTIME_MOUNT
 from evalharness.run_setup import Setup
 
@@ -35,8 +35,16 @@ def last_attempt_dir(trial_dir: Path) -> Path | None:
     return dirs[max(dirs)] if dirs else None
 
 
-def harbor_config(setup: Setup, task_dir: Path, attempt_dir: Path, agent_dir: Path, pi_image: str) -> dict[str, object]:
+def harbor_config(
+    setup: Setup, task_dir: Path, attempt_dir: Path, agent_dir: Path, pi_image: str, extensions: list[Extension]
+) -> dict[str, object]:
     """Harbor's trial config. The trial dir Harbor writes is the attempt dir itself."""
+    mounts: list[dict[str, object]] = [
+        {"type": "image", "source": pi_image, "target": str(RUNTIME_MOUNT), "read_only": True}
+    ]
+    for extension in extensions:  # AGENT-19
+        if extension.mounts is not None:
+            mounts += extension.mounts(task_dir.name)
     return {
         "trial_name": attempt_dir.name,
         "trials_dir": str(attempt_dir.parent.resolve()),
@@ -50,12 +58,18 @@ def harbor_config(setup: Setup, task_dir: Path, attempt_dir: Path, agent_dir: Pa
         "environment": {
             "type": "docker",
             "delete": True,
-            "mounts": [{"type": "image", "source": pi_image, "target": str(RUNTIME_MOUNT), "read_only": True}],
+            "mounts": mounts,
         },
     }
 
 
-def run_attempt(harbor: list[str], attempt_dir: Path, config: dict[str, object], env: dict[str, str]) -> None:
+def run_attempt(
+    harbor: list[str],
+    attempt_dir: Path,
+    config: dict[str, object],
+    env: dict[str, str],
+    extensions: list[Extension],
+) -> None:
     """Run Harbor to completion; its console output goes to harbor.log. The outcome is read from the files."""
     attempt_dir.mkdir(parents=True)
     config_path = attempt_dir / "harbor-config.yaml"
@@ -67,7 +81,9 @@ def run_attempt(harbor: list[str], attempt_dir: Path, config: dict[str, object],
     sessions = sorted((attempt_dir / "agent" / "sessions").glob("*.jsonl"))
     if sessions:
         sessions[-1].replace(attempt_dir / "pi-session.jsonl")
-    write_evaluator_metrics(attempt_dir)
+    for extension in extensions:  # AGENT-19
+        if extension.after_attempt is not None:
+            extension.after_attempt(attempt_dir)
 
 
 def run_regrade(harbor: list[str], source: Path, task_dir: Path, attempt_dir: Path, env: dict[str, str]) -> None:

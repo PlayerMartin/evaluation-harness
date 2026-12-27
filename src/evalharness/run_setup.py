@@ -45,7 +45,9 @@ class Model(BaseModel):
 
 class Agent(BaseModel):
     model_config = SCHEMA
-    extensions: tuple[Path, ...] = ()  # SETUP-2: optional, so the whole `agent` section may be left out
+    # SETUP-2: both optional, so the whole `agent` section may be left out
+    extensions: tuple[Path, ...] = ()
+    features: dict[str, Annotated[bool, Field(strict=True)]] = {}  # SETUP-11
 
 
 class Setup(BaseModel):
@@ -75,7 +77,7 @@ def load_setup(path: Path) -> Setup:
         raise EvalHarnessError(f"{path}: invalid run setup:\n  " + "\n  ".join(problems)) from exc
     # SETUP-4: relative paths resolve against the setup file's directory (absolute paths stay as they are).
     extensions = tuple(path.parent / e for e in setup.agent.extensions)
-    return setup.model_copy(update={"agent": Agent(extensions=extensions)})
+    return setup.model_copy(update={"agent": setup.agent.model_copy(update={"extensions": extensions})})
 
 
 def problem(error: ErrorDetails) -> str:

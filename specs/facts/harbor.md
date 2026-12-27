@@ -22,6 +22,9 @@
 - `[environment.healthcheck]` runs in the agent container after start, before agent setup, repeated until exit 0
   (else the trial fails after `retries`, default 3) (source read 2026-12-05). Each run is cut at `timeout_sec`
   (default 30 s), and a timeout fails the trial at once, without a retry (source read 2026-12-15).
+- `git stash create` in a fresh container can exit 1 the first time (it only refreshes git's file index) and 0 the
+  second: SWE-rebench healthchecks then fail once, and Harbor's retry 5 s later passes. Seen in all 5 vue trials
+  checked and directly in the image (2026-12-27). Whoever runs a healthcheck outside Harbor has to retry it too.
 - Collect hooks are best-effort: a failing or timed-out hook is only a warning in `trial.log` (source read
   2026-12-05).
 - The verifier ignores the test script's exit code; only the reward file counts (source read 2026-12-05).
@@ -50,6 +53,14 @@
 - Agent setup (`install`) runs under the environment's network policy; Harbor switches to the agent-phase policy
   only for the agent run. Upstream SWE-bench Pro: environment `public`, agent `no-network`, verifier `public`
   (source read 2026-12-06).
+- Agent setup is cut at 360 s by default (`AgentSetupTimeoutError`); the trial config raises it with
+  `agent.override_setup_timeout_sec` or `agent_setup_timeout_multiplier`. Environment start, build included, has its
+  own limit, the task's `build_timeout_sec` (source read 2026-12-27).
+- Config `mounts` take `type: bind`, `volume` or `image`; `read_only` can only be `true` or left out
+  (`models/trial/config.py` `ServiceVolumeConfig`, source read 2026-12-27).
+- A task without `docker_image` is built with `docker compose build` at every trial start, even if its Dockerfile is a
+  single `FROM`; its image is named `<trial_name>__env-main` and removed with the trial. So a step outside Harbor that
+  needs the task's container has to build the Dockerfile itself (source read, image names seen 2026-12-27).
 - `environment.delete: true` removes only images Harbor built (`--rmi local`), not pulled ones.
 - The trial dir also gets `config.json` and `lock.json`; artifacts land in `artifacts/logs/artifacts/` (e.g.
   `model.patch`). Config `mounts` apply to the agent container only, never the separate verifier (2026-12-05).

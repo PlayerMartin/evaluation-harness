@@ -21,11 +21,10 @@
   rules otherwise: no validators beyond `Field`/`Annotated` constraints, logic only as `@property` or methods.
 - LINQ-style is fine: comprehensions, `sum`/`any`/`all`/`min`/`max`/`sorted` with `key=`. No nested
   comprehensions or chains that read inside out; use a `for` loop instead.
-- Avoid: inheritance, ABCs, Protocols (sole exceptions: the Harbor agent subclass and pydantic
-  `BaseModel`, see above); decorators beyond `@dataclass`,
-  `@property` and pytest's; metaclasses, descriptors, dunder magic; dynamic imports, registries, entry points;
-  global mutable state, monkeypatching, `functools` tricks, walrus; `asyncio` (unless Harbor's agent interface
-  requires it); `shell=True`.
+- Avoid: inheritance, ABCs, Protocols (sole exceptions: the Harbor agent subclass and pydantic `BaseModel`, see
+  above); decorators beyond `@dataclass`, `@property` and pytest's; metaclasses, descriptors, dunder magic; dynamic
+  imports, entry points, registries (sole exception: the extension list, see Design); global mutable state,
+  monkeypatching, `functools` tricks, walrus; `asyncio` (unless Harbor's agent interface requires it); `shell=True`.
 - Style: PEP 8 names (`snake_case`, `PascalCase` classes, `UPPER_CASE` constants); absolute imports; type hints on
   all signatures and fields, modern syntax (`list[str]`, `X | None`), no `Any` where a real type exists;
   `encoding="utf-8"` on every text read and write, plus `newline="\n"` on every text write.
@@ -37,6 +36,9 @@
 ## Design
 
 - Pure logic (split, outcome classification, token sums, setup checks) has no I/O; I/O stays at the edges.
+- Extensions hook in through `evalharness.extension.Extension`, a dataclass of optional functions (AGENT-19). The
+  explicit list in `extensions/__init__.py` is the only registry; only `cli.py` imports it and passes it on. Base code
+  never names or imports an extension; extensions import base code. Hooks only for what an extension uses today.
 - Data is passed as arguments; no hidden state or singletons. Names use spec terms (trial, attempt, outcome,
   stratum, run dir).
 

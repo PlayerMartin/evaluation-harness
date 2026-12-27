@@ -19,17 +19,19 @@ model:
   thinking: high                # off | low | high | xhigh | max
 agent:
   extensions:                   # default: none
-    - ../src/evalharness/extensions/turn_limit.ts   # built-in (AGENT-10)
-    - ../src/evalharness/extensions/bash_timeout.ts # built-in (AGENT-17)
+    - ../src/evalharness/extensions/turn_limit   # built-in (AGENT-10)
+    - ../src/evalharness/extensions/bash_timeout # built-in (AGENT-17)
     - ../extensions/my-extension
     - ../extensions/single-file.ts
+  features:                     # default: none (SETUP-11)
+    my-extension: true
 ```
 
 ## Requirements
 
 - **SETUP-1** A run setup is one self-contained YAML file. It MUST NOT include or reference other config files;
   extensions are its only external paths.
-- **SETUP-2** All fields are required except `agent.extensions` (default above).
+- **SETUP-2** All fields are required except `agent.extensions` and `agent.features` (defaults above).
 - **SETUP-3** An unknown key is an error.
 - **SETUP-4** Relative paths resolve against the setup file's directory.
 - **SETUP-5** `name` is usable in a directory name. Each new run gets `runs/<name>-<YYYYMMDD-HHMMSS>/` (local start
@@ -43,10 +45,15 @@ agent:
   are allowed (facts/cerit.md). No separate thinking budget is sent, so `max_tokens` is the only limit on a reply.
 - **SETUP-9** The setup MUST NOT set the Pi version (AGENT-1), task timeouts, resources or network policy.
 - **SETUP-10** The whole setup, including the extension checks of AGENT-8, is validated before any trial starts.
+- **SETUP-11** `agent.features` maps an extension's name to `true` or `false` (default `false`). It is only for the
+  extensions that need something prepared before a run (AGENT-19): those must be listed in `agent.extensions` and set
+  to `true`. One without the other is an error, as is a name no such extension has.
 
 ## Scenarios
 
 - **Typo** (SETUP-3, 10): key `repetitons` → `run` fails before any trial, naming the key.
 - **Run twice** (SETUP-5): `name: baseline` run twice → `runs/baseline-<t1>/` and `runs/baseline-<t2>/`.
+- **List and key** (SETUP-11): an extension that needs preparation is only listed, or only set to `true` → `run` fails
+  before any trial, naming both places.
 - **Missing key** (SETUP-7, 10): `api_key_env` set neither in env nor `.env` → fails before any trial, naming it.
 - **No secret on disk** (SETUP-7): finished run → the key's value occurs nowhere in the run dir.

@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -11,9 +12,11 @@ import pytest
 import yaml
 
 from evalharness import EvalHarnessError
+from evalharness.extension import Extension
 from evalharness.pi_image import PI_IMAGE
 from evalharness.regrade import AGENT_RUN_FIELDS, regrade
 from evalharness.run import run
+from evalharness.run_setup import Setup
 
 FAKE_HARBOR = Path(__file__).with_name("fake_harbor.py")
 FAKE_DOCKER = Path(__file__).with_name("fake_docker.py")
@@ -76,11 +79,14 @@ def environ(project: Path) -> dict[str, str]:
     }
 
 
-def start(project: Path, target: Path, env: dict[str, str] | None = None) -> None:
+def start(
+    project: Path, target: Path, env: dict[str, str] | None = None, extensions: tuple[Extension, ...] = ()
+) -> None:
     run(
         target,
         project / "runs",
         project / "datasets",
+        extensions,
         project / ".env",
         [sys.executable, str(FAKE_HARBOR)],
         [sys.executable, str(FAKE_DOCKER), str(project / "docker")],
@@ -379,3 +385,62 @@ def test_regrade_concurrency(project: Path, capsys: pytest.CaptureFixture[str]) 
     assert capsys.readouterr().out.splitlines()[0].endswith("4 of 4 trials without outcome, 4 at a time")
     with pytest.raises(EvalHarnessError, match="--concurrency must be at least 1"):
         regrade_run(project, run_dir, concurrency=0)
+
+
+def mounts(project: Path, trial: str) -> dict[str, str]:
+    """Target -> source of every mount in the trial's Harbor config; all are read-only."""
+    config_path = the_attempt(the_run_dir(project) / "trials" / trial, 1) / "harbor-config.yaml"
+    found = yaml.safe_load(config_path.read_text(encoding="utf-8"))["environment"]["mounts"]
+    assert all(m["read_only"] is True for m in found)
+    return {m["target"]: m["source"] for m in found}
+
+
+def extension_setup(project: Path) -> Path:
+    """A setup that lists the extension `tools`."""
+    folder = project / "ext" / "tools"
+    (folder / "pi-extension").mkdir(parents=True)
+    (folder / "pi-extension" / "index.ts").write_text("", encoding="utf-8")
+    return write_setup(project, {**SETUP, "agent": {"extensions": [str(folder)]}})
+
+
+def test_extension_hooks(project: Path) -> None:
+    """AGENT-19 Hooks: check once with the split's tasks, each trial its task's mounts, every attempt handed over; a
+    resumed run does the same."""
+    checked, attempts = [], []
+    tools = Extension(
+        name="tools",
+        check_run=lambda setup, task_ids, docker: checked.append((setup.dataset, task_ids)),
+        mounts=lambda task: [{"type": "image", "source": f"image-{task}", "target": "/opt/tools", "read_only": True}],
+        after_attempt=lambda attempt_dir: attempts.append(attempt_dir.parent.name),
+    )
+    start(project, extension_setup(project), extensions=(tools,))
+    assert checked == [("bench", ["t-a", "t-b"])]
+    assert mounts(project, "t-b__r1") == {"/opt/pi": PI_IMAGE, "/opt/tools": "image-t-b"}
+    assert sorted(attempts) == TRIALS
+
+    shutil.rmtree(the_run_dir(project) / "trials" / "t-a__r2")
+    start(project, the_run_dir(project), extensions=(tools,))
+    assert mounts(project, "t-a__r2")["/opt/tools"] == "image-t-a"
+    assert len(checked) == 2 and attempts[-1] == "t-a__r2" and len(attempts) == 5
+
+
+def test_extension_not_listed(project: Path) -> None:
+    """AGENT-19: a setup that doesn't list the extension runs as if it didn't exist."""
+
+    def fail(*_: object) -> None:
+        raise AssertionError("hook of an extension that isn't listed")
+
+    tools = Extension(name="tools", check_run=fail, mounts=fail, after_attempt=fail)  # pyright: ignore[reportArgumentType]
+    start(project, project / "setup.yaml", extensions=(tools,))
+    assert mounts(project, "t-a__r1") == {"/opt/pi": PI_IMAGE}
+
+
+def test_extension_check_fails(project: Path) -> None:
+    """AGENT-19: a failing check stops `run` before any trial."""
+
+    def missing(setup: Setup, task_ids: list[str], docker: list[str]) -> None:
+        raise EvalHarnessError("tools: nothing prepared")
+
+    with pytest.raises(EvalHarnessError, match="nothing prepared"):
+        start(project, extension_setup(project), extensions=(Extension(name="tools", check_run=missing),))
+    assert not (project / "runs").exists()

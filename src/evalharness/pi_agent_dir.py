@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 from evalharness import EvalHarnessError
+from evalharness.extension import Extension
 from evalharness.run_setup import Setup
 
 PROVIDER = "endpoint"  # AGENT-3
@@ -20,11 +21,27 @@ def extension_name(path: Path) -> str:
     return path.name.removesuffix(".ts")
 
 
-def check_extensions(setup: Setup) -> None:
+def pi_part(path: Path) -> Path:
+    """AGENT-18: what Pi loads; the other files of an extension's folder stay on the host."""
+    return path / "pi-extension" if (path / "pi-extension").is_dir() else path
+
+
+def check_extensions(setup: Setup, extensions: tuple[Extension, ...]) -> None:
     """SETUP-10: run calls this right after load_setup, before any trial."""
-    problems = extension_problems(list(setup.agent.extensions))
+    problems = extension_problems(list(setup.agent.extensions)) + feature_problems(setup, extensions)
     if problems:
         raise EvalHarnessError("invalid extensions:\n  " + "\n  ".join(problems))
+
+
+def feature_problems(setup: Setup, extensions: tuple[Extension, ...]) -> list[str]:
+    """SETUP-11: an extension that needs preparation is listed and switched on, or neither."""
+    listed = {extension_name(path) for path in setup.agent.extensions}
+    needing = [e.name for e in extensions if e.needs_preparation]
+    problems = [f"agent.features.{name}: no such feature" for name in setup.agent.features if name not in needing]
+    for name in needing:
+        if (name in listed) != setup.agent.features.get(name, False):
+            problems.append(f"{name}: needs both `agent.features.{name}: true` and its folder in `agent.extensions`")
+    return problems
 
 
 def extension_problems(paths: list[Path]) -> list[str]:
@@ -36,7 +53,7 @@ def extension_problems(paths: list[Path]) -> list[str]:
         if name in seen:
             problems.append(f"extensions {seen[name]} and {path} have the same name {name!r}")
         seen[name] = path
-        problem = extension_kind_problem(path)
+        problem = extension_kind_problem(pi_part(path))
         if problem:
             problems.append(f"extension {path}: {problem}")
     return problems
@@ -98,7 +115,7 @@ def build_agent_dir(setup: Setup, dest: Path) -> None:
         # AGENT-9: symlinks are followed; the container has only this copy and no internet to fetch packages.
         try:
             if path.is_dir():
-                shutil.copytree(path, extensions_dir / path.name)
+                shutil.copytree(pi_part(path), extensions_dir / path.name)
             else:
                 shutil.copyfile(path, extensions_dir / path.name)
         except (OSError, shutil.Error) as exc:

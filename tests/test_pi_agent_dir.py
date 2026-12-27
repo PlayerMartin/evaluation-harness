@@ -2,28 +2,11 @@ import json
 from pathlib import Path
 
 import pytest
+from setup_helper import make_setup
 
 from evalharness import EvalHarnessError
+from evalharness.extension import Extension
 from evalharness.pi_agent_dir import build_agent_dir, check_extensions
-from evalharness.run_setup import Agent, Endpoint, Model, Setup
-
-TURN_LIMIT = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "turn_limit.ts"
-BASH_TIMEOUT = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "bash_timeout.ts"
-PLAN_MODE = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "plan_mode.ts"
-GOAL_EVALUATOR = Path(__file__).parents[1] / "src" / "evalharness" / "extensions" / "goal_evaluator"
-
-
-def make_setup(extensions: list[Path]) -> Setup:
-    return Setup(
-        name="t",
-        dataset="deepswe",
-        split="dev",
-        repetitions=1,
-        concurrency=1,
-        endpoint=Endpoint(base_url="https://llm.example/v1", api="openai-completions", api_key_env="E_KEY"),
-        model=Model(id="glm-5.3-flash", context_window=1000000, max_tokens=64000, thinking="high"),
-        agent=Agent(extensions=tuple(extensions)),
-    )
 
 
 def symlink_or_skip(link: Path, target: Path) -> None:
@@ -65,7 +48,7 @@ def test_extension_loaded(tmp_path: Path) -> None:
         file_extension(tmp_path, "ext/single.ts"),
     ]
     setup = make_setup(extensions)
-    check_extensions(setup)
+    check_extensions(setup, ())
     dest = tmp_path / "run" / "pi-agent"
     build_agent_dir(setup, dest)
     assert sorted(p.name for p in dest.iterdir()) == ["extensions", "models.json", "settings.json"]
@@ -134,28 +117,11 @@ def test_models_and_settings(tmp_path: Path) -> None:
     assert list((dest / "extensions").iterdir()) == []
 
 
-def test_turn_limit(tmp_path: Path) -> None:
-    """AGENT-10: the built-in turn limit is listed like any extension -> copied as is, 100 turns, one last-turn notice
-    after turn 99 that never forces a turn, no other prompt text; Rate limited: error replies are not counted.
-    Turn limit / Done before the limit run in real Pi only (manual smoke test)."""
-    setup = make_setup([TURN_LIMIT])
-    check_extensions(setup)
-    dest = tmp_path / "pi-agent"
-    build_agent_dir(setup, dest)
-    source = (dest / "extensions" / "turn_limit.ts").read_text(encoding="utf-8")
-    assert source == TURN_LIMIT.read_text(encoding="utf-8")
-    assert "const MAX_TURNS = 100;" in source and "ctx.abort()" in source
-    assert 'stopReason === "error"' in source  # Rate limited: a failed request is no turn
-    assert "turns === MAX_TURNS - 1" in source and source.count('type: "custom_message"') == 1
-    assert "continue:" not in source  # Done before the limit: the notice forces no turn
-    assert "systemPrompt" not in source and "sendMessage" not in source
-
-
 def test_name_clash(tmp_path: Path) -> None:
     """AGENT-8: extensions a/tools and b/tools.ts -> fails, naming the clash."""
     setup = make_setup([directory_extension(tmp_path, "a/tools"), file_extension(tmp_path, "b/tools.ts")])
     with pytest.raises(EvalHarnessError, match="have the same name 'tools'"):
-        check_extensions(setup)
+        check_extensions(setup, ())
 
 
 @pytest.mark.parametrize(
@@ -169,63 +135,45 @@ def test_name_clash(tmp_path: Path) -> None:
 def test_invalid_extension(tmp_path: Path, make, expected: str) -> None:  # noqa: ANN001
     """AGENT-7, AGENT-8: every path exists and is something Pi's discovery loads."""
     with pytest.raises(EvalHarnessError, match=expected):
-        check_extensions(make_setup([make(tmp_path)]))
+        check_extensions(make_setup([make(tmp_path)]), ())
 
 
-def test_bash_timeout(tmp_path: Path) -> None:
-    """AGENT-17: the built-in bash timeout is listed like any extension -> copied as is; only a bash call without a
-    timeout gets 600 s; no prompt text, no messages, no turns. Bash timeout runs in real Pi only (manual smoke test)."""
-    setup = make_setup([BASH_TIMEOUT])
-    check_extensions(setup)
-    dest = tmp_path / "pi-agent"
-    build_agent_dir(setup, dest)
-    source = (dest / "extensions" / "bash_timeout.ts").read_text(encoding="utf-8")
-    assert source == BASH_TIMEOUT.read_text(encoding="utf-8")
-    assert "const DEFAULT_TIMEOUT_SEC = 600;" in source and 'pi.on("tool_call"' in source
-    assert 'toolName !== "bash"' in source and "timeout === undefined" in source
-    assert "import " not in source and "sendMessage" not in source and "systemPrompt" not in source
+def test_only_the_pi_part(tmp_path: Path) -> None:
+    """AGENT-18 Only the Pi part: listed by their folders -> each pi-extension/ is copied under its folder's name."""
+    for name in ("one", "two"):
+        directory_extension(tmp_path / name, "pi-extension")
+        (tmp_path / name / "index.py").write_text("", encoding="utf-8")
+    setup = make_setup([tmp_path / "one", tmp_path / "two"])
+    check_extensions(setup, ())
+    build_agent_dir(setup, tmp_path / "pi-agent")
+    copied = tmp_path / "pi-agent" / "extensions"
+    assert sorted(p.relative_to(copied).as_posix() for p in copied.glob("*/*")) == [
+        "one/index.ts",
+        "one/node_modules",
+        "two/index.ts",
+        "two/node_modules",
+    ]
 
 
-def test_plan_mode(tmp_path: Path) -> None:
-    """PLAN-1..4, 6: the built-in plan mode is listed like any extension -> copied as is; 40 planning turns, `edit`
-    and `write` refused while planning, the tool list never changed, changes put back after a bash call, the plan saved
-    in the attempt's agent dir, only Node's own modules imported.
-    The scenarios run in real Pi only (manual smoke test)."""
-    setup = make_setup([PLAN_MODE])
-    check_extensions(setup)
-    dest = tmp_path / "pi-agent"
-    build_agent_dir(setup, dest)
-    source = (dest / "extensions" / "plan_mode.ts").read_text(encoding="utf-8")
-    assert source == PLAN_MODE.read_text(encoding="utf-8")
-    assert "const PLAN_TURNS = 40;" in source and 'name: "submit_plan"' in source
-    assert 'required: ["requirements", "steps", "test"]' in source
-    assert "block: true, reason: EDIT_REFUSED" in source and "block: true, reason: PLAN_REFUSED" in source
-    assert "setActiveTools" not in source and "restore(tree, index)" in source  # PLAN-1: the prompt cache is kept
-    assert "{ recursive: true, force: true }" in source and 'stopReason === "length"' in source
-    assert 'LOGS_DIR = "/logs/agent"' in source and 'join(LOGS_DIR, "plan.md")' in source
-    assert source.count("import ") == source.count('from "node:')  # AGENT-9
-
-
-def test_goal_evaluator(tmp_path: Path) -> None:
-    """GOAL-1..5: the built-in goal evaluator is listed like any extension -> copied with its session part; at most 3
-    evaluations of 20 turns plus 2 for the verdict, at most 3 problems, its sessions apart from the agent's, both sides
-    refused the harness's files, only Node's own modules imported.
-    Not done / Nothing left behind / Harness files / Late verdict / No verdict run in real Pi only (manual smoke test)."""
-    setup = make_setup([GOAL_EVALUATOR])
-    check_extensions(setup)
-    dest = tmp_path / "pi-agent"
-    build_agent_dir(setup, dest)
-    copied = dest / "extensions" / "goal_evaluator"
-    source = (copied / "index.ts").read_text(encoding="utf-8")
-    session = (copied / "evaluator_session.ts").read_text(encoding="utf-8")
-    assert "const MAX_ROUNDS = 3;" in source and 'SESSIONS_DIR = "/logs/agent/evaluator"' in source
-    assert "`change-${rounds}.diff`" in source and "`verdict-${rounds}.json`" in source
-    assert "extensions/goal_evaluator/evaluator_session.ts" in source and '"--no-extensions"' in source
-    assert "const MAX_TURNS = 20;" in session and "maxItems: 3" in session and 'name: "submit_verdict"' in session
-    assert "const HALFWAY_TURNS = Math.floor(MAX_TURNS / 2);" in session
-    assert "turns === MAX_TURNS - 1" in session and "const VERDICT_TURNS = 2;" in session  # GOAL-2
-    assert 'turns >= MAX_TURNS && event.toolName !== "submit_verdict"' in session
-    for text in (source, session):
-        assert r"const PRIVATE = /\/logs\/agent|\/opt\/goal-evaluator/;" in text  # GOAL-3
-        assert "PRIVATE.test(event.input.command ?? event.input.path" in text and "block: true" in text
-        assert text.count("import ") == text.count('from "node:')  # AGENT-9
+@pytest.mark.parametrize(
+    ("listed", "features", "expected"),
+    [
+        (True, {"tools": True}, None),
+        (False, {}, None),
+        (False, {"tools": False}, None),
+        (True, {}, "tools: needs both"),
+        (True, {"tools": False}, "tools: needs both"),
+        (False, {"tools": True}, "tools: needs both"),
+        (False, {"toosl": True}, "agent.features.toosl: no such feature"),
+        (False, {"plain": True}, "agent.features.plain: no such feature"),
+    ],
+)
+def test_features(tmp_path: Path, listed: bool, features: dict[str, bool], expected: str | None) -> None:
+    """SETUP-11 List and key: an extension that needs preparation takes both; a key nothing uses is an error."""
+    known = (Extension(name="tools", needs_preparation=True), Extension(name="plain"))
+    setup = make_setup([directory_extension(tmp_path, "tools")] if listed else [], features)
+    if expected is None:
+        check_extensions(setup, known)
+    else:
+        with pytest.raises(EvalHarnessError, match=expected):
+            check_extensions(setup, known)

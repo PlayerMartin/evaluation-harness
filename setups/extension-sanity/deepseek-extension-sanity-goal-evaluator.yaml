@@ -14,6 +14,6 @@ model:
   thinking: max
 agent:
   extensions:
-    - ../../src/evalharness/extensions/turn_limit_200.ts
+    - ../../src/evalharness/extensions/turn_limit_200
     - ../../src/evalharness/extensions/goal_evaluator
-    - ../../src/evalharness/extensions/bash_timeout.ts
+    - ../../src/evalharness/extensions/bash_timeout

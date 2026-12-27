@@ -1,10 +1,11 @@
 """Stands in for `docker image inspect <tag>`, `docker build ... -t <tag> <dir>`, `docker pull <image>`,
-`docker image rm` and `docker builder prune`.
+`docker image rm`, `docker builder prune` and the `docker run` that indexes a task (GRAPH-5).
 
 Called as `fake_docker.py <state-dir> <docker args>`. `<state-dir>/images.json` lists the images that exist; every
 build appends its args to `builds.json`. If `<state-dir>/build-fails` exists, a build prints its text and fails.
 A pull fails for the images listed in `pull-fails.json`; pulls, removals and prunes append their args to
-`calls.jsonl`, one line each (several tasks call it at once).
+`calls.jsonl`, one line each (several tasks call it at once). A run is recorded there too and writes `graph.json` into its
+bind mount; for the images in `run-fails.json` it writes only half an index and fails.
 """
 
 import json
@@ -27,6 +28,18 @@ def main() -> int:
             print((state / "build-fails").read_text(encoding="utf-8"), file=sys.stderr)
             return 1
         images_file.write_text(json.dumps([*images, args[args.index("-t") + 1]]), encoding="utf-8")
+        return 0
+    if args[0] == "run":
+        with (state / "calls.jsonl").open("a", encoding="utf-8", newline="\n") as calls:
+            calls.write(json.dumps(args) + "\n")
+        (bind,) = [a for a in args if a.startswith("--mount=type=bind,source=")]
+        index = Path(bind.removeprefix("--mount=type=bind,source=").removesuffix(",target=/index"))
+        fails_file = state / "run-fails.json"
+        if fails_file.is_file() and args[args.index("-c") - 1] in json.loads(fails_file.read_text(encoding="utf-8")):
+            (index / "manifest.json").write_text("{}", encoding="utf-8")
+            print("healthcheck failed", file=sys.stderr)
+            return 1
+        (index / "graph.json").write_text("{}", encoding="utf-8")
         return 0
     if args[0] == "pull" or args[:2] in (["image", "rm"], ["builder", "prune"]):
         with (state / "calls.jsonl").open("a", encoding="utf-8", newline="\n") as calls:

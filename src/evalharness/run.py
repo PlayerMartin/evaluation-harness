@@ -13,6 +13,7 @@ from pathlib import Path
 from evalharness import EvalHarnessError
 from evalharness.attempt import harbor_config, last_attempt_dir, next_attempt_dir, run_attempt
 from evalharness.dataset import check_split, read_index, read_split, tasks_dir
+from evalharness.extension import Extension, used_extensions
 from evalharness.outcome import read_attempt, trial_record, warnings
 from evalharness.pi_agent_dir import build_agent_dir, check_extensions
 from evalharness.pi_image import require_pi_image
@@ -41,6 +42,7 @@ class RunContext:
     run_dir: Path
     dataset_dir: Path
     pi_image: str
+    extensions: list[Extension]
     harbor: list[str]
     env: dict[str, str]
 
@@ -49,6 +51,7 @@ def run(
     target: Path,
     runs_root: Path,
     datasets_root: Path,
+    extensions: tuple[Extension, ...],
     env_file: Path,
     harbor: list[str],
     docker: list[str],
@@ -59,7 +62,7 @@ def run(
     # EXEC-11: a resumed run uses its own copy of the setup, never the original file.
     setup = load_setup(target / SETUP_FILE if resume else target)
     if not resume:
-        check_extensions(setup)  # AGENT-6: a resumed run reuses its agent dir
+        check_extensions(setup, extensions)  # AGENT-6: a resumed run reuses its agent dir
     # SETUP-10, EXEC-18: everything is checked before the run dir or any trial exists.
     key = read_api_key(setup.endpoint.api_key_env, env_file, environ)
     pi_image = require_pi_image(docker)
@@ -67,6 +70,11 @@ def run(
         raise EvalHarnessError(f"Harbor command {harbor[0]!r} not found; install the project with `uv sync`")
     dataset_dir = datasets_root / setup.dataset
     trials = plan_trials(setup, dataset_dir)
+    task_ids = sorted({t.task for t in trials})
+    used = used_extensions(setup, extensions)
+    for extension in used:  # AGENT-19
+        if extension.check_run is not None:
+            extension.check_run(setup, task_ids, docker)
 
     run_dir = target if resume else new_run_dir(target, setup, runs_root)
     context = RunContext(
@@ -74,6 +82,7 @@ def run(
         run_dir=run_dir,
         dataset_dir=dataset_dir,
         pi_image=pi_image,
+        extensions=used,
         harbor=harbor,
         # Harbor reads task files without an encoding; on Windows that would be cp1252, not UTF-8.
         env={**environ, setup.endpoint.api_key_env: key, "PYTHONUTF8": "1"},
@@ -156,9 +165,10 @@ def run_trial(context: RunContext, trial: Trial, stop: threading.Event) -> None:
     trial_dir = context.run_dir / "trials" / trial.id
     attempt_dir = next_attempt_dir(trial_dir)
     task_dir = tasks_dir(context.dataset_dir) / trial.task
-    config = harbor_config(context.setup, task_dir, attempt_dir, context.run_dir / AGENT_DIR, context.pi_image)
+    agent_dir = context.run_dir / AGENT_DIR
+    config = harbor_config(context.setup, task_dir, attempt_dir, agent_dir, context.pi_image, context.extensions)
     try:
-        run_attempt(context.harbor, attempt_dir, config, context.env)
+        run_attempt(context.harbor, attempt_dir, config, context.env, context.extensions)
     except Exception as exc:  # EXEC-6: without a result.json this becomes a `harbor` infrastructure error
         if attempt_dir.is_dir():
             with (attempt_dir / "harbor.log").open("a", encoding="utf-8") as log:

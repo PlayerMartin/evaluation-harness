@@ -28,8 +28,8 @@ exactly the Pi agent dir built for the run.
   harness.
 - **AGENT-5** Each attempt gets its own writable copy of the agent dir (Pi writes state files into it).
 - **AGENT-6** A resumed run reuses its agent dir; it is not rebuilt from the extension paths.
-- **AGENT-7** An extension is a directory (`index.ts`, or `package.json` declaring `pi.extensions`) or a single
-  `.ts` file, loaded by Pi's own discovery.
+- **AGENT-7** An extension is a directory (`index.ts`, or `package.json` declaring `pi.extensions`), a single `.ts`
+  file, or a folder whose `pi-extension/` is such a directory (AGENT-18). Pi loads it by its own discovery.
 - **AGENT-8** Every extension path exists; no two extensions share a basename (compared without `.ts`).
 - **AGENT-9** Extensions are self-contained (needed npm packages inside their directory, as the container has no
   internet) and copied with every symlink replaced by what it points to, so a `node_modules` linked from elsewhere
@@ -37,7 +37,7 @@ exactly the Pi agent dir built for the run.
   and doesn't interpret them.
 - **AGENT-10** A turn is one model reply plus the tool calls it makes; a failed request (`error` reply, e.g. a 429
   Pi retries) is no turn. The built-in extension
-  `src/evalharness/extensions/turn_limit.ts` ends the Pi run when 100 turns (a constant in the file) have completed.
+  `src/evalharness/extensions/turn_limit/` ends the Pi run when 100 turns (a constant in the file) have completed.
   After turn 99 it appends one fixed last-turn notice to the context (a `custom_message` entry, sent to the model as
   a user message after that turn's tool results, so the model reads it while writing turn 100): this turn is the
   last, and its tool calls still run. The notice
@@ -56,7 +56,7 @@ exactly the Pi agent dir built for the run.
 - **AGENT-15** Pi's exit code and stderr are saved as `attempt-<n>-<token>/agent/pi-exit-code` and `agent/pi-stderr.txt`
   (EXEC-6, EXEC-20). No exit code means Harbor stopped Pi (agent timeout).
 - **AGENT-16** *Removed*.
-- **AGENT-17** The built-in extension `src/evalharness/extensions/bash_timeout.ts` gives every `bash` call without
+- **AGENT-17** The built-in extension `src/evalharness/extensions/bash_timeout/` gives every `bash` call without
   its own `timeout` argument a timeout of 600 s (a constant in the file); a timeout the model sets is kept. Pi's
   `bash` has none by default, so a command that never ends (a server started in the foreground, an install the
   model wraps in retry loops against the blocked network) holds the agent until the trial's timeout. On timeout Pi
@@ -64,6 +64,23 @@ exactly the Pi agent dir built for the run.
   the run goes on. A job the command starts in the background (`server &`) returns at once and keeps running. The
   session records the call's arguments as the model wrote them. It adds no prompt text, sends no messages and never
   starts a turn. A setup uses it by listing it in `agent.extensions` (default: no timeout).
+- **AGENT-18** Every built-in extension has its own folder `src/evalharness/extensions/<name>/` with all its files:
+  - `pi-extension/`: what Pi loads in a trial (AGENT-7), such as tools and hooks;
+  - directly in `<name>/`: everything else, such as host-side Python and the files an image is built from.
+
+  A setup lists the folder `<name>/`. Only its `pi-extension/` is copied into the agent dir, as `extensions/<name>/`,
+  and `<name>` is the extension's name in AGENT-8; the other files never reach the container. Its tests are in
+  `tests/extensions/`. Programs it needs in the container come from an image built beforehand, like Pi's (AGENT-2).
+- **AGENT-19** A built-in extension can hook into EvalHarness outside the container, each hook optional:
+  - a command of its own, such as one that prepares something before a run;
+  - a check that fails `run` before any trial, new or resumed;
+  - extra mounts for the trials of each task;
+  - work after each attempt, on the attempt's dir.
+
+  All but the command act only in runs whose setup lists the extension, found by its folder's name. An extension that
+  needs preparation says so and takes a key (SETUP-11). The base code, its specs (01 to 08) and its tests name no
+  extension, except the two that every experiment uses (AGENT-10, AGENT-17); `src/evalharness/extensions/__init__.py`
+  lists the ones with hooks.
 
 ## Scenarios
 
@@ -75,6 +92,11 @@ exactly the Pi agent dir built for the run.
 - **Local reproduction** (AGENT-4): finished run → `PI_CODING_AGENT_DIR=<run-dir>/pi-agent pi` on the host starts
   with the same model, thinking level and extensions.
 - **Name clash** (AGENT-8): extensions `a/tools` and `b/tools` → `run` fails before any trial, naming the clash.
+- **Only the Pi part** (AGENT-18): two built-in extensions listed, one with host-side files → the agent dir has
+  `extensions/<name>/index.ts` for both, no name clash, and none of the host-side files.
+- **Hooks** (AGENT-19): an extension with a check, a mount and work after an attempt is listed → the check gets the
+  split's tasks once, every trial has the mount for its task, every attempt is handed over, also in a resumed run;
+  not listed → none of it happens; the check fails → no trial starts.
 - **Turn limit** (AGENT-10, 11): turn limit listed, task unsolved in 100 turns → `turns` = 100 (RES-4), Pi exits 0, the
   verifier grades what's left, request 100 ends with the last-turn notice and no earlier request mentions a limit.
 - **Done before the limit** (AGENT-10): the model replies without a tool call in turn 99 → the run ends after 99 turns;

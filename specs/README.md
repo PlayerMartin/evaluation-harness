@@ -22,16 +22,21 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [benchmarks/sanity/dev-sanity.md](benchmarks/sanity/dev-sanity.md) | Fixed dev subset of DeepSWE, SWE-rebench and Live | `DSN` |
 | [benchmarks/sanity/goal-evaluator-sanity.md](benchmarks/sanity/goal-evaluator-sanity.md) | Dev tasks the DeepSeek baseline fails or solves only sometimes | `GES` |
 | [benchmarks/sanity/extension-sanity.md](benchmarks/sanity/extension-sanity.md) | Four quick dev tasks to check that an extension works | `EXT` |
+| [benchmarks/sanity/hidden-tests-sanity.md](benchmarks/sanity/hidden-tests-sanity.md) | Six dev tasks to try hidden tests on (draft) | `HTS` |
 | [features/plan-mode.md](features/plan-mode.md) | Feature: planning phase before the implementation | `PLAN` |
 | [features/goal-evaluator.md](features/goal-evaluator.md) | Feature: a second session judges the finished work | `GOAL` |
-| [facts/](facts/) | Verified behaviour of Harbor, Pi and the cerit endpoint | — |
+| [features/graphify.md](features/graphify.md) | Feature: code graph the agent can query and refresh | `GRAPH` |
+| [features/static-checks.md](features/static-checks.md) | Feature: type check and lint of changed files after each turn (draft) | `CHECK` |
+| [features/hidden-tests.md](features/hidden-tests.md) | Feature: tests written before the run, hidden from the agent (draft) | `HIDE` |
+| [facts/](facts/) | Verified behaviour of Harbor, Docker, Pi, Graphify and the cerit endpoint | — |
 
 ## Conventions
 
 - MUST / MUST NOT / SHOULD / MAY as in RFC 2119.
 - Requirement IDs are stable: never reused or renumbered. A dropped requirement is marked *Removed*.
 - Each harness feature under test has its own file in `features/` with its own prefix: a built-in extension that a setup
-  uses by listing it in `agent.extensions` (default: off). `04-pi-agent.md` holds only what every run shares.
+  uses by listing it in `agent.extensions` (default: off).
+  One that needs preparation also has a key (SETUP-11). `04-pi-agent.md` holds only what every run shares.
 - Scenarios read *given → when → then* and cite the requirements they verify.
 - A behaviour change starts as a change to these files.
 
@@ -46,7 +51,7 @@ evalharness accept <benchmark>      acceptance run in runs/acceptance-<benchmark
 evalharness accept --resume <dir>   resume that acceptance run
 ```
 
-Commands run from the project folder; `datasets/`, `runs/`, `.cache/` and `.env` are relative to it.
+Extensions add their own commands ([features/](features/)). Commands run from the project folder; `datasets/`, `runs/`, `.cache/` and `.env` are relative to it.
 
 ## Glossary
 

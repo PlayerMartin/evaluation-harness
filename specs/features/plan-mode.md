@@ -1,7 +1,7 @@
 # Feature: plan mode
 
 The run starts with a planning phase without edits, followed by the implementation. Extension:
-`src/evalharness/extensions/plan_mode.ts`.
+`src/evalharness/extensions/plan_mode/`.
 
 ## Requirements
 

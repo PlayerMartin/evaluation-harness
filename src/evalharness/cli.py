@@ -1,4 +1,4 @@
-"""Command line: `evalharness prepare | run | regrade | accept`, run from the project folder."""
+"""Command line: `evalharness prepare | run | regrade | accept` and the extensions' own, run from the project folder."""
 
 import argparse
 import io
@@ -8,12 +8,13 @@ from pathlib import Path
 
 from evalharness import EvalHarnessError
 from evalharness.acceptance import accept
+from evalharness.dataset import DATASETS_ROOT
+from evalharness.extensions import EXTENSIONS
 from evalharness.pi_image import build_pi_image
 from evalharness.prepare import prepare
 from evalharness.regrade import regrade
 from evalharness.run import run
 
-DATASETS_ROOT = Path("datasets")
 RUNS_ROOT = Path("runs")
 ENV_FILE = Path(".env")
 
@@ -23,6 +24,9 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     prepare_parser = commands.add_parser("prepare", help="build datasets/<benchmark>/ and the pinned Pi")
     prepare_parser.add_argument("benchmark")
+    for extension in EXTENSIONS:
+        if extension.add_command is not None:
+            extension.add_command(commands)
     run_parser = commands.add_parser("run", help="start a run from a setup file, or resume a run dir")
     run_parser.add_argument("target", type=Path, help="setup.yaml (new run) or runs/<run-dir> (resume)")
     regrade_parser = commands.add_parser("regrade", help="grade a run's trials without outcome.json again")
@@ -41,6 +45,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "prepare":
             prepare_command(args)
+        elif "run_command" in args:
+            args.run_command(args)
         elif args.command == "run":
             run_command(args)
         elif args.command == "regrade":
@@ -59,7 +65,7 @@ def prepare_command(args: argparse.Namespace) -> None:
 
 
 def run_command(args: argparse.Namespace) -> None:
-    run(args.target, RUNS_ROOT, DATASETS_ROOT, ENV_FILE, ["harbor"], ["docker"], os.environ)
+    run(args.target, RUNS_ROOT, DATASETS_ROOT, EXTENSIONS, ENV_FILE, ["harbor"], ["docker"], os.environ)
 
 
 def regrade_command(args: argparse.Namespace) -> None:

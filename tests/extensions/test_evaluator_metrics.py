@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from evalharness.evaluator_metrics import write_evaluator_metrics
+from evalharness.extensions.goal_evaluator.metrics import write_evaluator_metrics
 
 
 def write_session(path: Path, stops: list[str], verdict: dict[str, object] | None) -> None:
