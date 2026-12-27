@@ -14,3 +14,5 @@ results-*
 /.archive
 
 /.worktrees/
+
+/.zed
