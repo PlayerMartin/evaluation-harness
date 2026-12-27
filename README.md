@@ -21,7 +21,6 @@ Docker must be running for real runs.
 
 ```sh
 uv run evalharness prepare deepswe            # once: build datasets/deepswe/ (tasks + split)
-uv run evalharness graphify-index deepswe --split dev  # only for setups with `agent.features.graphify: true`
 uv run evalharness run <setup.yaml>           # new run in runs/<name>-<timestamp>/
 uv run evalharness run runs/<run-dir>         # resume an interrupted run
 ```

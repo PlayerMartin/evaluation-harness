@@ -25,10 +25,9 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [benchmarks/sanity/hidden-tests-sanity.md](benchmarks/sanity/hidden-tests-sanity.md) | Six dev tasks to try hidden tests on (draft) | `HTS` |
 | [features/plan-mode.md](features/plan-mode.md) | Feature: planning phase before the implementation | `PLAN` |
 | [features/goal-evaluator.md](features/goal-evaluator.md) | Feature: a second session judges the finished work | `GOAL` |
-| [features/graphify.md](features/graphify.md) | Feature: code graph the agent can query and refresh | `GRAPH` |
 | [features/static-checks.md](features/static-checks.md) | Feature: type check and lint of changed files after each turn (draft) | `CHECK` |
 | [features/hidden-tests.md](features/hidden-tests.md) | Feature: tests written before the run, hidden from the agent (draft) | `HIDE` |
-| [facts/](facts/) | Verified behaviour of Harbor, Docker, Pi, Graphify and the cerit endpoint | — |
+| [facts/](facts/) | Verified behaviour of Harbor, Docker, Pi and the cerit endpoint | — |
 
 ## Conventions
 
