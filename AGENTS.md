@@ -66,10 +66,13 @@ Use one when prompted, or on your own for a large change (e.g. a new extension);
 
 ## Run dirs
 
-- New runs, `runs/log.jsonl` and the cleanup logs are written to `runs/`; a run stays there while unfinished or in use.
-- When finished, move it by hand: a dev baseline run to `runs/dev-baselines/`, every other run (probes,
-  acceptance, verifier checks, pilots) to `runs/archive/`. Fix the paths that cite it (notes, `*.txt` command files,
-  specs).
+- New runs, `runs/log.jsonl` and the cleanup logs are written to `runs/`; a run stays there while it is unfinished, in
+  use or not yet written up in the notes.
+- Then move it by hand and fix the paths that cite it (notes, `*.txt` command files, specs):
+  - `runs/dev-baselines/<run>`: dev baselines.
+  - `runs/features/<feature>/<run>`: dev runs of a feature that a current result rests on.
+  - `runs/features/<feature>/sanity/<run>`: the same for its runs on a few tasks (sanity datasets, pilots).
+  - `runs/archive/`: every other run (superseded, broken, probes, acceptance, verifier checks).
 - `regrade` and resume take a run dir wherever it is.
 
 ## Scheduler
