@@ -1,0 +1,20 @@
+{
+  "dev_fraction": 1.0,
+  "seed": 0,
+  "dev": [
+    "arktype-json-schema-refs-dependencies",
+    "danny-avila__LibreChat-13166",
+    "dynamodb-toolbox-lazy-recursive-schemas",
+    "katex-multicolumn-array-spans",
+    "katspaugh__wavesurfer.js-4166",
+    "meriyah-explicit-resource-declarations",
+    "mikro-orm__mikro-orm-7799",
+    "obsidian-linter-link-format-conversion",
+    "sveltejs__svelte-16278",
+    "sveltejs__svelte-16649",
+    "testem-bail-on-test-failure",
+    "ts-pattern-match-each",
+    "withastro__starlight-3293"
+  ],
+  "eval": []
+}
