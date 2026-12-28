@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "next_id": 3,
+  "paused": null,
+  "waiting": null,
+  "ask_again": null,
+  "running": {
+    "id": 1,
+    "name": "slow",
+    "folder": "FOLDER",
+    "command": [],
+    "hours": null,
+    "target": "slow.yaml",
+    "model": "deepseek-v4.1-flash",
+    "tasks": ["a", "b"],
+    "repetitions": 2,
+    "concurrency": 2,
+    "task_minutes": {"a": 15.0},
+    "run_dir": null,
+    "started": "STARTED",
+    "spent_minutes": 0,
+    "exit_code": null,
+    "failed_quickly": false,
+    "endpoint_files": ["20260101-000000-000000.json"],
+    "endpoint_changes": []
+  },
+  "queued": [
+    {
+      "id": 2,
+      "name": "grade",
+      "folder": "FOLDER",
+      "command": ["cmd", "/c", "echo graded"],
+      "hours": 0.5,
+      "target": null,
+      "model": "",
+      "tasks": [],
+      "repetitions": 0,
+      "concurrency": 1,
+      "task_minutes": {},
+      "run_dir": null,
+      "started": null,
+      "spent_minutes": 0,
+      "exit_code": null,
+      "failed_quickly": false,
+      "endpoint_files": [],
+      "endpoint_changes": []
+    }
+  ],
+  "finished": []
+}

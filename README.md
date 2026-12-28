@@ -25,6 +25,18 @@ uv run evalharness run <setup.yaml>           # new run in runs/<name>-<timestam
 uv run evalharness run runs/<run-dir>         # resume an interrupted run
 ```
 
+Several runs or local commands, one after another (`specs/09-scheduler.md`, Windows only):
+
+```sh
+uv run --no-sync python scripts/scheduler/scheduler.py add <setup.yaml>
+uv run --no-sync python scripts/scheduler/scheduler.py list
+uv run --no-sync python scripts/scheduler/scheduler.py work    # keeps the queue going
+```
+
+From a worktree it works the same. From any other folder, give uv the main checkout too:
+`uv run --no-sync --project <main> python <main>/scripts/scheduler/scheduler.py …`. If `stop` doesn't end an item,
+`kill` does; if the scheduler itself is broken: `taskkill /T /F /PID <number in runs/queue/<id>.pid>`.
+
 The run setup format is in `specs/03-run-setup.md`; results are in `specs/06-results.md`.
 
 ## Check

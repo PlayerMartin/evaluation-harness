@@ -6,7 +6,7 @@ requests or causes timeouts by loading the machine. It calls EvalHarness as it i
 and updated while an item runs. Windows only.
 
 ```
-uv run --no-sync python scripts/scheduler.py <command>
+uv run --no-sync python scripts/scheduler/scheduler.py <command>
 
 work                                            keep the queue going, in this terminal, until Ctrl-C
 list                                            running item, queue, last finished items
@@ -16,6 +16,7 @@ move <id> <position>                            1 = next
 remove <id>
 requeue <id>                                    put a finished or failed item back
 stop                                            stop the running item now and pause the queue
+kill                                            end whatever runs at once, if `stop` doesn't work
 resume                                          continue a paused queue
 ```
 
@@ -24,10 +25,10 @@ resume                                          continue a paused queue
 | Term | Meaning |
 |---|---|
 | Item | One entry of the queue: one run setup (or run dir), or one command |
-| Checkout | The main checkout or worktree an item runs in, with that checkout's code and `.venv` |
+| Checkout | The main checkout or a worktree. An EvalHarness item runs with the code and `.venv` of its checkout |
 | Step | One short process that looks at the queue, does what is due (e.g. start the next item) and exits |
 | Worker | The loop behind `work`: it only starts a step every few seconds |
-| Holder | A small process per item that starts it, passes a stop on and writes its exit code |
+| Holder | A small process per item that starts it, passes a stop on and writes its exit code. The item ends with it |
 
 ## Requirements
 
@@ -40,8 +41,10 @@ resume                                          continue a paused queue
 - **SCHED-3** `add <setup.yaml>`: the checkout is the one the file lies in. The file must load with that checkout's own
   setup check (SETUP-3), so a typo is an error at once. Everything else EvalHarness checks shows when the item starts.
   The file is read again at the start, so later edits count.
-- **SCHED-4** `add … -- <command>`: runs without a shell, in the checkout it was added from. `--hours` is the user's
-  estimate.
+- **SCHED-4** `add … -- <command>`: runs without a shell, in the folder it was added from, which can be any folder.
+  `--hours` is the user's estimate.
+- **SCHED-29** Every command works from any worktree and any other folder. It is always carried out by the main
+  checkout's scheduler and `.venv`, whichever copy was called: a worktree's older or newer copy never touches the queue.
 - **SCHED-5** `move` and `remove` take every queued item, a stopped one included (SCHED-13). For the running one they
   fail and name `stop`. `remove` never deletes a run dir.
 - **SCHED-6** `requeue` puts a `done` or `failed` item first in the queue, with everything it remembers (SCHED-14).
@@ -63,15 +66,24 @@ resume                                          continue a paused queue
 - **SCHED-11** `stop` interrupts the running item at once, as Ctrl-C in its terminal would; one that started less than 3
   seconds ago when it is 3 seconds old, as an earlier Ctrl-C can get lost. EvalHarness then cancels its running trials,
   removes their containers and keeps every finished trial (EXEC-14 to 16); the work of the cancelled trials is lost.
-  What still runs after 5 minutes is killed, with a warning in the item's log that containers may be left.
-- **SCHED-12** Only `stop` ends an item early. Ctrl-C in the worker's terminal, or closing it, ends only the worker: the
-  item goes on, and the next `work` takes over from there.
+  What still runs after 5 minutes is killed.
+- **SCHED-12** Only `stop` and `kill` end an item early. Ctrl-C in the worker's terminal, or closing it, ends only the
+  worker: the item goes on, and the next `work` takes over from there.
+- **SCHED-30** `kill` is the backup for `stop`. It ends the item's holder, and Windows ends every process the item
+  started together with the holder, however the holder ends. So nothing of an item outlives it, also when the holder
+  crashes or is ended in the Task Manager. `kill` needs only the holder's files, no readable `queue.json`. The item is
+  then treated as a stopped one (SCHED-13).
+- **SCHED-31** Containers belong to Docker and would outlive the item. So whenever an EvalHarness item has ended, in any
+  way, the containers still left of its run's attempts (EXEC-17) are removed, and no others. Containers that a
+  command started are not known to the scheduler.
+- **SCHED-32** An item that runs but is not in `queue.json` (deleted or damaged file) is shown by `list`, no other item
+  starts beside it, and `kill` ends it.
 - **SCHED-13** The stopped item becomes the first queued one and the queue is paused, so it can be moved or removed
   before `resume`.
 - **SCHED-14** An EvalHarness item remembers its run dir from its first start, and continues that run when it starts
   again (EXEC-11, 12). A command starts from the beginning.
 - **SCHED-15** An item whose holder is gone without an exit code (crash, reboot) becomes the first queued one again. The
-  queue isn't paused.
+  queue is paused only if that happened within a minute of the start, as it would probably repeat forever.
 
 ### Updating the scheduler
 
@@ -79,14 +91,23 @@ resume                                          continue a paused queue
   it goes on, and its result is picked up by the next step that works.
 - **SCHED-17** Every step is a new process that loads the scheduler's code from the main checkout. So a new version is
   live a few seconds after it is merged, without a restart, and the queue stays as it is. The holder's code is loaded
-  when an item starts: a new version of it counts from the next item on.
+  when an item starts: a new version of it counts from the next item on, and until then the new scheduler manages an
+  item of an earlier one.
 - **SCHED-18** A step that crashes changes nothing in the queue. The worker prints the error and starts the next step,
   until a fixed version works.
-- **SCHED-19** `queue.json` holds a format number, raised only when older code could no longer read the file. The version
-  that raises it converts the file and keeps the old one beside it. A version that finds another format than its own, or
-  an unreadable file, changes nothing and says so.
-- **SCHED-20** All of the scheduler's code is in `scripts/`. Limit: an update must be merged alone, without changes to
-  `src/`, since every new trial of a running item loads that folder of its checkout again.
+- **SCHED-19** Every version lists, stops, kills, moves, resumes and finishes items that an earlier version queued or
+  started. For that:
+  - Scheduler and holder share only the files `runs/queue/<id>.lock`, `.pid`, `.stop` and `.exit`. Their names and
+    meaning stay; a new version may only add to them. The worker calls `scripts/scheduler/scheduler.py step`, which
+    stays too.
+  - `tests/` keeps a frozen copy of the holder and queue file of each version that changed them, and tests the current
+    scheduler with an item each of them started.
+  - `queue.json` holds a format number. A new field has a default and keeps the number; a field the code doesn't know is
+    ignored, so a version can also be taken back. A change that older code can't read raises the number, converts the
+    file and keeps the old one beside it. Code that finds another format than its own, or an unreadable file, changes
+    nothing and says so.
+- **SCHED-20** The scheduler's code is in `scripts/scheduler/`. Limit: an update must be merged alone, without changes
+  to `src/`, since every new trial of a running item loads that folder of its checkout again.
 
 ### Endpoint
 
@@ -132,6 +153,14 @@ resume                                          continue a paused queue
   trials.
 - **Stop and remove** (SCHED-5, 13): a stopped item is removed → it leaves the queue, its run dir stays.
 - **Stop at the start** (SCHED-11): an item is stopped right after its start → it ends within seconds.
+- **Stop fails** (SCHED-30, 31): an item doesn't react to `stop` → `kill` → all its processes and its run's containers
+  are gone, another run's containers stay, the item is first and the queue paused.
+- **Forgotten item** (SCHED-30, 32): `queue.json` is deleted during an item → `list` names it, the next item waits,
+  `kill` ends it.
+- **Item of an earlier version** (SCHED-17, 19): a new version is merged during an item → `list` shows its progress;
+  `stop`, `move` and `resume` work, and it goes on in the same run dir.
+- **From a worktree** (SCHED-29): `move` is called in a worktree whose branch has an old scheduler → the main checkout's
+  one does it.
 - **Stopped command** (SCHED-14): a command is stopped → on `resume` it starts from the beginning.
 - **Broken setup** (SCHED-6, 9): an item's image is missing → EvalHarness exits 1 → `failed`, the next item starts. The
   image is built, `requeue` → the item runs next.
@@ -143,7 +172,8 @@ resume                                          continue a paused queue
 - **Reboot** (SCHED-15): the machine restarts during an item → the next `work` resumes that run.
 - **Bug fixed during a run** (SCHED-16 to 18): a merged version crashes in every step → the item runs on, the worker
   prints the error; the fix is merged → the next step works, the queue is as before.
-- **Other format** (SCHED-19): the code finds a queue file of a newer format → it changes nothing and names both formats.
+- **Other format** (SCHED-19): the code finds a queue file of a newer format → it changes nothing, naming
+  both formats.
 - **Outage** (SCHED-24): the endpoint doesn't answer → the item waits, `list` says why; once it answers, it starts.
 - **New checkpoint** (SCHED-22, 23): the item's model has another `model_source` → it doesn't start, the queue is paused
   and names the old and new value.

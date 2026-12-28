@@ -37,7 +37,7 @@ packages = ["src/evalharness"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests", "scripts"]
+pythonpath = ["tests", "scripts", "scripts/scheduler"]
 
 [tool.ruff]
 line-length = 120
@@ -51,6 +51,6 @@ select = ["E", "F", "I"]
 
 [tool.pyright]
 include = ["src", "tests"]
-extraPaths = ["scripts"]
+extraPaths = ["scripts", "scripts/scheduler"]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"
