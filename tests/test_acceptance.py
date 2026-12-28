@@ -13,6 +13,7 @@ from evalharness.acceptance import accept
 from evalharness.acceptance.facts import read_task, task_benchmark
 from evalharness.acceptance.shared import patch_paths
 from evalharness.acceptance.verdict import judge
+from evalharness.benchmarks.sanity.datasets import SANITY_TASKS
 from evalharness.cli import main
 from evalharness.dataset import read_excluded, write_excluded
 
@@ -376,7 +377,7 @@ def test_regrade_missing_trial(project: Path) -> None:
     assert (run_dir(project) / "accepted.json").read_text(encoding="utf-8") == result
 
 
-@pytest.mark.parametrize("dataset", ["dev-sanity", "goal-evaluator-sanity", "extension-sanity"])
+@pytest.mark.parametrize("dataset", SANITY_TASKS)
 def test_derived_dataset(tmp_path: Path, dataset: str) -> None:
     """Derived dataset (ACC-26): a derived dataset's task from Live is read with Live's facts."""
     write_task(tmp_path, "org__a-1")

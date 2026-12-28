@@ -1,4 +1,4 @@
-"""Copies the sanity datasets' tasks from prepared datasets (DSN-4 to DSN-6, GES-4, EXT-4)."""
+"""Copies the sanity datasets' tasks from prepared datasets (PREP-18, DSN-4 to DSN-6)."""
 
 import shutil
 from pathlib import Path

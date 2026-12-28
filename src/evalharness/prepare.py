@@ -56,8 +56,8 @@ def prepare(
             elif benchmark in SANITY_TASKS:
                 listed = SANITY_TASKS[benchmark]
                 tasks = derived.copy_tasks(benchmark, listed, datasets_root, staging / "tasks")
-                expected_tasks = sum(len(task_ids) for task_ids in listed.values())  # DSN-3, GES-3, EXT-3
-                dev_fraction = derived.DEV_FRACTION  # DSN-6, GES-4, EXT-4
+                expected_tasks = sum(len(task_ids) for task_ids in listed.values())  # PREP-18
+                dev_fraction = derived.DEV_FRACTION  # DSN-6
             else:
                 upstream_tasks = deepswe.fetch(Path(upstream_dir), harbor)
                 tasks = deepswe.build(upstream_tasks, staging / "tasks")

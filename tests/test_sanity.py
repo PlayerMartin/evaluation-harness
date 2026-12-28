@@ -36,12 +36,10 @@ def datasets(tmp_path: Path) -> Path:
     return root
 
 
-@pytest.mark.parametrize(
-    ("name", "count"), [("dev-sanity", 17), ("goal-evaluator-sanity", 17), ("extension-sanity", 4)]
-)
-def test_fresh(tmp_path: Path, name: str, count: int) -> None:
-    """DSN-1, DSN-2, DSN-3, DSN-5, DSN-6, GES-1..4, EXT-1..4: the listed tasks copied byte for byte, stratum = source,
-    all in dev."""
+@pytest.mark.parametrize("name", SANITY_TASKS)
+def test_derived(tmp_path: Path, name: str) -> None:
+    """PREP-18, DSN-1, DSN-5, DSN-6: the listed tasks copied byte for byte, stratum = source, all in dev."""
+    count = sum(len(task_ids) for task_ids in SANITY_TASKS[name].values())
     for source, task_ids in SANITY_TASKS[name].items():
         write_source(tmp_path, source, [*task_ids, OTHER_DEV], [OTHER_EVAL])
 

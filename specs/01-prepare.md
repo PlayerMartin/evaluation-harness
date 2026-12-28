@@ -6,8 +6,7 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
 ## Requirements
 
 - **PREP-1** One adapter per benchmark; each adapter produces one dataset, named after the benchmark. Exception: a
-  derived dataset (`dev-sanity`, DSN; `goal-evaluator-sanity`, GES; `extension-sanity`, EXT) copies tasks from
-  prepared datasets instead of an upstream benchmark.
+  derived dataset (PREP-18) copies tasks from prepared datasets instead of an upstream benchmark.
 - **PREP-2** The upstream source MUST be pinned to an exact revision (commit, dataset revision), never a moving ref.
   A derived dataset is pinned by its sources' pins and its fixed task list.
 - **PREP-3** The adapter selects the tasks to keep and writes one Harbor task dir per kept task.
@@ -53,6 +52,10 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
     dataset after the exclusions, so a new exclusion also lowers the adapter's expected count.
   - An excluded id the adapter doesn't produce fails `prepare`, naming it (a stale exclusion).
   - No file: nothing is excluded.
+- **PREP-18** A derived dataset is a fixed list of dev tasks of prepared datasets. Adding one takes two changes: its
+  task list in `evalharness/benchmarks/sanity/datasets.py`, and its spec `benchmarks/sanity/<name>.md` with its
+  purpose, how the tasks were chosen, and the list. Every derived dataset follows DSN-1 and DSN-4 to DSN-6 with its own
+  name and list, and its expected count (PREP-5) is the length of the list; its spec doesn't repeat these rules.
 
 ## Scenarios
 
@@ -71,4 +74,6 @@ runs never change tasks. Any prepared task dir shows exactly what the agent and 
   → `prepare` fails reporting expected, kept and excluded counts.
 - **Stale exclusion** (PREP-17): `excluded.json` names an id the adapter doesn't produce → `prepare` fails naming
   it; no dataset written.
+- **Derived** (PREP-18): fake sources holding the listed tasks plus others → `prepare` of any derived dataset → exactly
+  its listed tasks, each dir identical to its source's, strata = source names, all in `dev`.
 - **Windows checkout** (PREP-15): host git with `core.autocrlf=true` → no task file contains CRLF.

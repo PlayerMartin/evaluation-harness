@@ -20,10 +20,7 @@ on the **dev** split, run the final harness once on the **eval** split.
 | [benchmarks/deepswe.md](benchmarks/deepswe.md) | DeepSWE 1.1 TS/JS adapter (held-out) | `DSW` |
 | [benchmarks/swe-bench-live-multilang.md](benchmarks/swe-bench-live-multilang.md) | SWE-bench-Live MultiLang TS/JS adapter | `SBL` |
 | [benchmarks/swe-rebench-07-2026.md](benchmarks/swe-rebench-07-2026.md) | SWE-rebench 07-2026 TypeScript adapter | `SRB` |
-| [benchmarks/sanity/dev-sanity.md](benchmarks/sanity/dev-sanity.md) | Fixed dev subset of DeepSWE, SWE-rebench and Live | `DSN` |
-| [benchmarks/sanity/goal-evaluator-sanity.md](benchmarks/sanity/goal-evaluator-sanity.md) | Dev tasks the DeepSeek baseline fails or solves only sometimes | `GES` |
-| [benchmarks/sanity/extension-sanity.md](benchmarks/sanity/extension-sanity.md) | Four quick dev tasks to check that an extension works | `EXT` |
-| [benchmarks/sanity/hidden-tests-sanity.md](benchmarks/sanity/hidden-tests-sanity.md) | Six dev tasks to try hidden tests on (draft) | `HTS` |
+| [benchmarks/sanity/](benchmarks/sanity/) | Derived datasets: fixed lists of dev tasks (PREP-18), one file each | in each file |
 | [features/plan-mode.md](features/plan-mode.md) | Feature: planning phase before the implementation | `PLAN` |
 | [features/goal-evaluator.md](features/goal-evaluator.md) | Feature: a second session judges the finished work | `GOAL` |
 | [features/static-checks.md](features/static-checks.md) | Feature: type check and lint of changed files after each turn (draft) | `CHECK` |
