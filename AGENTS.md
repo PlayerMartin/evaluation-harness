@@ -72,6 +72,42 @@ Use one when prompted, or on your own for a large change (e.g. a new extension);
   specs).
 - `regrade` and resume take a run dir wherever it is.
 
+## Scheduler
+
+One queue for everything that needs the endpoint or loads the machine: EvalHarness runs and local commands, one at a
+time. Windows only. Behaviour: `specs/09-scheduler.md`. Every command is
+`uv run --no-sync python scripts/scheduler/scheduler.py <command>`, from the main checkout or any worktree that has the
+script; from any other folder add `--project <main>` after `--no-sync` and give the script's full path.
+
+| Command | Effect |
+|---|---|
+| `list` | Running item, queue with estimated ends, last finished items, why the queue is paused or waits |
+| `add <setup.yaml \| run-dir>` | Queue a run, or the resume of one; it runs in the checkout the path lies in |
+| `add --name <name> [--hours <h>] -- <command>` | Queue a local command; runs in the current folder, without a shell |
+| `move <id> <position>` | 1 = next; not for the running item |
+| `remove <id>` | Take a waiting item out of the queue; its run dir stays |
+| `requeue <id>` | Put a finished or failed item first again; a run resumes in its run dir |
+| `stop` | End the running item now, put it first and pause the queue |
+| `kill` | The same by force, only if `stop` doesn't work |
+| `resume` | Continue a paused queue |
+| `work` | Keep the queue going until Ctrl-C; runs in the developer's terminal, a running item survives its end |
+
+- `list` is always fine. Change the queue (every other command) only when the developer asked for it.
+- Start real runs and heavy local jobs (grading, analysis) through the queue, not by hand beside it: the scheduler waits
+  for a run started by hand, but nothing stops one from starting while an item runs.
+- `stop` and `kill` lose the work of the trials in progress; finished trials stay, and the run continues from them. A
+  stopped command starts over.
+- An item uses its checkout's files as they are while it runs, and every new trial loads `src/` again. So until it is
+  finished: no edits to that checkout's `src/` or the item's setup, no `uv sync` there, no `prepare` of its dataset, no
+  removal of the worktree, no moving of its run dir.
+- Queued commands start Python with `uv run --no-sync python`.
+- Output is in `runs/queue/<id>-<name>.log`. A run that ends with `error` trials counts as done; `list` shows how many.
+  Nothing is retried.
+- If the scheduler itself is broken: `taskkill /T /F /PID <number in runs/queue/<id>.pid>` ends the item, but leaves its
+  containers.
+- Changes to `scripts/scheduler/` in the main checkout are live within seconds, also for a running item: make them in a
+  worktree and merge them alone, without changes to `src/`. Never edit `runs/queue.json` or `tests/scheduler_v1/`.
+
 ## Errors and output
 
 - Expected failures raise `EvalHarnessError` naming the file, key or task. Validate everything before the first
