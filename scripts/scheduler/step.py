@@ -33,6 +33,7 @@ HOLDER = Path(__file__).resolve().with_name("holder.py")
 HOLDER_START_SECONDS = 30
 KILL_SECONDS = 300
 ASK_AGAIN = timedelta(minutes=5)
+LOOK_AGAIN = timedelta(seconds=60)  # SCHED-8
 BETWEEN_CHECKS_SECONDS = 5
 
 
@@ -237,7 +238,7 @@ def step(
         wait(runs, f"#{left[0]} still runs but is not in the queue; `kill` ends it")
         return
     if started_by_hand(tasklist, between_checks):
-        wait(runs, "an EvalHarness started outside the scheduler is running")
+        wait(runs, "an EvalHarness started outside the scheduler is running", datetime.now() + LOOK_AGAIN)
         return
     if item.target is not None and not endpoint_allows(runs, item, fetch):
         return

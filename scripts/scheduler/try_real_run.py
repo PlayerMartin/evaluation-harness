@@ -19,6 +19,7 @@ ARCHIVE = RUNS / "archive/old"
 LOG = queue_dir(RUNS) / "try_real_run.log"
 WORKER = [str(MAIN / ".venv/Scripts/python.exe"), str(MAIN / "scripts/scheduler/scheduler.py"), "work"]
 IDLE_CHECKS = 3  # between two runs of a chain started by hand, none is running for a moment
+IDLE_POLL_SECONDS = 60
 POLL_SECONDS = 5
 START_MINUTES = 15
 TRIALS_MINUTES = 90
@@ -182,7 +183,7 @@ def main() -> int:
     idle = 0
     while idle < IDLE_CHECKS:
         idle = 0 if evalharness_running(TASKLIST) else idle + 1
-        time.sleep(POLL_SECONDS)
+        time.sleep(IDLE_POLL_SECONDS)
     state = load(RUNS)
     if state.running or state.queued or state.paused or is_locked(queue_dir(RUNS) / "worker.lock"):
         raise SystemExit("the queue must be empty and no worker running: this check stops and kills what runs")

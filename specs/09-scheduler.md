@@ -55,7 +55,7 @@ resume                                          continue a paused queue
   items.
 - **SCHED-8** An EvalHarness item is `uv run --no-sync evalharness run <target>` in its checkout. No `uv sync`, as it
   would replace programs in use. Before each item the scheduler waits until no EvalHarness started outside it is
-  running.
+  running, and looks again every 60 seconds.
 - **SCHED-9** A failed item doesn't stop the queue, but two in a row that each failed within a minute pause it: then the
   cause is probably not the item. Nothing is retried: trials that ended as `error` (EXEC-6) stay as EvalHarness left
   them, and `list` shows their number.

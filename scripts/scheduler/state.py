@@ -47,7 +47,7 @@ class State:
     next_id: int = 1
     paused: str | None = None  # the reason
     waiting: str | None = None  # the reason
-    ask_again: str | None = None  # SCHED-24: not before this time
+    ask_again: str | None = None  # SCHED-8, 24: not before this time
     running: Item | None = None
     queued: tuple[Item, ...] = ()
     finished: tuple[Item, ...] = ()

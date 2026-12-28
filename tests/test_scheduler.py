@@ -241,7 +241,11 @@ def test_started_by_hand_is_waited_for(runs: Path) -> None:
     """SCHED-8"""
     add_command(runs, "one", "pass")
     state = one_step(runs, tasklist=ONE_RUNNING)
-    assert state.running is None and state.waiting
+    assert state.running is None and state.waiting and state.ask_again
+    left = (datetime.fromisoformat(state.ask_again) - datetime.now()).total_seconds()
+    assert 50 < left <= 60
+    assert one_step(runs).running is None  # not looked again before that
+    update(runs, lambda s: replace(s, ask_again="2026-01-01T00:00:00"))
     assert one_step(runs).running is not None
 
 
